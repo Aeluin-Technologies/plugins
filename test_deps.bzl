@@ -7,7 +7,7 @@ def distribution_deps(source):
     name = source.split("/")[-1][:-3]
     if name in ["test_law_mcp", "test_workspace", "test_multi_provider"]:
         return [":mcp_test_host", ":recours_contentieux_administratif"]
-    if name in ["test_ontologies", "test_release_review"]:
+    if name in ["test_inventory", "test_ontologies", "test_release_review"]:
         return _ALL
     if name == "test_utils_packaging":
         return [":utils", ":law"]
@@ -17,6 +17,6 @@ def distribution_deps(source):
         return [":contentieux_judiciaire"]
     if name == "test_law_foundation":
         return [":law"]
-    if name == "test_connector_contract":
+    if name in ["test_connector_contract", "test_host_lifecycle"]:
         return []
     return [":recours_contentieux_administratif"]
