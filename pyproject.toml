@@ -1,0 +1,28 @@
+[project]
+name = "official-plugins"
+version = "0.0.0"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+  "galadril-pipeline==0.1.0",
+  "galadril-plugin-runtime==0.2.0",
+  "galadril-mcp-core==0.1.0",
+  "galadril-plugin-contentieux-judiciaire",
+  "galadril-plugin-law",
+  "galadril-plugin-recours-contentieux-administratif",
+  "galadril-plugin-utils",
+]
+
+[tool.uv.workspace]
+members = ["plugins/*"]
+exclude = ["plugins/tests"]
+
+[tool.uv.sources]
+galadril-plugin-contentieux-judiciaire = { workspace = true }
+galadril-plugin-law = { workspace = true }
+galadril-plugin-recours-contentieux-administratif = { workspace = true }
+galadril-plugin-utils = { workspace = true }
+galadril-mcp-core = { path = "sdk/galadril_mcp_core-0.1.0-py3-none-any.whl" }
+galadril-pipeline = { path = "sdk/galadril_pipeline-0.1.0-py3-none-any.whl" }
+galadril-plugin-clients = { path = "sdk/galadril_plugin_clients-0.1.0-py3-none-any.whl" }
+galadril-plugin-runtime = { path = "sdk/galadril_plugin_runtime-0.2.0-py3-none-any.whl" }
+galadril-plugin-sdk = { path = "sdk/galadril_plugin_sdk-0.2.0-py3-none-any.whl" }

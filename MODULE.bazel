@@ -1,0 +1,32 @@
+module(name = "official_plugins")
+
+bazel_dep(name = "toolchains_buildbuddy", version = "0.0.4")
+bazel_dep(name = "rules_python", version = "2.0.2")
+bazel_dep(name = "rules_java", version = "9.6.1")
+bazel_dep(name = "rules_kotlin", version = "2.3.20")
+bazel_dep(name = "rules_rust", version = "0.71.3")
+
+python = use_extension("@rules_python//python/extensions:python.bzl", "python")
+python.toolchain(is_default = True, python_version = "3.13", configure_coverage_tool = True)
+use_repo(python, "python_3_13")
+
+pip = use_extension("@rules_python//python/extensions:pip.bzl", "pip")
+pip.parse(
+    hub_name = "pip",
+    target_platforms = ["linux_x86_64"],
+    python_version = "3.13",
+    requirements_lock = "//:requirements.txt",
+    download_only = True,
+    enable_implicit_namespace_pkgs = True,
+    extra_pip_args = ["--only-binary=:all:"],
+)
+use_repo(pip, "pip")
+buildbuddy = use_extension(
+    "@toolchains_buildbuddy//:extensions.bzl",
+    "buildbuddy",
+)
+
+register_toolchains(
+    "@toolchains_buildbuddy//toolchains/cc:ubuntu_gcc_x86_64",
+    "@toolchains_buildbuddy//toolchains/cc:ubuntu_gcc_arm64",
+)

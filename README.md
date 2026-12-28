@@ -1,3 +1,41 @@
 # Official Galadril plugins
 
 Independent distributions for installation through Registry. Publishing an artifact does not authorize or activate it for any tenant.
+
+## Python distributions
+
+| Project | Version | Required plugin |
+| --- | --- | --- |
+| law | 0.4.0 | None |
+| contentieux_judiciaire | 0.4.0 | law 0.4.0 |
+| recours_contentieux_administratif | 0.4.0 | law 0.4.0 |
+| utils | 1.1.0 | None |
+
+The migration starts at Galadril commit `516a95ade48c9ce3acb9ce824c6552a1f478a0b8`.
+Paths below `plugins/` retain the original plugin IDs. The source checkout is
+unnecessary. The SDK wheels and host Avro contracts in `sdk/` are bootstrap
+inputs for review, pending signed releases. Verify them before use.
+
+```sh
+sha256sum --check sdk/SHA256SUMS
+uv sync --locked --no-editable
+uv run --no-sync python -m unittest discover -s plugins/tests
+uv build --wheel --no-sources --out-dir dist plugins/law
+bazel test --config=ci //...
+```
+
+Supply the BuildBuddy remote header via a private user Bazel configuration.
+Remote execution is required. Bazel builds the Python libraries and exercises
+the installed contracts on Linux x86-64. The runtime wheel supports host
+conformance tests. Plugin code uses the public SDK and client packages.
+Each project builds a namespace wheel with its own manifest and resources.
+
+## Deployment status
+
+The approval scripts in each applicable project consume operator-supplied
+image digests. They emit proposals for review. The Utils Kustomize component
+requires the operator's platform base and a digest override for its worker.
+The deployment examples and historical instructions in package resources are
+not qualified for production. The Rust tracker, worker images, full host
+integration tests and signed release pipeline are still being migrated.
+Do not replace an installed release or enable any tenant from this checkout.

@@ -1,0 +1,52 @@
+load("@rules_python//python:defs.bzl", "py_library", "py_test")
+
+exports_files(["requirements.txt"])
+
+# Pure Python distributions are zip-importable without installing host services.
+py_library(
+    name = "sdk",
+    data = glob(["sdk/*.whl"]),
+    imports = glob(["sdk/*.whl"]),
+    deps = [
+        "@pip//croniter",
+        "@pip//cryptography",
+        "@pip//httpx",
+        "@pip//httpx2",
+        "@pip//jsonschema",
+        "@pip//mcp",
+        "@pip//opentelemetry_api",
+        "@pip//opentelemetry_exporter_otlp_proto_grpc",
+        "@pip//opentelemetry_sdk",
+        "@pip//pydantic",
+        "@pip//pyjwt",
+        "@pip//pyyaml",
+        "@pip//structlog",
+    ],
+)
+
+[
+    py_library(
+        name = plugin,
+        srcs = glob(["plugins/" + plugin + "/src/**/*.py"]),
+        data = glob(["plugins/" + plugin + "/src/**/*"], exclude = ["**/*.py", "**/__pycache__/**"]),
+        imports = ["plugins/" + plugin + "/src"],
+        deps = [":sdk", "@pip//pydantic"] + deps,
+    )
+    for plugin, deps in {
+        "law": [],
+        "contentieux_judiciaire": [":law"],
+        "recours_contentieux_administratif": [":law", "@pip//pydantic_ai_slim", "@pip//httpx", "@pip//mcp", "@pip//structlog", "@pip//opentelemetry_api"],
+        "utils": ["@pip//httpx", "@pip//dnspython", "@pip//fastapi", "@pip//cryptography", "@pip//markdown_it_py", "@pip//structlog", "@pip//uvicorn", "@pip//opentelemetry_api"],
+    }.items()
+]
+
+[
+    py_test(
+        name = src.split("/")[-1][:-3],
+        srcs = [src, "plugins/tests/json_assertions.py", "plugins/tests/mail_fixture.py"],
+        main = src,
+        legacy_create_init = False,
+        deps = [":sdk", ":utils" if "test_utils_" in src else ":contentieux_judiciaire" if "judicial" in src or "law_activation" in src else ":recours_contentieux_administratif"],
+    )
+    for src in glob(["plugins/tests/test_*.py"])
+]
