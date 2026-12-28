@@ -1,0 +1,22 @@
+"""Define the distribution inventory required by each host qualification."""
+
+_ALL = [":law", ":recours_contentieux_administratif", ":contentieux_judiciaire", ":utils"]
+
+def distribution_deps(source):
+    """Include cross-plugin resources only where a test exercises them."""
+    name = source.split("/")[-1][:-3]
+    if name in ["test_law_mcp", "test_workspace", "test_multi_provider"]:
+        return [":mcp_test_host", ":recours_contentieux_administratif"]
+    if name in ["test_ontologies", "test_release_review"]:
+        return _ALL
+    if name == "test_utils_packaging":
+        return [":utils", ":law"]
+    if name.startswith("test_utils_"):
+        return [":utils"]
+    if name in ["test_judicial_contexts", "test_law_activation"]:
+        return [":contentieux_judiciaire"]
+    if name == "test_law_foundation":
+        return [":law"]
+    if name == "test_connector_contract":
+        return []
+    return [":recours_contentieux_administratif"]

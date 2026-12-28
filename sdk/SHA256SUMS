@@ -5,3 +5,5 @@ d2666bf9957ba161cfdc9c908637b395701ce5307f57556666c69533f20a467c  sdk/galadril_p
 6b02d52c43f081d360518686473e5f6998f7185930ee722692c7023159119021  sdk/galadril_plugin_sdk-0.2.0-py3-none-any.whl
 a60a13a52ad1fa349649e59cf35503e10d35b8a25dc9101875b99a0b8084375d  sdk/avro/authz.avsc
 a9ec6cd5d133d5276b75dd9e4d7345d1315a990afa160828c8f51c755ff9e577  sdk/avro/observation_context.avsc
+1631727e79e61881e906624b237a7e77a196a68809506e7ae0dcd5f2efaa8ca2  sdk/galadril_proposal_worker-0.1.0-py3-none-any.whl
+cb8166180b77900c5fbe5eeebd177f8cabf2a53c2f7a40f88900b3ddcea1919d  sdk/galadril_mcp_service-0.2.0-py3-none-any.whl
