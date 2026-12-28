@@ -50,3 +50,8 @@ py_library(
     )
     for src in glob(["plugins/tests/test_*.py"])
 ]
+
+exports_files(["Cargo.toml", "Cargo.lock"])
+
+platform(name = "linux_amd64", parents = ["@toolchains_buildbuddy//platforms:linux_x86_64"], visibility = ["//visibility:public"])
+platform(name = "linux_arm64", parents = ["@toolchains_buildbuddy//platforms:linux_arm64"], visibility = ["//visibility:public"])
