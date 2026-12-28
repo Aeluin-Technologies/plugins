@@ -36,6 +36,18 @@ The approval scripts in each applicable project consume operator-supplied
 image digests. They emit proposals for review. The Utils Kustomize component
 requires the operator's platform base and a digest override for its worker.
 The deployment examples and historical instructions in package resources are
-not qualified for production. The Rust tracker, worker images, full host
+not qualified for production. The worker images, full host
 integration tests and signed release pipeline are still being migrated.
 Do not replace an installed release or enable any tenant from this checkout.
+
+## Utils opening tracker
+
+The Rust tracker has a dedicated Cargo manifest, lock and Linux OCI image
+index. Run `bazel test --config=ci //plugins/utils/tracker:tracker_test` and
+`bazel build --config=ci //plugins/utils/tracker:images`. These targets neither
+push images nor change a tenant's installed inventory.
+
+The vendored telemetry dependency contains the normalized Cargo manifest and
+two unmodified compilation inputs from the packaged galadril-telemetry 0.1.0
+crate. Update it only from a new SDK release and verify the checksums in
+`sdk/SHA256SUMS`. The plugin owns no independent exporter implementation.
