@@ -222,6 +222,10 @@ class Deployment(unittest.TestCase):
             "ghcr.io/aeluin-technologies/galadril-plugin-utils@${GALADRIL_UTILS_DIGEST:?required}",
         )
         self.assertEqual(worker["command"], ["utils", "email"])
+        self.assertEqual(
+            json_at(worker, "labels", "com.galadril.plugin.profile"),
+            "utils-email",
+        )
         self.assertIs(worker["read_only"], True)
         self.assertEqual(worker["tmpfs"], ["/tmp:size=32m,mode=1777"])
         self.assertEqual(

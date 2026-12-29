@@ -12,8 +12,8 @@ network destination or storage location.
 
 ## Publication
 
-1. Build the isolated `//plugins:proposal_linux` image and verify its OCI
-   manifest digest. Run `//plugins:administrative_approval` with `--image-digest` and
+1. Build the isolated `//:administrative_proposal_linux` image and verify its OCI
+   manifest digest. Run `//:administrative_approval` with `--image-digest` and
    the reviewed `sha256:` digest. Use `--existing-catalog` with the current
    catalog on standard input to preserve other approvals. The generator
    refuses changes to a pinned version. Inspect the output before installation.
