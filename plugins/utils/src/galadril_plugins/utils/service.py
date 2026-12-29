@@ -2160,13 +2160,14 @@ class MailService:
                 identity = (actor.tenant, identifier)
                 if stop.is_set():
                     break
-                if (
-                    not config.enabled
-                    or time.monotonic() - self._last.get(identity, 0)
-                    < config.poll_seconds
+                now = time.monotonic()
+                previous = self._last.get(identity)
+                if not config.enabled or (
+                    previous is not None
+                    and now - previous < config.poll_seconds
                 ):
                     continue
-                self._last[identity] = time.monotonic()
+                self._last[identity] = now
                 try:
                     async with self._semaphore, self.lock(actor, identifier):
                         await self.authorize(actor)
