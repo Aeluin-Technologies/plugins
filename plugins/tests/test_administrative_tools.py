@@ -3,7 +3,9 @@
 import sys
 import unittest
 
-from galadril_plugins.recours_contentieux_administratif.litigation.tools import tools
+from galadril_plugins.recours_contentieux_administratif.litigation.tools import (
+    tools,
+)
 from galadril_plugins.recours_contentieux_administratif.research.piste_tools import (
     research_tools,
 )

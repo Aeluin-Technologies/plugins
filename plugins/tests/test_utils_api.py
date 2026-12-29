@@ -40,7 +40,7 @@ class FixtureMailService(MailService):
     fixture: httpx.AsyncClient | None = None
 
     @asynccontextmanager
-    async def http(self) -> AsyncGenerator[httpx.AsyncClient, None]:
+    async def http(self) -> AsyncGenerator[httpx.AsyncClient]:
         if self.fixture is None:
             raise AssertionError("This test must provide an HTTP fixture")
         yield self.fixture
@@ -80,7 +80,7 @@ class ServiceSecurity(unittest.TestCase):
                 padding = b" " * (64 * 1024)
                 started = False
 
-                async def body(size: int) -> AsyncGenerator[bytes, None]:
+                async def body(size: int) -> AsyncGenerator[bytes]:
                     nonlocal started
                     started = True
                     yield prefix

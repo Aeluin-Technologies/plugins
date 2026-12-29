@@ -76,7 +76,7 @@ class FixtureMailService(MailService):
 
     @override
     @asynccontextmanager
-    async def http(self) -> AsyncGenerator[httpx.AsyncClient, None]:
+    async def http(self) -> AsyncGenerator[httpx.AsyncClient]:
         yield self.client
 
 

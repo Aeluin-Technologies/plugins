@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_call:
+    secrets:
+      BUILDBUDDY_ORG_API_KEY:
+        required: true
 
 permissions:
   contents: read
@@ -11,33 +15,55 @@ permissions:
 jobs:
   contracts:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: bazel-contrib/setup-bazel@c5acdfb288317d0b5c0bbd7a396a3dc868bb0f86
-      - name: Check distribution inputs
-        run: sha256sum --check sdk/SHA256SUMS
-      - name: Run remote SDK and connector tests
+      - run: python3 -m pip install uv==0.13.10
+      - name: Run remote contracts, coverage and mutation probes
         env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           BUILDBUDDY_API_KEY: ${{ secrets.BUILDBUDDY_ORG_API_KEY }}
-        run: |
-          set -eu
-          test -n "$BUILDBUDDY_API_KEY"
-          bazel test --config=ci --remote_header="x-buildbuddy-api-key=$BUILDBUDDY_API_KEY" //... //:proposal_image_test //:service_image_test
+        run: bash build/quality/qualify.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: quality-${{ github.sha }}
+          path: dist/quality/
+          if-no-files-found: error
   packages:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - run: python3 -m pip install uv==0.13.10
       - run: uv sync --locked --no-editable
       - run: uv run --no-sync python -m unittest discover -s plugins/tests
-      - run: |
-          for project in plugins/*/pyproject.toml; do
-            uv build --wheel --no-sources --out-dir dist "${project%/*}"
+      - uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567
+        with:
+          version: v0.77.0
+      - name: Build affected wheels and their dependencies
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          selection=$(uv run --no-sync python build/quality/gate.py)
+          status=0
+          for plugin in $selection; do
+            uv build --wheel --no-sources --out-dir dist "plugins/$plugin"
+            bash build/release/scan.sh "$plugin" dist || status=1
           done
           sha256sum dist/*.whl
+          exit "$status"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: distribution-audit-${{ github.sha }}
+          path: dist/*.json
+          if-no-files-found: error

@@ -696,6 +696,49 @@ class LawMCPTest(unittest.IsolatedAsyncioTestCase):
                         "accept": "application/json, text/event-stream",
                     },
                 ) as http:
+                    for arguments in (
+                        {"query": " "},
+                        {"query": "public", "fund": "CODE_DATE"},
+                        {"query": "public", "page": 101},
+                    ):
+                        invalid = await http.post(
+                            "/law/mcp",
+                            json={
+                                "jsonrpc": "2.0",
+                                "id": "invalid",
+                                "method": "tools/call",
+                                "params": {
+                                    "name": "search",
+                                    "arguments": arguments,
+                                },
+                            },
+                        )
+                        self.assertTrue(_result(invalid)["isError"])
+                    for identity in (
+                        None,
+                        AccessToken(
+                            token="test",
+                            client_id="test",
+                            scopes=["workspace:use"],
+                        ),
+                    ):
+                        with patch(
+                            "galadril_plugins.recours_contentieux_administratif.research.piste.get_access_token",
+                            return_value=identity,
+                        ):
+                            denied = await http.post(
+                                "/law/mcp",
+                                json={
+                                    "jsonrpc": "2.0",
+                                    "id": "denied",
+                                    "method": "tools/call",
+                                    "params": {
+                                        "name": "search",
+                                        "arguments": {"query": "public"},
+                                    },
+                                },
+                            )
+                            self.assertTrue(_result(denied)["isError"])
                     with patch(
                         "galadril_plugins.recours_contentieux_administratif.research.piste.PisteCredentials.load",
                         side_effect=PisteUnavailable(
@@ -777,6 +820,57 @@ class LawMCPTest(unittest.IsolatedAsyncioTestCase):
                             [],
                         )
                         search.assert_awaited_once()
+                        search.side_effect = PisteUnavailable("private")
+                        with (
+                            patch(
+                                "galadril_plugins.recours_contentieux_administratif.research.piste.PisteClient.throttled",
+                                return_value=True,
+                            ),
+                            patch(
+                                "galadril_plugins.recours_contentieux_administratif.research.piste.PisteClient.retry_after",
+                                return_value=22,
+                            ),
+                            patch(
+                                "galadril_plugins.recours_contentieux_administratif.research.piste.search_librejustice",
+                                return_value=[],
+                            ),
+                        ):
+                            for provider, status in (
+                                ("judilibre", "status"),
+                                ("legifrance", "legifrance_status"),
+                            ):
+                                limited = await http.post(
+                                    "/law/mcp",
+                                    json={
+                                        "jsonrpc": "2.0",
+                                        "id": "limited",
+                                        "method": "tools/call",
+                                        "params": {
+                                            "name": "search",
+                                            "arguments": {
+                                                "query": "public",
+                                                "provider": provider,
+                                            },
+                                        },
+                                    },
+                                )
+                                self.assertEqual(
+                                    json_at(
+                                        _result(limited),
+                                        "structuredContent",
+                                        status,
+                                    ),
+                                    "rate_limited",
+                                )
+                                self.assertEqual(
+                                    json_at(
+                                        _result(limited),
+                                        "structuredContent",
+                                        "retry_after",
+                                    ),
+                                    22,
+                                )
+
                     for tool, arguments in (
                         ("search", {"query": "vice de procédure"}),
                         ("fetch", {"identifier": "fixture-decision"}),

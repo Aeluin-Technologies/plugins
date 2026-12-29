@@ -1,3 +1,4 @@
+load("@aspect_rules_js//js:defs.bzl", "js_test")
 load("@rules_python//python:defs.bzl", "py_binary", "py_library", "py_test")
 load("@rules_oci//oci:defs.bzl", "oci_load")
 load("//:build/images/workers.bzl", "worker")
@@ -57,8 +58,8 @@ py_library(
         srcs = [src, "plugins/tests/json_assertions.py", "plugins/tests/mail_fixture.py"],
         main = src,
         legacy_create_init = False,
-        data = glob(["plugins/*/deploy/*.py", "sdk/avro/*.avsc"]) if src.split("/")[-1] in ["test_law_evidence.py", "test_law_foundation.py", "test_utils_pipeline.py", "test_release_review.py"] else [],
-        deps = [":sdk"] + distribution_deps(src),
+        data = glob(["plugins/*/deploy/**/*.yaml"]) if src.endswith("_deployment.py") else glob(["sdk/avro/*.avsc"]) if src.split("/")[-1] in ["test_law_evidence.py", "test_law_foundation.py", "test_utils_pipeline.py", "test_release_review.py"] else [],
+        deps = [":sdk"] + distribution_deps(src) + ([":deployment_programs"] if src.split("/")[-1] in ["test_law_evidence.py", "test_law_foundation.py", "test_utils_pipeline.py", "test_release_review.py", "test_utils_deployment.py"] else []),
     )
     for src in glob(["plugins/tests/test_*.py"])
 ]
@@ -127,4 +128,22 @@ py_test(
     tags = ["exclusive-if-local", "integration", "manual", "no-cache", "no-sandbox", "requires-docker"],
     timeout = "long",
     deps = ["@pip//pytest", "@pip//pydantic"],
+)
+
+exports_files(["rustfmt.toml", "build/patches/rules_python_coverage_identity.patch"])
+
+py_library(
+    name = "deployment_programs",
+    srcs = glob(["plugins/*/deploy/*.py"]),
+    deps = [":sdk", "@pip//pydantic"],
+)
+
+js_test(
+    name = "email_test",
+    copy_data_to_bin = False,
+    data = [
+        "plugins/tests/fixtures/email-thread.ts",
+        "plugins/tests/fixtures/email.ts",
+    ],
+    entry_point = "plugins/tests/email.test.ts",
 )

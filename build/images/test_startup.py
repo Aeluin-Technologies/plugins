@@ -4,7 +4,7 @@ import os
 import subprocess
 from pathlib import Path
 
-from test_proposal_image import Index, _run, _verify
+from test_proposal_image import Index, run_checked, verify_layout
 
 _PROBES = {
     "utils_service": """
@@ -34,8 +34,10 @@ def qualify(root: Path, target: str, probe: str) -> None:
     (descriptor,) = Index.model_validate_json(
         (layout / "index.json").read_bytes()
     ).manifests
-    verified, _ = _verify(layout, descriptor.digest)
-    _run("/bin/bash", str(root / ("load_" + target + ".sh")), timeout=120)
+    verified, _ = verify_layout(layout, descriptor.digest)
+    run_checked(
+        "/bin/bash", str(root / ("load_" + target + ".sh")), timeout=120
+    )
     command = (
         "docker",
         "run",

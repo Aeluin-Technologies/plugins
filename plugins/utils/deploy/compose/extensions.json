@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "compose": [
+    "extension-utils-email.yaml"
+  ],
+  "credentials": {}
+}

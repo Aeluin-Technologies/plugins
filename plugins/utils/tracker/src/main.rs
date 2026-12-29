@@ -155,33 +155,20 @@ async fn opened(
     response
 }
 
-#[tokio::main(flavor = "current_thread")]
-async fn main() -> Result<()> {
-    let address: SocketAddr = env::var("UTILS_TRACKER_BIND")
-        .unwrap_or_else(|_| "127.0.0.1:8096".into())
-        .parse()
-        .context("Invalid tracker bind")?;
-    if env::args().any(|value| value == "--healthcheck") {
-        Client::builder()
-            .no_proxy()
-            .timeout(Duration::from_secs(2))
-            .build()?
-            .get(format!("http://{address}/healthz"))
-            .send()
-            .await?
-            .error_for_status()?;
-        return Ok(());
-    }
-    let cloudflare = match env::var("UTILS_TRACKER_IP_SOURCE").as_deref() {
-        Ok("cloudflare") => true,
-        Ok("peer") | Err(_) => false,
-        _ => bail!("Invalid tracker IP source"),
+fn cloudflare_mode(source: Option<&str>, address: SocketAddr) -> Result<bool> {
+    let cloudflare = match source {
+        Some("cloudflare") => true,
+        Some("peer") | None => false,
+        Some(_) => bail!("Invalid tracker IP source"),
     };
     if cloudflare && !address.ip().is_loopback() {
         bail!("Cloudflare origin must bind to loopback");
     }
-    let sink = Url::parse(&env::var("UTILS_TRACKER_SINK")?)
-        .context("Invalid capture sink")?;
+    Ok(cloudflare)
+}
+
+fn capture_sink(value: &str) -> Result<Url> {
+    let sink = Url::parse(value).context("Invalid capture sink")?;
     if !matches!(sink.scheme(), "http" | "https") ||
         sink.host_str().is_none() ||
         !sink.username().is_empty() ||
@@ -194,12 +181,75 @@ async fn main() -> Result<()> {
             "Capture sink must be a private HTTP endpoint without credentials or query parameters"
         );
     }
-    let key = {
-        let bytes = Zeroizing::new(
-            tokio::fs::read(env::var("UTILS_TRACKING_KEY_FILE")?).await?,
-        );
-        parse_tracking_key(&bytes)?
-    };
+    Ok(sink)
+}
+
+async fn healthcheck(address: SocketAddr) -> Result<()> {
+    Client::builder()
+        .no_proxy()
+        .timeout(Duration::from_secs(2))
+        .build()?
+        .get(format!("http://{address}/healthz"))
+        .send()
+        .await?
+        .error_for_status()?;
+    Ok(())
+}
+
+struct Settings {
+    sink: Url,
+    key: SecretString,
+    cloudflare: bool,
+}
+
+impl Settings {
+    async fn load(
+        address: SocketAddr,
+        source: Option<&str>,
+        destination: Result<String, env::VarError>,
+        key_path: Result<String, env::VarError>,
+    ) -> Result<Self> {
+        let cloudflare = cloudflare_mode(source, address)?;
+        let sink = capture_sink(&destination?)?;
+        let key = read_tracking_key(key_path?).await?;
+        Ok(Self {
+            sink,
+            key,
+            cloudflare,
+        })
+    }
+}
+
+async fn read_tracking_key(path: String) -> Result<SecretString> {
+    let bytes = Zeroizing::new(tokio::fs::read(path).await?);
+    parse_tracking_key(&bytes)
+}
+
+#[tokio::main(flavor = "current_thread")]
+async fn main() -> Result<()> {
+    let address: SocketAddr = env::var("UTILS_TRACKER_BIND")
+        .unwrap_or_else(|_| "127.0.0.1:8096".into())
+        .parse()
+        .context("Invalid tracker bind")?;
+    if env::args().any(|value| value == "--healthcheck") {
+        return healthcheck(address).await;
+    }
+    let settings = Settings::load(
+        address,
+        env::var("UTILS_TRACKER_IP_SOURCE").ok().as_deref(),
+        env::var("UTILS_TRACKER_SINK"),
+        env::var("UTILS_TRACKING_KEY_FILE"),
+    )
+    .await?;
+    run_tracker(address, settings).await
+}
+
+async fn run_tracker(address: SocketAddr, settings: Settings) -> Result<()> {
+    let Settings {
+        sink,
+        key,
+        cloudflare,
+    } = settings;
     let telemetry = TelemetryConfig::Binary {
         name: "utils-email-tracker",
         version: env!("CARGO_PKG_VERSION"),
@@ -222,6 +272,15 @@ async fn main() -> Result<()> {
             .u64_counter("utils.email.opening_capture")
             .build(),
     });
+    let result = serve_tracker(address, collector).await;
+    telemetry.shutdown_async().await?;
+    result
+}
+
+async fn serve_tracker(
+    address: SocketAddr,
+    collector: Arc<Collector>,
+) -> Result<()> {
     let listener = TcpListener::bind(address)
         .await
         .context("Tracker listener unavailable")?;
@@ -236,7 +295,6 @@ async fn main() -> Result<()> {
     if !collector.drain().await {
         tracing::warn!(event = "utils.tracker.capture_drain_incomplete");
     }
-    telemetry.shutdown_async().await?;
     result.context("Tracker server stopped")
 }
 
@@ -265,6 +323,57 @@ mod tests {
     use tower::ServiceExt as _;
 
     use super::*;
+
+    #[tokio::test]
+    async fn settings_require_an_accessible_key_file() -> Result<()> {
+        let local = "127.0.0.1:8096".parse()?;
+        let dir =
+            env::temp_dir().join(format!("tracker-{}", std::process::id()));
+        tokio::fs::create_dir(&dir).await?;
+        let path = dir.join("key");
+        let target = "https://sink/tracking/open";
+        let load = || {
+            Settings::load(
+                local,
+                None,
+                Ok(target.into()),
+                Ok(path.display().to_string()),
+            )
+        };
+        assert!(load().await.is_err());
+        tokio::fs::write(&path, [b'k'; 32]).await?;
+        let settings = load().await;
+        tokio::fs::remove_file(path).await?;
+        tokio::fs::remove_dir(dir).await?;
+        assert_eq!(settings?.sink.as_str(), target);
+        Ok(())
+    }
+
+    #[test]
+    fn settings_validate_source_and_destination_before_reading_secrets()
+    -> Result<()> {
+        let local = "127.0.0.1:8096".parse()?;
+        let public = "0.0.0.0:8096".parse()?;
+        assert!(cloudflare_mode(Some("cloudflare"), local)?);
+        assert!(cloudflare_mode(Some("cloudflare"), public).is_err());
+        assert!(!cloudflare_mode(None, public)?);
+        assert!(!cloudflare_mode(Some("peer"), public)?);
+        assert!(cloudflare_mode(Some("unknown"), local).is_err());
+        for value in [
+            "ftp://sink/tracking/open",
+            "http://user@sink/tracking/open",
+            "http://:secret@sink/tracking/open",
+            "https://sink/tracking",
+            "https://sink/tracking/open?q=1",
+            "http://sink/tracking/open#anchor",
+            "invalid",
+        ] {
+            assert!(capture_sink(value).is_err());
+        }
+        let target = "https://sink/tracking/open";
+        assert_eq!(capture_sink(target)?.as_str(), target);
+        Ok(())
+    }
 
     #[test]
     fn tracking_key_trims_file_padding_and_redacts_http_diagnostics()

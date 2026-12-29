@@ -5,7 +5,12 @@ import unittest
 from unittest.mock import patch
 
 from galadril_plugin_runtime import PluginRegistry
-from galadril_plugin_runtime.deployment import compose_service, service_deployment
+from galadril_plugin_runtime.deployment import (
+    compose_service,
+    service_deployment,
+)
+
+from plugins.tests.json_assertions import json_at
 
 _ADMIN = "recours_contentieux_administratif"
 _COURT = "contentieux_judiciaire"
@@ -18,24 +23,30 @@ class OfficialInventory(unittest.TestCase):
             return PluginRegistry.discover()
 
     def test_operator_selection(self) -> None:
-        for selected, expected in (
+        selections: tuple[tuple[str, set[str]], ...] = (
             ("", set()),
             ("law", {"law"}),
             (_ADMIN, set()),
             ("law," + _ADMIN, {"law", _ADMIN}),
             ("law," + _COURT, {"law", _COURT}),
             ("utils", {"utils"}),
-        ):
+        )
+        for selected, expected in selections:
             with self.subTest(selected=selected):
                 packages = self.discover(selected).ontology_packages()
-                self.assertEqual({p["plugin_id"] for p in packages}, expected)
+                self.assertEqual(
+                    {json_at(p, "plugin_id", expected=str) for p in packages},
+                    expected,
+                )
         with self.assertRaisesRegex(ValueError, "allowlist"):
             self.discover("missing_fixture")
 
     def test_optional_correspondence_does_not_disable_foundations(self) -> None:
         for selection, expected in (("law,utils", True), ("law", False)):
             packages = self.discover(selection).ontology_packages()
-            available = {package["id"] for package in packages}
+            available = {
+                json_at(package, "id", expected=str) for package in packages
+            }
             self.assertEqual("law.correspondence" in available, expected)
             self.assertIn("law.socle", available)
 
@@ -48,10 +59,16 @@ class OfficialInventory(unittest.TestCase):
                 ValueError, "Invalid deployment environment file"
             ):
                 compose_service(
-                    registry, "utils", "email", image=image, environment_file=path
+                    registry,
+                    "utils",
+                    "email",
+                    image=image,
+                    environment_file=path,
                 )
         empty = self.discover("")
-        with self.assertRaisesRegex(ValueError, "Unknown packaged plugin service"):
+        with self.assertRaisesRegex(
+            ValueError, "Unknown packaged plugin service"
+        ):
             service_deployment(
                 empty,
                 "utils",
@@ -60,7 +77,9 @@ class OfficialInventory(unittest.TestCase):
                 secret="plugin-fixture",
                 namespace="galadril",
             )
-        with self.assertRaisesRegex(ValueError, "Unknown packaged plugin service"):
+        with self.assertRaisesRegex(
+            ValueError, "Unknown packaged plugin service"
+        ):
             compose_service(
                 empty,
                 "utils",
