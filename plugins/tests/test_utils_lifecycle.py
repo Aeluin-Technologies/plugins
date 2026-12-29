@@ -92,6 +92,32 @@ class AccountPreflight(unittest.IsolatedAsyncioTestCase):
         self.account = account
         self.store.grant(self.owner, self.account, self.reader.user, ("read",))
 
+    async def test_poll_rechecks_authorization_and_honors_cancellation(
+        self,
+    ) -> None:
+        stop = asyncio.Event()
+        entries = self.store.workers()
+        self.assertEqual(len(entries), 1)
+        actor, identifier, config = entries[0]
+        disabled = config.model_copy(update={"enabled": False})
+        batch = [(actor, identifier, disabled), *entries, *entries]
+
+        async def revoke(principal: Principal) -> None:
+            self.assertEqual(principal, actor)
+            stop.set()
+            raise MailError("FORBIDDEN")
+
+        with (
+            patch.object(self.store, "workers", return_value=batch),
+            patch.object(
+                MailService, "authorize", side_effect=revoke
+            ) as authorize,
+            patch.object(MailService, "sync") as sync,
+        ):
+            await asyncio.wait_for(self.service.poll(stop), timeout=2)
+            authorize.assert_awaited_once_with(actor)
+            sync.assert_not_called()
+
     async def test_preflight_leaves_credentials_to_the_directory_operation(
         self,
     ) -> None:
@@ -337,7 +363,7 @@ class _GatewayResponseStream(httpx.AsyncByteStream):
 @asynccontextmanager
 async def _gateway_service(
     stream: _GatewayResponseStream,
-) -> AsyncGenerator[MailService, None]:
+) -> AsyncGenerator[MailService]:
     with tempfile.TemporaryDirectory() as temporary:
         service = MailService(
             MailStore(Path(temporary) / "mail.db", {"one": b"x" * 32}, "one"),

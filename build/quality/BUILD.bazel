@@ -1,0 +1,30 @@
+load("@rules_python//python:defs.bzl", "py_binary", "py_library", "py_test")
+
+exports_files(["crapper-grammars.patch", "crapper.BUILD.bazel"])
+
+py_library(
+    name = "policy",
+    srcs = ["check.py", "coverage_records.py", "evidence.py", "gate.py", "metrics.py", "mutation.py"],
+    imports = ["."],
+    deps = [
+        "@crapper",
+        "@pip//pydantic",
+        "@pip//tree_sitter",
+        "@pip//tree_sitter_python",
+        "@pip//tree_sitter_rust",
+        "@pip//tree_sitter_typescript",
+    ],
+)
+
+py_test(
+    name = "test_gate",
+    srcs = ["test_gate.py"],
+    deps = [":policy"],
+)
+
+py_binary(
+    name = "report",
+    srcs = ["report.py"],
+    main = "report.py",
+    deps = [":policy"],
+)

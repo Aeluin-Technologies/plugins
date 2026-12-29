@@ -17,7 +17,9 @@ class ReleaseReview(unittest.TestCase):
             digest = "sha256:" + "a" * 64
             with self.subTest(distribution=generate.__module__):
                 catalog = generate(digest, None)
-                self.assertEqual(generate(digest, BytesIO(catalog.encode())), catalog)
+                self.assertEqual(
+                    generate(digest, BytesIO(catalog.encode())), catalog
+                )
                 with self.assertRaises(ValueError):
                     generate(digest, BytesIO(b"[]"))
                 with self.assertRaises(ValueError):
@@ -27,7 +29,9 @@ class ReleaseReview(unittest.TestCase):
         image = "sha256:" + "a" * 64
         proposals = "sha256:" + "b" * 64
         catalog = mail(image, None, proposals)
-        self.assertEqual(mail(image, BytesIO(catalog.encode()), proposals), catalog)
+        self.assertEqual(
+            mail(image, BytesIO(catalog.encode()), proposals), catalog
+        )
         with self.assertRaises(ValueError):
             mail(image, BytesIO(b"[]"), proposals)
         with self.assertRaises(ValueError):

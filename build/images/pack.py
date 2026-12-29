@@ -46,7 +46,9 @@ class Layer:
         """Unpack locked pure-Python inputs without executing installation hooks."""
         with ZipFile(source) as wheel:
             for entry in sorted(wheel.namelist()):
-                if entry.endswith("/") or (profile == "proposal" and entry in _PRIVATE):
+                if entry.endswith("/") or (
+                    profile == "proposal" and entry in _PRIVATE
+                ):
                     continue
                 if entry.endswith((".pth", ".pyc")) or entry.startswith("/"):
                     raise ValueError(f"Unexpected wheel member {entry}")

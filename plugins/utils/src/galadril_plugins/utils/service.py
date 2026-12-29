@@ -584,7 +584,7 @@ class MailService:
             raise MailError(unavailable) from None
 
     @asynccontextmanager
-    async def http(self) -> AsyncGenerator[httpx.AsyncClient, None]:
+    async def http(self) -> AsyncGenerator[httpx.AsyncClient]:
         if self._http is not None:
             yield self._http
         else:
@@ -594,7 +594,7 @@ class MailService:
                 yield http
 
     @asynccontextmanager
-    async def shared_http_session(self) -> AsyncGenerator[None, None]:
+    async def shared_http_session(self) -> AsyncGenerator[None]:
         """Share one HTTP client across concurrent worker tasks for this scope."""
         previous = self._http
         async with self.http() as http:
@@ -605,9 +605,7 @@ class MailService:
                 self._http = previous
 
     @asynccontextmanager
-    async def pipeline_budget(
-        self, seconds: float
-    ) -> AsyncGenerator[None, None]:
+    async def pipeline_budget(self, seconds: float) -> AsyncGenerator[None]:
         """Apply the request deadline to admission and execution together."""
         async with asyncio.timeout(seconds), self._semaphore:
             yield

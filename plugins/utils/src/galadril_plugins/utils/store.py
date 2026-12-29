@@ -175,7 +175,7 @@ class MailStore:
             )
 
     @contextmanager
-    def database(self) -> Generator[sqlite3.Connection, None, None]:
+    def database(self) -> Generator[sqlite3.Connection]:
         db = sqlite3.connect(self.path, timeout=5, isolation_level=None)
         db.row_factory = sqlite3.Row
         try:
@@ -373,7 +373,7 @@ class MailStore:
     @contextmanager
     def account_database(
         self, actor: Principal, identifier: str, right: Right
-    ) -> Generator[sqlite3.Connection, None, None]:
+    ) -> Generator[sqlite3.Connection]:
         """Check the current account right and yield its transaction.
 
         The check and the caller's account-scoped I/O share the same write

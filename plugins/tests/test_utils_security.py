@@ -153,6 +153,37 @@ class ConnectionSecurity(unittest.TestCase):
                 Principal(tenant=self.owner.tenant, user="other"), draft_id
             )
 
+    def test_source_reference_is_validated_before_saving_a_draft(self) -> None:
+        from galadril_plugins.utils.models import DraftInput
+
+        draft = DraftInput(
+            to=("person@example.org",), subject="Hello", body="Text"
+        )
+        for reference in (
+            "gdr-" + "a" * 32,
+            "GDR-" + "A" * 31,
+            "GDR-" + "Z" * 32,
+        ):
+            with self.assertRaisesRegex(MailError, "Invalid source reference"):
+                self.store.save_draft(
+                    self.owner,
+                    self.account_id,
+                    None,
+                    None,
+                    draft,
+                    source_reference=reference,
+                )
+        bound = "GDR-" + "A" * 32
+        result = self.store.save_draft(
+            self.owner,
+            self.account_id,
+            None,
+            None,
+            draft,
+            source_reference=bound,
+        )
+        self.assertIn(bound, str(result))
+
     def test_mail_search_ignores_accents_and_matches_words_in_any_order(
         self,
     ) -> None:

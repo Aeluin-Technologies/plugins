@@ -277,6 +277,28 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
             }
         )
         case = await self.store.get(uid(1))
+        for aliases, reason in (
+            ({"D01": "a" * 32}, "missing_original"),
+            ({"D01": "a" * 32, "D02": "a" * 32}, "ambiguous_original"),
+            ({"D01": "a" * 32, "D02": "b" * 32}, "stale_scope"),
+        ):
+            writer = Writer()
+            if reason == "stale_scope":
+                writer.saved.append(case)
+            before = tuple(writer.saved)
+            with self.assertRaisesRegex(ValueError, reason):
+                await record_inquiry(
+                    writer,
+                    case=case,
+                    proceeding=await self.store.get(uid(2)),
+                    claimant=await self.store.get(uid(5)),
+                    aliases=aliases,
+                    inquiry=inquiry,
+                    observed=inquiry.evidence(),
+                    consulted={},
+                    day=date(2025, 1, 2),
+                )
+            self.assertEqual(tuple(writer.saved), before)
         graph = await record_inquiry(
             Writer(),
             case=case,

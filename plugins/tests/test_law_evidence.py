@@ -86,9 +86,7 @@ class EvidenceTest(unittest.TestCase):
     ) -> None:
         catalog = TypeAdapter(
             dict[str, list[dict[str, JsonValue]]]
-        ).validate_json(
-            approval("sha256:" + "c" * 64, None)
-        )
+        ).validate_json(approval("sha256:" + "c" * 64, None))
         expected = {
             "recours_contentieux_administratif.algorithm.propose_evidence": "evidence",
             "recours_contentieux_administratif.algorithm.review_evidence": "review",

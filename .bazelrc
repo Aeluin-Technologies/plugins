@@ -18,3 +18,10 @@ build:ci --noremote_local_fallback
 build:ci --build_metadata=ROLE=CI
 build:ci --bes_results_url=https://app.buildbuddy.io/invocation/
 build:ci --bes_backend=grpcs://remote.buildbuddy.io
+coverage:ci --noexperimental_split_coverage_postprocessing
+coverage:ci --experimental_fetch_all_coverage_outputs
+coverage:ci --strategy=CoverageReport=remote
+coverage:ci --remote_download_regex=.*(coverage_report.dat|coverage.dat)$
+build:engineering-rust --aspects=@rules_rust//rust:defs.bzl%rust_clippy_aspect,@rules_rust//rust:defs.bzl%rustfmt_aspect
+build:engineering-rust --output_groups=+clippy_checks,+rustfmt_checks
+build:engineering-rust --@rules_rust//rust/settings:rustfmt.toml=//:rustfmt.toml

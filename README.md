@@ -68,3 +68,24 @@ bazel build --config=ci //:law_proposal_images //:administrative_proposal_images
 The administrative MCP image composes the pinned server wheel at deployment.
 No Python distribution imports the server. The court distribution supplies
 resources and uses the pinned Law release without a dedicated worker.
+
+## Qualification
+
+Run `bash build/quality/qualify.sh` in a clean Linux checkout with Bazelisk,
+uv 0.13.10 and a masked `BUILDBUDDY_API_KEY`. Optional `BASE_SHA` selects
+changed distributions, their consumers and required providers for wheel builds
+and mutation probes. Changes to shared resources select every distribution.
+Host contracts, inventories, Rust checks and source coverage always run in full.
+
+Coverage uses the pinned Crapper grammar and the same metric and LCOV logic
+as the host. The receipt binds Bazel's invocation, the source fingerprint
+before and after execution, and the LCOV digest. Any changed evidence, missing
+executable measurement or function above CRAP 30 blocks delivery. Scores from
+10 through 30 are review items. Documentation-only modules carry no score.
+Only reports in `dist/quality` are safe for CI artifacts. Raw build events
+can contain transport credentials and stay in private temporary storage.
+
+The bounded mutation suite checks field integrity, Unicode offsets, reviewer
+isolation, nil message identifiers and proxy trust in a disposable copy. It
+requires a passing baseline and the expected failing assertion per probe.
+This small suite measures those invariants only.
