@@ -147,3 +147,22 @@ js_test(
     ],
     entry_point = "plugins/tests/email.test.ts",
 )
+
+# Operator tools emit candidates. Only Registry can admit and activate them.
+[
+    py_binary(
+        name = name,
+        srcs = [main],
+        main = main,
+        legacy_create_init = False,
+        data = glob(["sdk/avro/*.avsc"]) if name == "utils_approval" else [],
+        deps = [":" + project],
+    )
+    for name, project, main in [
+        ("law_approval", "law", "plugins/law/deploy/approval.py"),
+        ("administrative_approval", "recours_contentieux_administratif", "plugins/recours_contentieux_administratif/deploy/approval.py"),
+        ("utils_approval", "utils", "plugins/utils/deploy/approval.py"),
+        ("utils_ingestion", "utils", "plugins/utils/deploy/ingestion.py"),
+        ("utils_init", "utils", "plugins/utils/src/galadril_plugins/utils/provision.py"),
+    ]
+]

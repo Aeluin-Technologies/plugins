@@ -7,9 +7,9 @@ jurisdiction, forum, tradition or procedural role is assigned by default.
 
 ## Installation
 
-1. Build the independent `//plugins:law_proposal_linux` worker on BuildBuddy.
+1. Build the independent `//:law_proposal_linux` worker on BuildBuddy.
    Verify the OCI manifest digest. Pass the reviewed `sha256:` digest to
-   `//plugins:law_approval` through `--image-digest`. To merge with an existing
+   `//:law_approval` through `--image-digest`. To merge with an existing
    catalog, also provide `--existing-catalog` and the catalog on standard input.
    The command writes a candidate catalog to standard output. Review it
    before installation. Changing a pinned image requires a new release.

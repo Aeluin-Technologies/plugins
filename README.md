@@ -143,3 +143,8 @@ existing state root for upgrades. Point `GALADRIL_UTILS_DATA_DIR` and
 to its two operator-managed JSON files. Use the service UID and GID owning
 these files. The provisioner preserves existing keys and approvals and
 initializes empty inventories only when absent.
+
+The Compose worker declares `com.galadril.plugin.profile=utils-email` so
+operator-selected profiling keeps the service name
+`galadril-plugin-utils-email`. The label grants no access and never selects a
+profiling target. Configure the optional tracker independently of collection.
