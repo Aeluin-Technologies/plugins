@@ -58,6 +58,14 @@ class _DirectoryFixture(ZimbraDirectory):
         return ContactPage(items=())
 
 
+class _BootClock:
+    """Expose the earliest possible timestamp without freezing the event loop."""
+
+    @staticmethod
+    def monotonic() -> float:
+        return 0.0
+
+
 class AccountPreflight(unittest.IsolatedAsyncioTestCase):
     def setUp(self) -> None:
         directory = tempfile.TemporaryDirectory()
@@ -108,6 +116,7 @@ class AccountPreflight(unittest.IsolatedAsyncioTestCase):
             raise MailError("FORBIDDEN")
 
         with (
+            patch("galadril_plugins.utils.service.time", _BootClock),
             patch.object(self.store, "workers", return_value=batch),
             patch.object(
                 MailService, "authorize", side_effect=revoke
@@ -117,6 +126,23 @@ class AccountPreflight(unittest.IsolatedAsyncioTestCase):
             await asyncio.wait_for(self.service.poll(stop), timeout=2)
             authorize.assert_awaited_once_with(actor)
             sync.assert_not_called()
+
+    async def test_first_poll_after_boot_does_not_skip_or_duplicate_sync(
+        self,
+    ) -> None:
+        stop = asyncio.Event()
+        entries = self.store.workers()
+        actor, identifier, _ = entries[0]
+        with (
+            patch("galadril_plugins.utils.service.time", _BootClock),
+            patch.object(stop, "wait", side_effect=stop.set),
+            patch.object(self.store, "workers", return_value=entries * 2),
+            patch.object(MailService, "authorize") as authorize,
+            patch.object(MailService, "sync") as sync,
+        ):
+            await asyncio.wait_for(self.service.poll(stop), timeout=2)
+            authorize.assert_awaited_once_with(actor)
+            sync.assert_awaited_once_with(actor, identifier)
 
     async def test_preflight_leaves_credentials_to_the_directory_operation(
         self,
