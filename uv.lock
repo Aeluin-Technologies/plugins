@@ -362,7 +362,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "galadril-plugin-law", editable = "plugins/law" },
-    { name = "galadril-plugin-sdk", path = "sdk/galadril_plugin_sdk-0.2.0-py3-none-any.whl" },
+    { name = "galadril-plugin-sdk", path = "sdk/galadril_plugin_sdk-0.2.1-py3-none-any.whl" },
     { name = "pydantic", specifier = ">=2.13.4" },
 ]
 
@@ -377,7 +377,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "galadril-plugin-sdk", path = "sdk/galadril_plugin_sdk-0.2.0-py3-none-any.whl" },
+    { name = "galadril-plugin-sdk", path = "sdk/galadril_plugin_sdk-0.2.1-py3-none-any.whl" },
     { name = "pydantic", specifier = ">=2.13.4" },
 ]
 
@@ -401,7 +401,7 @@ dependencies = [
 requires-dist = [
     { name = "galadril-plugin-clients", extras = ["mcp"], path = "sdk/galadril_plugin_clients-0.1.1-py3-none-any.whl" },
     { name = "galadril-plugin-law", editable = "plugins/law" },
-    { name = "galadril-plugin-sdk", extras = ["scribe"], path = "sdk/galadril_plugin_sdk-0.2.0-py3-none-any.whl" },
+    { name = "galadril-plugin-sdk", extras = ["scribe"], path = "sdk/galadril_plugin_sdk-0.2.1-py3-none-any.whl" },
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "mcp", specifier = ">=2.3,<3" },
     { name = "opentelemetry-api", specifier = ">=1.45.2,<2" },
@@ -446,15 +446,15 @@ requires-dist = [
 
 [[package]]
 name = "galadril-plugin-sdk"
-version = "0.2.0"
-source = { path = "sdk/galadril_plugin_sdk-0.2.0-py3-none-any.whl" }
+version = "0.2.1"
+source = { path = "sdk/galadril_plugin_sdk-0.2.1-py3-none-any.whl" }
 dependencies = [
     { name = "galadril-pipeline" },
     { name = "jsonschema" },
     { name = "pydantic" },
 ]
 wheels = [
-    { filename = "galadril_plugin_sdk-0.2.0-py3-none-any.whl", hash = "sha256:6b02d52c43f081d360518686473e5f6998f7185930ee722692c7023159119021" },
+    { filename = "galadril_plugin_sdk-0.2.1-py3-none-any.whl", hash = "sha256:c4633b6faeeac028aefa32a70b01977b5afa68305de9331e787b779ed0b07e33" },
 ]
 
 [package.optional-dependencies]
@@ -497,7 +497,7 @@ requires-dist = [
     { name = "dnspython", specifier = ">=2.9.2,<3" },
     { name = "fastapi", specifier = ">=0.115,<1" },
     { name = "galadril-plugin-clients", extras = ["credentials"], path = "sdk/galadril_plugin_clients-0.1.1-py3-none-any.whl" },
-    { name = "galadril-plugin-sdk", path = "sdk/galadril_plugin_sdk-0.2.0-py3-none-any.whl" },
+    { name = "galadril-plugin-sdk", path = "sdk/galadril_plugin_sdk-0.2.1-py3-none-any.whl" },
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "markdown-it-py", specifier = ">=4,<5" },
     { name = "opentelemetry-api", specifier = ">=1.45.2,<2" },
