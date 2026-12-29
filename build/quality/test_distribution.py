@@ -43,6 +43,22 @@ class ReleaseBoundary(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     verify(wheel, root, "law", "0.4.0")
 
+    def test_wire_archive_is_deterministic_and_contains_no_code(self) -> None:
+        from distribution import wire_archive
+
+        data = {"mail.gol": b"sample", "mail-approval.json": b"{}"}
+        self.assertEqual(
+            wire_archive(data), wire_archive(dict(reversed(list(data.items()))))
+        )
+        for invalid in (
+            "../mail.gol",
+            "archive.py",
+            "path/.json",
+            "mail\\test.avsc",
+        ):
+            with self.assertRaises(ValueError):
+                wire_archive({invalid: b""})
+
 
 if __name__ == "__main__":
     unittest.main()

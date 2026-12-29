@@ -58,8 +58,8 @@ py_library(
         srcs = [src, "plugins/tests/json_assertions.py", "plugins/tests/mail_fixture.py"],
         main = src,
         legacy_create_init = False,
-        data = glob(["plugins/*/deploy/**/*.yaml"]) if src.endswith("_deployment.py") else glob(["sdk/avro/*.avsc"]) if src.split("/")[-1] in ["test_law_evidence.py", "test_law_foundation.py", "test_utils_pipeline.py", "test_release_review.py"] else [],
-        deps = [":sdk"] + distribution_deps(src) + ([":deployment_programs"] if src.split("/")[-1] in ["test_law_evidence.py", "test_law_foundation.py", "test_utils_pipeline.py", "test_release_review.py", "test_utils_deployment.py"] else []),
+        data = ["sdk/manifest-v1.schema.json"] if src.endswith("test_wire_schema.py") else glob(["plugins/*/deploy/**/*.yaml"]) if src.endswith("_deployment.py") else glob(["sdk/avro/*.avsc"]) if src.split("/")[-1] in ["test_law_evidence.py", "test_law_foundation.py", "test_utils_pipeline.py", "test_release_review.py"] else [],
+        deps = [":sdk"] + distribution_deps(src) + ([":deployment_programs"] if src.split("/")[-1] in ["test_law_evidence.py", "test_law_foundation.py", "test_utils_pipeline.py", "test_release_review.py", "test_utils_deployment.py", "test_public_boundary.py"] else []),
     )
     for src in glob(["plugins/tests/test_*.py"])
 ]
@@ -147,3 +147,30 @@ js_test(
     ],
     entry_point = "plugins/tests/email.test.ts",
 )
+
+# Operator tools emit candidates. Only Registry can admit and activate them.
+[
+    py_binary(
+        name = name,
+        srcs = [main],
+        main = main,
+        legacy_create_init = False,
+        data = glob(["sdk/avro/*.avsc"]) if name == "utils_approval" else [],
+        deps = [":" + project],
+    )
+    for name, project, main in [
+        ("law_approval", "law", "plugins/law/deploy/approval.py"),
+        ("administrative_approval", "recours_contentieux_administratif", "plugins/recours_contentieux_administratif/deploy/approval.py"),
+        ("utils_approval", "utils", "plugins/utils/deploy/approval.py"),
+        ("utils_ingestion", "utils", "plugins/utils/deploy/ingestion.py"),
+        ("utils_init", "utils", "plugins/utils/src/galadril_plugins/utils/provision.py"),
+    ]
+]
+
+filegroup(
+    name = "wire_contracts",
+    srcs = ["sdk/manifest-v1.schema.json"] + glob(["sdk/avro/*.avsc"]),
+    visibility = ["//qualification/jvm:__pkg__"],
+)
+
+exports_files(["sdk/SHA256SUMS"], visibility = ["//qualification/jvm:__pkg__"])

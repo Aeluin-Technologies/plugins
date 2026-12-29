@@ -1,0 +1,32 @@
+load("@rules_java//java:defs.bzl", "java_library", "java_test")
+load("@rules_kotlin//kotlin:core.bzl", "kt_kotlinc_options")
+load("@rules_kotlin//kotlin:jvm.bzl", "kt_jvm_library")
+
+kt_kotlinc_options(
+    name = "strict",
+    jvm_target = "21",
+    warn = "error",
+    x_explicit_api_mode = "strict",
+    x_jsr_305 = "strict",
+)
+
+java_library(
+    name = "schemas",
+    resources = ["//:wire_contracts"],
+)
+
+kt_jvm_library(
+    name = "contracts",
+    srcs = ["Contract.kt"],
+    kotlinc_opts = ":strict",
+    runtime_deps = [":schemas"],
+)
+
+java_test(
+    name = "wire_test",
+    srcs = ["WireTest.java"],
+    main_class = "com.galadril.qualification.WireTest",
+    resources = ["//:sdk/SHA256SUMS"],
+    use_testrunner = False,
+    deps = [":contracts"],
+)

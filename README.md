@@ -143,3 +143,28 @@ existing state root for upgrades. Point `GALADRIL_UTILS_DATA_DIR` and
 to its two operator-managed JSON files. Use the service UID and GID owning
 these files. The provisioner preserves existing keys and approvals and
 initializes empty inventories only when absent.
+
+The Compose worker declares `com.galadril.plugin.profile=utils-email` so
+operator-selected profiling keeps the service name
+`galadril-plugin-utils-email`. The label grants no access and never selects a
+profiling target. Configure the optional tracker independently of collection.
+
+## Public contracts
+
+The [version 1 manifest schema](sdk/manifest-v1.schema.json) is a structural
+projection of the pinned SDK. It is JSON Schema Draft 2020-12 with local
+references. For new implementations, validate the wire shape first. Registry
+and the host remain responsible for semantic checks including namespace
+ownership, capability dependencies and authorization. A matching schema alone
+does not authorize execution.
+
+Use `//:test_wire_schema` to compare the SDK projection, validate the four
+packaged manifests and reject an incompatible version. The JVM example in
+`//qualification/jvm:wire_test` reads the same manifest, authorization and
+observation resources from a JAR through Kotlin and checks their reviewed
+digests from Java. The tracker consumes the public Rust telemetry crate.
+No current business distribution requires a JVM runtime.
+
+For an SDK update, rebuild the SDK wheel in its owning project, export the
+reviewed schema and compare both against the pins before updating this
+repository. Keep previously recorded compatibility inputs unchanged.

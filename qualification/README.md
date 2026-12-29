@@ -1,0 +1,31 @@
+# Interoperability fixtures
+
+Consumers pin a signed Git commit and the SHA-256 of each input. Only test
+targets may depend on these fixtures. No release or tenant approval is implied.
+Never deploy the test wheels or the placeholder image digests.
+
+* `contracts.zip` contains only GOL, Avro, three approval examples and a
+  generated source definition. A host can validate all of them without
+  installing an extension or executing an approval generator.
+* Application journeys can additionally consume the exact wheels whose
+  manifests and records were checked when recording this corpus. They exercise
+  packaged behavior across the two repositories. Keep those dependencies
+  outside host libraries, executables and deployment rules.
+
+Version 1 records the distributions and approval tools at commit
+`b10d217e1ee824842ef87f3889f17e40ef5da4c7`. Reproduce the snapshot at
+that revision in a new directory. Later SDK and documentation changes affect
+wheel bytes and do not rewrite the recorded corpus.
+
+```sh
+uv sync --locked --no-editable
+for name in law contentieux_judiciaire recours_contentieux_administratif utils; do
+  uv build --wheel --no-sources --out-dir dist "plugins/$name"
+done
+PYTHONPATH=. .venv/bin/python build/quality/fixtures.py dist/recorded
+diff -qr qualification/v1 dist/recorded
+```
+
+Record a new baseline only when updating compatibility tests. Released
+versions continue to evolve independently. CI checks the frozen digests on
+every change and the consuming repository independently pins each file.

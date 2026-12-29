@@ -10,6 +10,8 @@ services:
         bind: {create_host_path: false}
   utils-email:
     container_name: utils-email
+    labels:
+      com.galadril.plugin.profile: utils-email
     image: ghcr.io/aeluin-technologies/galadril-plugin-utils@${GALADRIL_UTILS_DIGEST:?required}
     command: [utils, email]
     network_mode: service:api-proxy

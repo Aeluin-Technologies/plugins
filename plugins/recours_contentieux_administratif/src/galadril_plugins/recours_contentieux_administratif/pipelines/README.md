@@ -12,8 +12,8 @@ network destination or storage location.
 
 ## Publication
 
-1. Build the isolated `//plugins:proposal_linux` image and verify its OCI
-   manifest digest. Run `//plugins:administrative_approval` with `--image-digest` and
+1. Build the isolated `//:administrative_proposal_linux` image and verify its OCI
+   manifest digest. Run `//:administrative_approval` with `--image-digest` and
    the reviewed `sha256:` digest. Use `--existing-catalog` with the current
    catalog on standard input to preserve other approvals. The generator
    refuses changes to a pinned version. Inspect the output before installation.
@@ -129,7 +129,7 @@ candidate to an authorized case through a separate `CaseEvidence` relation.
 That link can also identify the proceeding and exhibit. The candidate itself
 grants no access to those participants.
 
-`//plugins/tests:law_evidence_test` exercises the generated approval catalog,
+`//:test_law_evidence` exercises the generated approval catalog,
 actual proposal worker and routing table with synthetic inputs. These tests
 do not establish live inference accuracy, a deployed Vision run, a trusted
 page extractor or successful persistent writes.
