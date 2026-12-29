@@ -5,6 +5,8 @@ _ALL = [":law", ":recours_contentieux_administratif", ":contentieux_judiciaire",
 def distribution_deps(source):
     """Include cross-plugin resources only where a test exercises them."""
     name = source.split("/")[-1][:-3]
+    if name in ["test_utils_deployment", "test_mcp_deployment"]:
+        return ["@pip//pyyaml", ":utils" if name == "test_utils_deployment" else ":recours_contentieux_administratif"]
     if name in ["test_law_mcp", "test_workspace", "test_multi_provider"]:
         return [":mcp_test_host", ":recours_contentieux_administratif"]
     if name in ["test_inventory", "test_ontologies", "test_release_review"]:

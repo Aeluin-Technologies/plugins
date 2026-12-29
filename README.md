@@ -115,3 +115,31 @@ issuer, check each payload with `sha256sum -c SHA256SUMS`, then verify the
 image signatures using the same identity. Review the proposed permissions
 and digest pins in Registry before activating anything. A failed publishing
 job can leave unattached OCI blobs. No release job activates a tenant.
+
+## Local operator overlays
+
+Each Compose contribution is optional. Verify the signed wheel and deployment
+archive first. Install the selected distribution and pinned dependencies in
+an isolated directory. Set `GALADRIL_PLUGIN_SITE` to its absolute site-packages
+path and set the appropriate `GALADRIL_UTILS_DIGEST` or
+`GALADRIL_LAW_MCP_DIGEST` to a verified `sha256:…` from the signed inventory.
+Pass the overlay after the platform base with Docker Compose. Review all
+service permissions, bind mounts and role inventories before starting services.
+
+For the Galadril development CLI, the trusted operator installs a private
+copy of `deploy/compose/extensions.json` as `.local/extensions.json` in the
+development environment, with the corresponding YAML named as listed under
+`compose`. Use mode 0600 for both. Merge explicit selections when combining
+overlays. Existing credential filenames are preserved. Add the separate
+Scribe overlay only where its Python packages are installed. File-based
+credentials can be prepared with the local MCP menu. Keys alone never
+select a provider.
+
+For Utils, run `python local.py /absolute/path/to/utils-email` from the released
+deployment directory with the installed wheel on the Python path. Use the
+existing state root for upgrades. Point `GALADRIL_UTILS_DATA_DIR` and
+`GALADRIL_UTILS_PRIVATE_DIR` at its data and private subdirectories. Set
+`GALADRIL_EXECUTABLE_CAPABILITY_CATALOG` and `GALADRIL_EXTENSION_SERVICES_FILE`
+to its two operator-managed JSON files. Use the service UID and GID owning
+these files. The provisioner preserves existing keys and approvals and
+initializes empty inventories only when absent.
