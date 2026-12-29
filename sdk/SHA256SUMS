@@ -2,7 +2,7 @@
 a8ace3f7461a8c571e075359156ba9152bd246b54cdc63a2350e49ff0841a8c1  sdk/galadril_pipeline-0.1.0-py3-none-any.whl
 83048dd1f960f4b7a2f02bf39045ac0b6f15411764b6a93de31f8ff283c24f1e  sdk/galadril_plugin_clients-0.1.1-py3-none-any.whl
 088228b1cb0a6d5648559eec63aafd43e56097407897e1416f96211b9a193fa7  sdk/galadril_plugin_runtime-0.2.1-py3-none-any.whl
-6b02d52c43f081d360518686473e5f6998f7185930ee722692c7023159119021  sdk/galadril_plugin_sdk-0.2.0-py3-none-any.whl
+c4633b6faeeac028aefa32a70b01977b5afa68305de9331e787b779ed0b07e33  sdk/galadril_plugin_sdk-0.2.1-py3-none-any.whl
 a60a13a52ad1fa349649e59cf35503e10d35b8a25dc9101875b99a0b8084375d  sdk/avro/authz.avsc
 a9ec6cd5d133d5276b75dd9e4d7345d1315a990afa160828c8f51c755ff9e577  sdk/avro/observation_context.avsc
 acb1d6bb651c28cd44397e92d874e993c2eb95da73dbbaf7aa60d874ae527719  sdk/galadril_proposal_worker-0.1.1-py3-none-any.whl
