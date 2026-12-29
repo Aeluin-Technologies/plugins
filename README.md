@@ -1,3 +1,70 @@
 # Official Galadril plugins
 
 Independent distributions for installation through Registry. Publishing an artifact does not authorize or activate it for any tenant.
+
+## Python distributions
+
+| Project | Version | Required plugin |
+| --- | --- | --- |
+| law | 0.4.0 | None |
+| contentieux_judiciaire | 0.4.0 | law 0.4.0 |
+| recours_contentieux_administratif | 0.4.0 | law 0.4.0 |
+| utils | 1.1.0 | None |
+
+The migration starts at Galadril commit `516a95ade48c9ce3acb9ce824c6552a1f478a0b8`.
+Paths below `plugins/` retain the original plugin IDs. The source checkout is
+unnecessary. The SDK wheels and host Avro contracts in `sdk/` are bootstrap
+inputs for review, pending signed releases. Verify them before use.
+
+```sh
+sha256sum --check sdk/SHA256SUMS
+uv sync --locked --no-editable
+uv run --no-sync python -m unittest discover -s plugins/tests
+uv build --wheel --no-sources --out-dir dist plugins/law
+bazel test --config=ci //...
+```
+
+Supply the BuildBuddy remote header via a private user Bazel configuration.
+Remote execution is required. Bazel builds the Python libraries and exercises
+the installed contracts on Linux x86-64. The runtime wheel supports host
+conformance tests. Plugin code uses the public SDK and client packages.
+Each project builds a namespace wheel with its own manifest and resources.
+
+## Deployment status
+
+The approval scripts in each applicable project consume operator-supplied
+image digests. They emit proposals for review. The Utils Kustomize component
+requires the operator's platform base and a digest override for its worker.
+The deployment examples and historical instructions in package resources are
+not qualified for production. Live deployment and signed publication remain pending.
+Do not replace an installed release or enable any tenant from this checkout.
+
+## Utils opening tracker
+
+The Rust tracker has a dedicated Cargo manifest, lock and Linux OCI image
+index. Run `bazel test --config=ci //plugins/utils/tracker:tracker_test` and
+`bazel build --config=ci //plugins/utils/tracker:images`. These targets neither
+push images nor change a tenant's installed inventory.
+
+The vendored telemetry dependency contains the normalized Cargo manifest and
+two unmodified compilation inputs from the packaged galadril-telemetry 0.1.0
+crate. Update it only from a new SDK release and verify the checksums in
+`sdk/SHA256SUMS`. The plugin owns no independent exporter implementation.
+
+## Worker images
+
+The three proposal workers, administrative MCP and Utils service use separate
+Linux image indexes. Every layer is checked for its digest and installed plugin
+inventory on both architectures. Proposal layers use explicit source lists and
+exclude the account clients, MCP host, service dependencies and installer.
+Run the Docker-backed isolation suite explicitly on BuildBuddy.
+
+```sh
+bazel test --config=ci //... //:proposal_image_test //:service_image_test
+bazel build --config=ci //:law_proposal_images //:administrative_proposal_images \
+  //:administrative_mcp_images //:utils_proposal_images //:utils_service_images
+```
+
+The administrative MCP image composes the pinned server wheel at deployment.
+No Python distribution imports the server. The court distribution supplies
+resources and uses the pinned Law release without a dedicated worker.

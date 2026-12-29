@@ -1,0 +1,12 @@
+3e4f2e9e1de747af66bddf0b9ff73e926685b61bd1a1ef120a03637b220aa08e  sdk/galadril_mcp_core-0.1.0-py3-none-any.whl
+a8ace3f7461a8c571e075359156ba9152bd246b54cdc63a2350e49ff0841a8c1  sdk/galadril_pipeline-0.1.0-py3-none-any.whl
+d2666bf9957ba161cfdc9c908637b395701ce5307f57556666c69533f20a467c  sdk/galadril_plugin_clients-0.1.0-py3-none-any.whl
+022cbf536cd2de32f62599dada8aae1950f016be0eca8a1868006e67924900b0  sdk/galadril_plugin_runtime-0.2.0-py3-none-any.whl
+6b02d52c43f081d360518686473e5f6998f7185930ee722692c7023159119021  sdk/galadril_plugin_sdk-0.2.0-py3-none-any.whl
+a60a13a52ad1fa349649e59cf35503e10d35b8a25dc9101875b99a0b8084375d  sdk/avro/authz.avsc
+a9ec6cd5d133d5276b75dd9e4d7345d1315a990afa160828c8f51c755ff9e577  sdk/avro/observation_context.avsc
+1631727e79e61881e906624b237a7e77a196a68809506e7ae0dcd5f2efaa8ca2  sdk/galadril_proposal_worker-0.1.0-py3-none-any.whl
+cb8166180b77900c5fbe5eeebd177f8cabf2a53c2f7a40f88900b3ddcea1919d  sdk/galadril_mcp_service-0.2.0-py3-none-any.whl
+2c7a86e73c14e6220078123a1e2f3f9d42e59921629c553e8d511521a8c31609  sdk/galadril-telemetry-0.1.0/Cargo.toml
+ad4b107b4bf689ea542441d85718a30ff6f277d42a74a541e341554bb4de0f3d  sdk/galadril-telemetry-0.1.0/src/lib.rs
+19de47c8e38167a20cd71a97f07333e10056200a0e662bcc920968784d33db3a  sdk/galadril-telemetry-0.1.0/src/generated/contract.rs
