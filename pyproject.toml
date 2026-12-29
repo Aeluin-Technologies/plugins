@@ -37,7 +37,7 @@ galadril-plugin-recours-contentieux-administratif = { workspace = true }
 galadril-plugin-utils = { workspace = true }
 galadril-mcp-core = { path = "sdk/galadril_mcp_core-0.1.1-py3-none-any.whl" }
 galadril-pipeline = { path = "sdk/galadril_pipeline-0.1.0-py3-none-any.whl" }
-galadril-plugin-clients = { path = "sdk/galadril_plugin_clients-0.1.1-py3-none-any.whl" }
+galadril-plugin-clients = { path = "sdk/galadril_plugin_clients-0.1.2-py3-none-any.whl" }
 galadril-proposal-worker = { path = "sdk/galadril_proposal_worker-0.1.1-py3-none-any.whl" }
 galadril-plugin-runtime = { path = "sdk/galadril_plugin_runtime-0.2.1-py3-none-any.whl" }
 galadril-plugin-sdk = { path = "sdk/galadril_plugin_sdk-0.2.1-py3-none-any.whl" }

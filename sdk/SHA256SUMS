@@ -1,6 +1,6 @@
 83728223f9e7858924806710cd35cd597bd5d3725fc6b1c8d56770f2b1f132a5  sdk/galadril_mcp_core-0.1.1-py3-none-any.whl
 a8ace3f7461a8c571e075359156ba9152bd246b54cdc63a2350e49ff0841a8c1  sdk/galadril_pipeline-0.1.0-py3-none-any.whl
-83048dd1f960f4b7a2f02bf39045ac0b6f15411764b6a93de31f8ff283c24f1e  sdk/galadril_plugin_clients-0.1.1-py3-none-any.whl
+b709d70bbc52d1d65c0cefd990dccc7b3a57d7497c714f01e62d3c61bc9158a0  sdk/galadril_plugin_clients-0.1.2-py3-none-any.whl
 088228b1cb0a6d5648559eec63aafd43e56097407897e1416f96211b9a193fa7  sdk/galadril_plugin_runtime-0.2.1-py3-none-any.whl
 c4633b6faeeac028aefa32a70b01977b5afa68305de9331e787b779ed0b07e33  sdk/galadril_plugin_sdk-0.2.1-py3-none-any.whl
 a60a13a52ad1fa349649e59cf35503e10d35b8a25dc9101875b99a0b8084375d  sdk/avro/authz.avsc

@@ -6,7 +6,7 @@ dependencies = [
     "galadril-plugin-law==0.4.0",
     "pydantic>=2.13.4",
     "galadril-plugin-sdk[scribe]>=0.2,<0.3",
-    "galadril-plugin-clients[mcp]==0.1.1",
+    "galadril-plugin-clients[mcp]==0.1.2",
     "pydantic-ai-slim==2.62.0",
     "httpx>=0.28.1",
     "mcp>=2.3,<3",
