@@ -1,3 +1,4 @@
+load("@aspect_rules_js//js:defs.bzl", "js_test")
 load("@rules_python//python:defs.bzl", "py_binary", "py_library", "py_test")
 load("@rules_oci//oci:defs.bzl", "oci_load")
 load("//:build/images/workers.bzl", "worker")
@@ -135,4 +136,14 @@ py_library(
     name = "deployment_programs",
     srcs = glob(["plugins/*/deploy/*.py"]),
     deps = [":sdk", "@pip//pydantic"],
+)
+
+js_test(
+    name = "email_test",
+    copy_data_to_bin = False,
+    data = [
+        "plugins/tests/fixtures/email-thread.ts",
+        "plugins/tests/fixtures/email.ts",
+    ],
+    entry_point = "plugins/tests/email.test.ts",
 )
