@@ -12,7 +12,7 @@ Never deploy the test wheels or the placeholder image digests.
   packaged behavior across the two repositories. Keep those dependencies
   outside host libraries, executables and deployment rules.
 
-Version 1 was captured from the distributions at `9614169`. Reproduce the
+Version 1 was captured from the distributions and approval tools on this branch. Reproduce the
 snapshot from those inputs with the generator in this directory's parent
 repository. Use a fresh directory for each new compatibility baseline.
 
