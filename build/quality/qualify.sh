@@ -12,7 +12,7 @@ remote_bazel() { bazel "$BAZEL_STARTUP" "$1" --config=ci --noannounce_rc "${@:2}
 
 sha256sum --check sdk/SHA256SUMS
 uv sync --locked --group quality --no-editable
-source .venv/bin/activate
+export PATH="$PWD/.venv/bin:$PATH"
 selection=$(python build/quality/gate.py)
 read -r -a projects <<< "$selection"
 mkdir -p dist/quality

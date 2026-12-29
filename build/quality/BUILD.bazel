@@ -28,3 +28,10 @@ py_binary(
     main = "report.py",
     deps = [":policy"],
 )
+
+py_test(
+    name = "test_distribution",
+    srcs = ["distribution.py", "test_distribution.py"],
+    main = "test_distribution.py",
+    deps = [":policy", "@pip//pydantic"],
+)

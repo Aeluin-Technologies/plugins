@@ -89,3 +89,29 @@ The bounded mutation suite checks field integrity, Unicode offsets, reviewer
 isolation, nil message identifiers and proxy trust in a disposable copy. It
 requires a passing baseline and the expected failing assertion per probe.
 This small suite measures those invariants only.
+
+## Publishing
+
+A release starts from an annotated, verified, protected tag such as
+`law/v0.4.0` at a commit already on main. The release workflow checks that the
+package, embedded manifest, RECORD and source bytes agree. Every release runs
+full qualification. Trivy inventories the installed dependency closure and
+both architectures of each applicable image. High and critical vulnerability
+or license findings block publication.
+
+Configure tag protection, required reviewers for the `plugin-releases`
+environment, immutable GitHub releases and a narrowly scoped administration
+read token in that environment as `RELEASE_SETTINGS_READ`. The latter reads
+the repository's immutable releases setting. The workflow fails closed when
+the setting cannot be confirmed. BuildBuddy uses the organization secret
+`BUILDBUDDY_ORG_API_KEY`. No Registry, tenant or Vault credential belongs here.
+
+The release contains the wheel, deployment sources where applicable, the
+Linux AMD64 tracker for Utils, CycloneDX reports, provenance and an image
+inventory. The signed SHA256SUMS covers these payloads including the inventory.
+OCI images are pushed and signed by digest. Verify the checksum signature
+with Cosign against the exact release workflow identity and GitHub OIDC
+issuer, check each payload with `sha256sum -c SHA256SUMS`, then verify the
+image signatures using the same identity. Review the proposed permissions
+and digest pins in Registry before activating anything. A failed publishing
+job can leave unattached OCI blobs. No release job activates a tenant.
