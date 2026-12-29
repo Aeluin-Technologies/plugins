@@ -11,6 +11,9 @@ export BAZEL_STARTUP="--bazelrc=$private/ci.bazelrc"
 remote_bazel() { bazel "$BAZEL_STARTUP" "$1" --config=ci --noannounce_rc "${@:2}"; }
 
 sha256sum --check sdk/SHA256SUMS
+for fixture in qualification/v*/SHA256SUMS; do
+  (cd "$(dirname "$fixture")" && sha256sum --check SHA256SUMS)
+done
 uv sync --locked --group quality --no-editable
 export PATH="$PWD/.venv/bin:$PATH"
 selection=$(python build/quality/gate.py)

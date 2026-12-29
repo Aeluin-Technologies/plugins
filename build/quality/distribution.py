@@ -8,7 +8,7 @@ import re
 import sys
 from email.parser import BytesParser
 from pathlib import Path
-from zipfile import ZipFile
+from zipfile import ZipFile, ZipInfo
 
 from gate import DEPENDENCIES
 from pydantic import BaseModel
@@ -88,6 +88,20 @@ def verify(wheel: Path, project: Path, plugin: str, version: str) -> None:
             )
             if (digest, size) != expected:
                 raise ValueError(f"Invalid record for {path}")
+
+
+def wire_archive(entries: dict[str, bytes]) -> bytes:
+    """Freeze sorted flat contract files without timestamps or platform modes."""
+    destination = io.BytesIO()
+    with ZipFile(destination, "w") as archive:
+        for name, data in sorted(entries.items()):
+            if not re.fullmatch(r"[a-z][a-z_-]*\.(gol|avsc|json)", name):
+                raise ValueError("Unexpected contract path")
+            member = ZipInfo(name)
+            member.create_system = 3
+            member.external_attr = 0o100644 << 16
+            archive.writestr(member, data)
+    return destination.getvalue()
 
 
 def main(args: list[str]) -> None:
