@@ -36,8 +36,7 @@ The approval scripts in each applicable project consume operator-supplied
 image digests. They emit proposals for review. The Utils Kustomize component
 requires the operator's platform base and a digest override for its worker.
 The deployment examples and historical instructions in package resources are
-not qualified for production. The worker images, full host
-integration tests and signed release pipeline are still being migrated.
+not qualified for production. Live deployment and signed publication remain pending.
 Do not replace an installed release or enable any tenant from this checkout.
 
 ## Utils opening tracker
@@ -51,3 +50,21 @@ The vendored telemetry dependency contains the normalized Cargo manifest and
 two unmodified compilation inputs from the packaged galadril-telemetry 0.1.0
 crate. Update it only from a new SDK release and verify the checksums in
 `sdk/SHA256SUMS`. The plugin owns no independent exporter implementation.
+
+## Worker images
+
+The three proposal workers, administrative MCP and Utils service use separate
+Linux image indexes. Every layer is checked for its digest and installed plugin
+inventory on both architectures. Proposal layers use explicit source lists and
+exclude the account clients, MCP host, service dependencies and installer.
+Run the Docker-backed isolation suite explicitly on BuildBuddy.
+
+```sh
+bazel test --config=ci //... //:proposal_image_test //:service_image_test
+bazel build --config=ci //:law_proposal_images //:administrative_proposal_images \
+  //:administrative_mcp_images //:utils_proposal_images //:utils_service_images
+```
+
+The administrative MCP image composes the pinned server wheel at deployment.
+No Python distribution imports the server. The court distribution supplies
+resources and uses the pinned Law release without a dedicated worker.

@@ -13,7 +13,7 @@ use_repo(python, "python_3_13")
 pip = use_extension("@rules_python//python/extensions:pip.bzl", "pip")
 pip.parse(
     hub_name = "pip",
-    target_platforms = ["linux_x86_64"],
+    target_platforms = ["linux_x86_64", "linux_aarch64"],
     python_version = "3.13",
     requirements_lock = "//:requirements.txt",
     download_only = True,

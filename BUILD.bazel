@@ -1,4 +1,6 @@
-load("@rules_python//python:defs.bzl", "py_library", "py_test")
+load("@rules_python//python:defs.bzl", "py_binary", "py_library", "py_test")
+load("@rules_oci//oci:defs.bzl", "oci_load")
+load("//:build/images/workers.bzl", "worker")
 load(":test_deps.bzl", "distribution_deps")
 
 exports_files(["requirements.txt"])
@@ -65,3 +67,64 @@ exports_files(["Cargo.toml", "Cargo.lock"])
 
 platform(name = "linux_amd64", parents = ["@toolchains_buildbuddy//platforms:linux_x86_64"], visibility = ["//visibility:public"])
 platform(name = "linux_arm64", parents = ["@toolchains_buildbuddy//platforms:linux_arm64"], visibility = ["//visibility:public"])
+
+py_binary(
+    name = "pack_layer",
+    srcs = ["build/images/pack.py"],
+    main = "build/images/pack.py",
+)
+
+worker("law_proposal", "law", "proposal", "galadril-plugin-law-proposal")
+worker("administrative_proposal", "recours_contentieux_administratif", "proposal", "galadril-plugin-recours-contentieux-administratif-proposal")
+worker("utils_proposal", "utils", "proposal", "galadril-plugin-utils-proposal")
+worker("administrative_mcp", "recours_contentieux_administratif", "mcp", "galadril-plugin-recours-contentieux-administratif-mcp")
+worker("utils_service", "utils", "service", "galadril-plugin-utils")
+
+oci_load(
+    name = "load_proposal_linux",
+    image = ":administrative_proposal_linux",
+    repo_tags = ["local/galadril-proposal:qualification"],
+)
+
+py_test(
+    name = "proposal_image_test",
+    srcs = ["build/images/test_proposal_image.py"],
+    main = "build/images/test_proposal_image.py",
+    data = [":load_proposal_linux", ":administrative_proposal_linux"],
+    exec_properties = {
+        "test.EstimatedFreeDiskBytes": "30GB",
+        "test.init-dockerd": "true",
+        "test.workload-isolation-type": "firecracker",
+    },
+    legacy_create_init = False,
+    tags = ["exclusive-if-local", "integration", "manual", "no-cache", "no-sandbox", "requires-docker"],
+    timeout = "long",
+    deps = ["@pip//pytest", "@pip//pydantic"],
+)
+
+[
+    oci_load(
+        name = "load_" + service,
+        image = ":" + service + "_linux",
+        repo_tags = ["local/" + service + ":qualification"],
+        testonly = True,
+    )
+    for service in ["administrative_mcp", "utils_service"]
+]
+
+py_test(
+    name = "service_image_test",
+    srcs = ["build/images/test_startup.py", "build/images/test_proposal_image.py"],
+    main = "build/images/test_startup.py",
+    imports = ["build/images"],
+    data = [":load_administrative_mcp", ":load_utils_service", ":administrative_mcp_linux", ":utils_service_linux"],
+    exec_properties = {
+        "test.EstimatedFreeDiskBytes": "30GB",
+        "test.init-dockerd": "true",
+        "test.workload-isolation-type": "firecracker",
+    },
+    legacy_create_init = False,
+    tags = ["exclusive-if-local", "integration", "manual", "no-cache", "no-sandbox", "requires-docker"],
+    timeout = "long",
+    deps = ["@pip//pytest", "@pip//pydantic"],
+)

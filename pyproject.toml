@@ -18,7 +18,7 @@ members = ["plugins/*"]
 exclude = ["plugins/tests"]
 
 [dependency-groups]
-dev = ["galadril-mcp-service==0.2.0"]
+dev = ["galadril-mcp-service==0.2.0", "pytest>=9.0.2,<10"]
 
 [tool.uv.sources]
 galadril-mcp-service = { path = "sdk/galadril_mcp_service-0.2.0-py3-none-any.whl" }
