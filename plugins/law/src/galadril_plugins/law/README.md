@@ -69,6 +69,6 @@ values, representation links and source references before migrating a
 record. An older procedural role cannot establish the same role in every
 proceeding. Recheck all endpoint permissions before submitting replacements.
 
-`//plugins/tests:law_foundation_test` exercises the independent manifest,
+`//:test_law_foundation` exercises the independent manifest,
 generated release and no-model proposal. Live publication, human review and
 persistence must also be verified in the target deployment.

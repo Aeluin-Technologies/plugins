@@ -23,6 +23,6 @@ approved projection the review is unavailable. The inventory is a draft
 for human verification. Neither branch includes a complete litigation
 workflow, filing generator, deadline engine or specialist team.
 
-Run `//plugins/tests:judicial_contexts_test` on BuildBuddy to check
+Run `//:test_judicial_contexts` on BuildBuddy to check
 independent discovery, aliases, privacy and cross-branch exclusion. The
 test does not execute inference or certify pseudonymization.

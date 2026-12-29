@@ -109,7 +109,7 @@ use the legacy deployment. Do not start both collectors on the same mailbox.
 ## Verification
 
 The BuildBuddy targets `//:test_utils_accounts` and
-`//plugins/tests:utils_e2e_test` cover an offline SQLite migration with a
+`//:test_utils_e2e` cover an offline SQLite migration with a
 simulated Gateway, namespace and revision rejection, network denial before
 credential use and local TLS protocol fixtures. The fixture login adapter
 records operation and revision bindings. Full Gateway, credential workload

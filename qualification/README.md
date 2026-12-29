@@ -12,9 +12,10 @@ Never deploy the test wheels or the placeholder image digests.
   packaged behavior across the two repositories. Keep those dependencies
   outside host libraries, executables and deployment rules.
 
-Version 1 was captured from the distributions and approval tools on this branch. Reproduce the
-snapshot from those inputs with the generator in this directory's parent
-repository. Use a fresh directory for each new compatibility baseline.
+Version 1 records the distributions and approval tools at commit
+`b10d217e1ee824842ef87f3889f17e40ef5da4c7`. Reproduce the snapshot at
+that revision in a new directory. Later SDK and documentation changes affect
+wheel bytes and do not rewrite the recorded corpus.
 
 ```sh
 uv sync --locked --no-editable

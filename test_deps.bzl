@@ -9,7 +9,7 @@ def distribution_deps(source):
         return ["@pip//pyyaml", ":utils" if name == "test_utils_deployment" else ":recours_contentieux_administratif"]
     if name in ["test_law_mcp", "test_workspace", "test_multi_provider"]:
         return [":mcp_test_host", ":recours_contentieux_administratif"]
-    if name in ["test_inventory", "test_ontologies", "test_release_review", "test_public_boundary"]:
+    if name in ["test_inventory", "test_ontologies", "test_release_review", "test_public_boundary", "test_wire_schema"]:
         return _ALL
     if name == "test_utils_packaging":
         return [":utils", ":law"]

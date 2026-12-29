@@ -10,3 +10,4 @@ acb1d6bb651c28cd44397e92d874e993c2eb95da73dbbaf7aa60d874ae527719  sdk/galadril_p
 2c7a86e73c14e6220078123a1e2f3f9d42e59921629c553e8d511521a8c31609  sdk/galadril-telemetry-0.1.0/Cargo.toml
 ad4b107b4bf689ea542441d85718a30ff6f277d42a74a541e341554bb4de0f3d  sdk/galadril-telemetry-0.1.0/src/lib.rs
 19de47c8e38167a20cd71a97f07333e10056200a0e662bcc920968784d33db3a  sdk/galadril-telemetry-0.1.0/src/generated/contract.rs
+ffcdfeaa4b34df1af17b2357036fa29725ba8e7f36961e18cd3489e8e59af04f  sdk/manifest-v1.schema.json

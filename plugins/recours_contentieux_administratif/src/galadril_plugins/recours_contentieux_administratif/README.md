@@ -27,7 +27,7 @@ administratif français. Les contextes judiciaire et pénal relèvent du plugin
 
 ## Client ChatGPT
 
-Le [client Galadril](../../../../../integrations/chatgpt/README.md) se construit
+Le [client Galadril](https://github.com/Aeluin-Technologies/Galadril/blob/main/integrations/chatgpt/README.md) se construit
 indépendamment du plugin. Le fournisseur MCP administratif expose le guide
 `galadril-legal-research`, les procédures de recherche et les références
 LibreJustice à travers le catalogue des Skills du serveur autorisé. Le client
@@ -123,7 +123,7 @@ reconstruire la ressource distribuée depuis la racine du dépôt.
 
 ```sh
 uv run plugins/recours_contentieux_administratif/src/galadril_plugins/recours_contentieux_administratif/package_template.py
-bazel test //plugins/tests:document_templates_test
+bazel test //:test_document_templates
 ```
 
 ## État de la confidentialité
@@ -222,7 +222,7 @@ rattacher les pièces et mémoires à leur dossier. Avant de choisir son
 protocole, il reste à établir les flux d'authentification, les identifiants
 stables, les règles de reprise et la provenance des documents. Le mécanisme
 d'ingestion autorisée de Gateway constitue le point d'intégration côté
-Galadril. [Contrat des connecteurs](../../../../README.md#authorized-input-delivery).
+Galadril. [Contrat des connecteurs](https://github.com/Aeluin-Technologies/Galadril/blob/main/plugins/README.md#authorized-input-delivery).
 
 ## Ontologies par couches
 
