@@ -48,3 +48,9 @@ diff -qr qualification/v2 dist/recorded-v2
 For cross-repository tests before publication, supply the absolute path to
 `qualification/v2` as Bazel's `--distdir` on the BuildBuddy configuration.
 The HTTP repository rules continue to verify the pinned SHA-256 digests.
+
+The version 2 wheels also expose each namespace package's own `py.typed`
+marker so downstream checkers read its inline types. For Utils the only
+changes from version 1 are this marker, the already updated client dependency
+(0.1.2 in METADATA) and the wheel RECORD.
+The earlier signed fixtures and any published distributions stay untouched.
