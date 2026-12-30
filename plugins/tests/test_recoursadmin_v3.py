@@ -57,6 +57,10 @@ class CatalogTest(unittest.TestCase):
         guide = (
             _ROOT / "skills/administratif/writing/recoursadmin.md"
         ).read_text(encoding="utf-8")
+        self.assertNotIn(r"\ArretParenthese", guide)
+        self.assertIn(r"(\Arret[point]{clé})", guide)
+        self.assertIn(r"\Arret{clé}", guide)
+        self.assertLess(len(guide.encode()), 7200)
         commands = set(re.findall(r"\\[A-Z][A-Za-z]+", guide))
         self.assertIn(r"\ConclusionsGOL", commands)
         self.assertIn(r"\MoyenNouveau", commands)
@@ -318,7 +322,7 @@ class RenderTest(unittest.TestCase):
 \Faits
 \Asterisme
 \Discussion
-\ArretParenthese[pt~1]{ta} et \FicheArret{ue}.
+(\Arret[pt~1]{ta}) et \FicheArret{ue}.
 \Fleuron
 \FigureSource{Données synthétiques}
 \Injonctions

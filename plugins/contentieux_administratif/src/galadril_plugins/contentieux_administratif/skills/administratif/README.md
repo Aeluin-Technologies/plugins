@@ -4,21 +4,15 @@ Corpus du 30 décembre 2026, adapté pour le plugin `contentieux_administratif`.
 
 ## Chargement
 
-- **Tous les juristes** : `core/office-du-juge.md`, `core/raisonnement.md`, `core/preuve.md`, `core/effets-des-moyens.md` ; la fiche de l'instance concernée dans `instances/`.
-- **Collaborateurs internes** : `cabinet/collaboration.md` ; la fiche de leur mission dans `specialists/`. Le coordinateur charge aussi `cabinet/coordination.md` et `cabinet/synthese.md`.
-- **Rédacteur** : `cabinet/synthese.md`, `writing/methode.md` ; `writing/recoursadmin.md` seulement pour la production LaTeX. La fiche de classe est chargée séparément de la méthode de rédaction.
-- **Contradicteurs** : `review/partie-adverse.md` et socle juridique ; espace adverse distinct, jamais les communications internes du client.
-- **Relecteur** : `review/relecture.md` et socle ; seul contrôle exhaustif de certification documentaire à la fin, sans dispenser les chercheurs de lire leurs sources.
+Le cabinet charge [le socle](core/raisonnement.md), une fiche d’instance et une mission. Les collaborateurs internes reçoivent le protocole d’échange. Les contradicteurs isolés et le relecteur n’en disposent pas. Seules la rédaction et la relecture LaTeX demandent [le guide de composition](writing/recoursadmin.md).
+
+Pour un point précis, utilise `read_skill_reference` si cet outil est disponible. Cherche un terme littéral dans les annexes de la tâche, par exemple Cordière ou Hallal. Vérifie l’autorité officielle à la date utile. Les références longues restent consultables dans [office](core/office-du-juge.md), [preuve](core/preuve.md), [effets](core/effets-des-moyens.md), [exemples](core/illustrations.md) et [voies de recours](instances/voies.md). Les canaux sans outils s’en tiennent aux instructions principales et signalent toute vérification manquante.
 
 ## Choisir le régime
 
-| Instance | Fiche |
-|---|---|
-| Excès de pouvoir, plein contentieux, appel, cassation | [fond.md](instances/fond.md) ; compléter par le régime spécial |
-| L. 521-1 CJA | [refere-suspension.md](instances/refere-suspension.md) |
-| L. 521-2 CJA | [refere-liberte.md](instances/refere-liberte.md) |
-| L. 521-3 CJA | [refere-mesures-utiles.md](instances/refere-mesures-utiles.md) |
-| Constats, expertises et provisions | [referes-probatoires.md](instances/referes-probatoires.md) ; charger la partie pertinente |
+- [REP](instances/fond.md), [plein contentieux](instances/plein-contentieux.md), [appel](instances/appel.md) ou [cassation](instances/cassation.md).
+- [Suspension](instances/refere-suspension.md), [liberté](instances/refere-liberte.md) ou [mesures utiles](instances/refere-mesures-utiles.md).
+- [Constat](instances/refere-constat.md), [expertise](instances/refere-expertise.md) ou [provision](instances/refere-provision.md).
 
 ## Intégration dans Galadril
 

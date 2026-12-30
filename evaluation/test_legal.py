@@ -47,6 +47,14 @@ class JudgeTest(unittest.TestCase):
         for test in first:
             self.assertIn("Romieu", test.prompt)
             self.assertIn("Hauriou", test.prompt)
+            self.assertIn("Barel", test.prompt)
+            self.assertIn("Cordière", test.prompt)
+            self.assertNotIn(
+                "Construis une démonstration, non une compilation", test.prompt
+            )
+            self.assertEqual(
+                test.prompt.count("# Office du juge administratif"), 1
+            )
             self.assertNotIn("rubric", test.prompt)
             self.assertEqual(len(test.digest), 64)
 

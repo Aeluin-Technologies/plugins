@@ -208,7 +208,8 @@ def problems() -> tuple[Problem, ...]:
     """Resolve the installed files through the same bounded skill registry as Scribe."""
     with redirect_stdout(sys.stderr):
         skills = {
-            row.capability.id.rsplit(".", 1)[-1]: row.instructions
+            row.capability.id.rsplit(".", 1)[-1]: row.primary
+            or row.instructions
             for row in PluginRegistry.discover().skills()
             if row.capability.plugin_id == "contentieux_administratif"
         }

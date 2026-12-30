@@ -54,3 +54,12 @@ marker so downstream checkers read its inline types. For Utils the only
 changes from version 1 are this marker, the already updated client dependency
 (0.1.2 in METADATA) and the wheel RECORD.
 The earlier signed fixtures and any published distributions stay untouched.
+
+## Mission-specific administrative skills
+
+Version 3 changes only the administrative wheel and its checksum. Rebuild
+the administrative wheel at this revision, copy the three other wheels
+from version 2 into an empty dist directory and run the same recorder
+with destination dist/recorded-v3. Compare it with qualification/v3.
+The wire contracts and approval examples remain identical. This is a
+test snapshot, independent of the Valdorne corpus numbering.

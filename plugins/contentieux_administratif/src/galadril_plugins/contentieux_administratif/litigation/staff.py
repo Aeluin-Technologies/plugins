@@ -16,15 +16,15 @@ type Route = Literal[
 ]
 ROUTES: dict[Route, str] = {
     "rep": "fond",
-    "plein_contentieux": "fond",
-    "appel": "fond",
-    "cassation": "fond",
+    "plein_contentieux": "plein-contentieux",
+    "appel": "appel",
+    "cassation": "cassation",
     "refere_suspension": "refere-suspension",
     "refere_liberte": "refere-liberte",
     "refere_mesures_utiles": "refere-mesures-utiles",
-    "refere_constat": "referes-probatoires",
-    "refere_expertise": "referes-probatoires",
-    "refere_provision": "referes-probatoires",
+    "refere_constat": "refere-constat",
+    "refere_expertise": "refere-expertise",
+    "refere_provision": "refere-provision",
 }
 PREFIX = "contentieux_administratif.skill."
 RESEARCHERS = ("normes", "jurisprudence", "preuves", "objections")
@@ -54,6 +54,7 @@ SKILLS = tuple(
     for name in dict.fromkeys(
         (
             "raisonnement",
+            "coordination",
             "collaboration",
             "synthese",
             "partie-adverse",

@@ -24,6 +24,7 @@ class Registration(unittest.TestCase):
     def test_exact_instance_and_shared_law_for_each_mission(self) -> None:
         registry = PluginRegistry.discover()
         installed = {s.capability.id: s.instructions for s in registry.skills()}
+        self.assertEqual(len(set(ROUTES.values())), len(ROUTES))
         for route, sheet in ROUTES.items():
             for mission in (
                 "normes",

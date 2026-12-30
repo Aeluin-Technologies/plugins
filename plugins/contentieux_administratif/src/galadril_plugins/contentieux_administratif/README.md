@@ -114,8 +114,8 @@ le bordereau utilisent respectivement `\CitePiece` (ou `\CitationPiece`), `\RefP
 
 Déclarer les décisions vérifiées avec
 `\DeclarerArret{clé}{juridiction}{date}{numéro}[url=…,ecli=…]`.
-Les commandes `\Arret` et `\ArretParenthese` acceptent un repère facultatif,
-par exemple `\Arret[pt.~12]{clé}`. La forme étoilée désactive le lien pour
+Citer par `\Arret{clé}` ou entre parenthèses avec un repère facultatif,
+par exemple `(\Arret[pt.~12]{clé})`. La forme étoilée désactive le lien pour
 cette citation. `\FicheArret` affiche aussi l'ECLI lorsqu'il est renseigné.
 
 Les sources éditables se trouvent sous `latex/`. Après modification,

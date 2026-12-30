@@ -579,6 +579,156 @@
         "type": "object",
         "additionalProperties": false
       }
+    },
+    {
+      "id": "contentieux_administratif.skill.plein-contentieux",
+      "plugin_id": "contentieux_administratif",
+      "plugin_version": "0.5.0",
+      "kind": "skill",
+      "targets": [
+        "scribe"
+      ],
+      "name": "Plein contentieux",
+      "description": "Contrôle les conditions et les pouvoirs propres à cette procédure.",
+      "parameters_schema": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "execution_profile": {
+        "requires_context": "contentieux_administratif.administratif",
+        "isolation": "standard"
+      },
+      "compatibility": {
+        "requires": [
+          "contentieux_administratif.algorithm.dossier",
+          "contentieux_administratif.mcp.research"
+        ]
+      }
+    },
+    {
+      "id": "contentieux_administratif.skill.appel",
+      "plugin_id": "contentieux_administratif",
+      "plugin_version": "0.5.0",
+      "kind": "skill",
+      "targets": [
+        "scribe"
+      ],
+      "name": "Appel",
+      "description": "Contrôle les conditions et les pouvoirs propres à cette procédure.",
+      "parameters_schema": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "execution_profile": {
+        "requires_context": "contentieux_administratif.administratif",
+        "isolation": "standard"
+      },
+      "compatibility": {
+        "requires": [
+          "contentieux_administratif.algorithm.dossier",
+          "contentieux_administratif.mcp.research"
+        ]
+      }
+    },
+    {
+      "id": "contentieux_administratif.skill.cassation",
+      "plugin_id": "contentieux_administratif",
+      "plugin_version": "0.5.0",
+      "kind": "skill",
+      "targets": [
+        "scribe"
+      ],
+      "name": "Cassation",
+      "description": "Contrôle les conditions et les pouvoirs propres à cette procédure.",
+      "parameters_schema": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "execution_profile": {
+        "requires_context": "contentieux_administratif.administratif",
+        "isolation": "standard"
+      },
+      "compatibility": {
+        "requires": [
+          "contentieux_administratif.algorithm.dossier",
+          "contentieux_administratif.mcp.research"
+        ]
+      }
+    },
+    {
+      "id": "contentieux_administratif.skill.refere-constat",
+      "plugin_id": "contentieux_administratif",
+      "plugin_version": "0.5.0",
+      "kind": "skill",
+      "targets": [
+        "scribe"
+      ],
+      "name": "Référé constat",
+      "description": "Contrôle les conditions et les pouvoirs propres à cette procédure.",
+      "parameters_schema": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "execution_profile": {
+        "requires_context": "contentieux_administratif.administratif",
+        "isolation": "standard"
+      },
+      "compatibility": {
+        "requires": [
+          "contentieux_administratif.algorithm.dossier",
+          "contentieux_administratif.mcp.research"
+        ]
+      }
+    },
+    {
+      "id": "contentieux_administratif.skill.refere-expertise",
+      "plugin_id": "contentieux_administratif",
+      "plugin_version": "0.5.0",
+      "kind": "skill",
+      "targets": [
+        "scribe"
+      ],
+      "name": "Référé expertise",
+      "description": "Contrôle les conditions et les pouvoirs propres à cette procédure.",
+      "parameters_schema": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "execution_profile": {
+        "requires_context": "contentieux_administratif.administratif",
+        "isolation": "standard"
+      },
+      "compatibility": {
+        "requires": [
+          "contentieux_administratif.algorithm.dossier",
+          "contentieux_administratif.mcp.research"
+        ]
+      }
+    },
+    {
+      "id": "contentieux_administratif.skill.refere-provision",
+      "plugin_id": "contentieux_administratif",
+      "plugin_version": "0.5.0",
+      "kind": "skill",
+      "targets": [
+        "scribe"
+      ],
+      "name": "Référé provision",
+      "description": "Contrôle les conditions et les pouvoirs propres à cette procédure.",
+      "parameters_schema": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "execution_profile": {
+        "requires_context": "contentieux_administratif.administratif",
+        "isolation": "standard"
+      },
+      "compatibility": {
+        "requires": [
+          "contentieux_administratif.algorithm.dossier",
+          "contentieux_administratif.mcp.research"
+        ]
+      }
     }
   ],
   "bindings": {
@@ -639,7 +789,8 @@
       "skill_references": [
         "skills/administratif/core/office-du-juge.md",
         "skills/administratif/core/preuve.md",
-        "skills/administratif/core/effets-des-moyens.md"
+        "skills/administratif/core/effets-des-moyens.md",
+        "skills/administratif/core/illustrations.md"
       ]
     },
     "contentieux_administratif.mcp.research": {
@@ -845,7 +996,10 @@
       "skill": "skills/administratif/writing/recoursadmin.md"
     },
     "contentieux_administratif.skill.fond": {
-      "skill": "skills/administratif/instances/fond.md"
+      "skill": "skills/administratif/instances/fond.md",
+      "skill_references": [
+        "skills/administratif/instances/voies.md"
+      ]
     },
     "contentieux_administratif.skill.refere-suspension": {
       "skill": "skills/administratif/instances/refere-suspension.md"
@@ -858,6 +1012,33 @@
     },
     "contentieux_administratif.skill.referes-probatoires": {
       "skill": "skills/administratif/instances/referes-probatoires.md"
+    },
+    "contentieux_administratif.skill.plein-contentieux": {
+      "skill": "skills/administratif/instances/plein-contentieux.md",
+      "skill_references": [
+        "skills/administratif/instances/voies.md"
+      ]
+    },
+    "contentieux_administratif.skill.appel": {
+      "skill": "skills/administratif/instances/appel.md",
+      "skill_references": [
+        "skills/administratif/instances/voies.md"
+      ]
+    },
+    "contentieux_administratif.skill.cassation": {
+      "skill": "skills/administratif/instances/cassation.md",
+      "skill_references": [
+        "skills/administratif/instances/voies.md"
+      ]
+    },
+    "contentieux_administratif.skill.refere-constat": {
+      "skill": "skills/administratif/instances/refere-constat.md"
+    },
+    "contentieux_administratif.skill.refere-expertise": {
+      "skill": "skills/administratif/instances/refere-expertise.md"
+    },
+    "contentieux_administratif.skill.refere-provision": {
+      "skill": "skills/administratif/instances/refere-provision.md"
     }
   },
   "document_templates": [

@@ -229,7 +229,16 @@ Autre extrait.
             if skill.capability.plugin_id == "contentieux_administratif"
             and skill.capability.execution_profile.role == "specialist"
         ]
-        self.assertEqual(len(workers), 17)
+        self.assertCountEqual(
+            [worker.capability.id.rsplit(".", 1)[-1] for worker in workers],
+            (
+                "appel cassation collaboration faits fond jurisprudence normes "
+                "objections partie-adverse plein-contentieux procedure recoursadmin "
+                "redaction refere-constat refere-expertise refere-liberte "
+                "refere-mesures-utiles refere-provision refere-suspension "
+                "referes-probatoires relecture synthese veille"
+            ).split(),
+        )
         templates = [
             entry
             for entry in registry.document_templates()
@@ -335,6 +344,12 @@ Autre extrait.
                 "contentieux_administratif.skill.collaboration",
                 "contentieux_administratif.skill.recoursadmin",
                 "contentieux_administratif.skill.fond",
+                "contentieux_administratif.skill.refere-provision",
+                "contentieux_administratif.skill.refere-expertise",
+                "contentieux_administratif.skill.refere-constat",
+                "contentieux_administratif.skill.cassation",
+                "contentieux_administratif.skill.appel",
+                "contentieux_administratif.skill.plein-contentieux",
                 "contentieux_administratif.skill.refere-suspension",
                 "contentieux_administratif.skill.refere-liberte",
                 "contentieux_administratif.skill.refere-mesures-utiles",
