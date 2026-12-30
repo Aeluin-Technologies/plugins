@@ -976,6 +976,60 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
             await prepare_pleading(self.store, self.selection)
         self.assertNotIn("Confidential", str(raised.exception))
 
+    async def test_preview_source_limit_counts_distinct_records(self) -> None:
+        from galadril_plugins.contentieux_administratif.pleadings.graph import (
+            Evidence,
+        )
+
+        evidence = Evidence(self.store)
+        for index in range(101, 358):
+            self.store.rows[uid(index)] = record(index, "Exhibit")
+        for index in range(101, 357):
+            await evidence.entity(uid(index), "Exhibit")
+        await evidence.entity(uid(356), "Exhibit")
+        with self.assertRaisesRegex(
+            ValueError, "Too many pleading preview sources"
+        ):
+            await evidence.entity(uid(357), "Exhibit")
+        self.assertEqual(len(evidence.sources()), 256)
+
+    async def test_preview_keeps_all_pins_across_context_pages(self) -> None:
+        for index in range(4, 55):
+            self.store.rows[uid(100 + index)] = record(
+                100 + index,
+                "Exhibit",
+                number=str(index),
+                title=f"Document fictif {index}",
+            )
+        self.store.rows[uid(28)] = edge(
+            28,
+            "CaseExhibits",
+            source=1,
+            proceeding=2,
+            filing=3,
+            target=(10, 11, 12, *range(104, 155)),
+        )
+        draft = await prepare_pleading(self.store, self.selection)
+        pins = [source.instance_id for source in draft.sources]
+        self.assertGreater(len(pins), 64)
+        self.assertEqual(pins, sorted(self.store.rows))
+        with self.assertRaisesRegex(ValueError, "Invalid reviewed source set"):
+            await reviewed_pleading(self.store, draft, self.bindings)
+
+        late = self.store.rows[uid(154)]
+        self.store.rows[uid(154)] = late.model_copy(update={"revision": 2})
+        with self.assertRaisesRegex(ValueError, "Review updated"):
+            await reviewed_pleading(self.store, draft, self.bindings)
+        self.store.rows[uid(154)] = late.model_copy(
+            update={"tenant_id": "other"}
+        )
+        with self.assertRaises(ValueError):
+            await prepare_pleading(self.store, self.selection)
+        self.store.rows[uid(154)] = late
+        self.store.revoked.update(late.body.documents)
+        with self.assertRaises(PermissionError):
+            await reviewed_pleading(self.store, draft, self.bindings)
+
     async def test_reauthorize_every_relation_and_entity_after_review(
         self,
     ) -> None:

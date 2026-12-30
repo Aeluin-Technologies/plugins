@@ -63,3 +63,11 @@ from version 2 into an empty dist directory and run the same recorder
 with destination dist/recorded-v3. Compare it with qualification/v3.
 The wire contracts and approval examples remain identical. This is a
 test snapshot, independent of the Valdorne corpus numbering.
+
+## Multi-context pleading previews
+
+Version 4 records the administrative wheel with anchored, bounded preview
+reads. Rebuild as for version 3 and compare against qualification/v4.
+The administrative wheel and checksum are the only changed artifacts.
+Every source pin is preserved. The separate vault submission limit still
+applies after fresh authorization and review.

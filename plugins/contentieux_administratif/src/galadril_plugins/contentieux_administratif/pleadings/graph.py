@@ -52,8 +52,15 @@ def text(row: Instance, key: str, *, optional: bool = False) -> str:
     return value
 
 
+_MAX_PREVIEW_SOURCES = 256
+
+
 class Evidence:
-    """One review of up to 64 sources, scoped to one owner and deployment.
+    """Bound a preview independently of individual SDK reads.
+
+    Each additional record must share the first record's full SDK scope
+    before its fields or endpoints can be used. Keep every revision for
+    review. The separate vault request still rejects oversized pin sets.
 
     Context responses can omit edges. Search each relation by its endpoint
     and reject a saturated page instead of silently truncating the filing.
@@ -73,10 +80,18 @@ class Evidence:
             or pin.module_version != "0.8.0"
             or pin.symbol != symbol
             or pin.kind != ("relation" if relation else "entity")
-            or self._selected.setdefault(row.instance_id, row) != row
-            or len(self._selected) > 64
+            or self._selected.get(row.instance_id, row) != row
         ):
             raise ValueError("Invalid or changed pleading source")
+        if row.instance_id not in self._selected:
+            if len(self._selected) >= _MAX_PREVIEW_SOURCES:
+                raise ValueError("Too many pleading preview sources")
+            anchor = next(iter(self._selected.values()), None)
+            InstanceContext(
+                version=1,
+                instances=(row,) if anchor is None else (anchor, row),
+            )
+            self._selected[row.instance_id] = row
         return row
 
     async def entity(self, identifier: str, symbol: str) -> Instance:
@@ -122,13 +137,7 @@ class Evidence:
         return tuple([await self.entity(key, entity) for key in sorted(ids)])
 
     def sources(self) -> tuple[Source, ...]:
-        """Use SDK scope validation to reject cross-owner or mixed-publication joins."""
-        context = InstanceContext(
-            version=1,
-            instances=tuple(
-                self._selected[key] for key in sorted(self._selected)
-            ),
-        )
+        """Retain the complete, validated preview in deterministic order."""
         return tuple(
             Source(
                 row.instance_id,
@@ -136,5 +145,7 @@ class Evidence:
                 row.definition,
                 row.body.documents,
             )
-            for row in context.instances
+            for row in sorted(
+                self._selected.values(), key=lambda item: item.instance_id
+            )
         )
