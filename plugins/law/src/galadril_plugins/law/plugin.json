@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
   "id": "law",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "capabilities": [
     {
       "id": "law.algorithm.open_case",
       "plugin_id": "law",
-      "plugin_version": "0.4.0",
+      "plugin_version": "0.5.0",
       "kind": "algorithm",
       "targets": [
         "pipeline"
@@ -68,58 +68,58 @@
   },
   "ontologies": [
     {
-      "id": "law.socle",
+      "id": "law.core",
       "name": "Legal case foundations",
-      "version": "0.7.0",
+      "version": "0.8.0",
       "files": [
-        "ontologies/socle.gol"
+        "ontologies/core.gol"
       ],
       "contracts": {
         "law.algorithm.open_case": {
           "mode": "required",
           "targets": [
-            "law.socle::Case"
+            "law.core::Case"
           ]
         }
       },
       "bindings": {}
     },
     {
-      "id": "law.ecritures",
+      "id": "law.filings",
       "name": "Pleadings and filings",
-      "version": "0.6.0",
+      "version": "0.8.0",
       "files": [
-        "ontologies/ecritures.gol"
+        "ontologies/filings.gol"
       ],
       "contracts": {},
       "bindings": {}
     },
     {
-      "id": "law.moyens",
+      "id": "law.arguments",
       "name": "Grounds and legal citations",
-      "version": "0.5.0",
+      "version": "0.8.0",
       "files": [
-        "ontologies/moyens.gol"
+        "ontologies/arguments.gol"
       ],
       "contracts": {},
       "bindings": {}
     },
     {
-      "id": "law.preuves",
+      "id": "law.evidence",
       "name": "Exhibits and source documents",
-      "version": "0.5.0",
+      "version": "0.8.0",
       "files": [
-        "ontologies/preuves.gol"
+        "ontologies/evidence.gol"
       ],
       "contracts": {},
       "bindings": {}
     },
     {
-      "id": "law.contentieux",
+      "id": "law.litigation",
       "name": "Shared litigation layers",
-      "version": "0.5.0",
+      "version": "0.8.0",
       "files": [
-        "ontologies/contentieux.gol"
+        "ontologies/litigation.gol"
       ],
       "contracts": {},
       "bindings": {}
@@ -127,7 +127,7 @@
     {
       "id": "law.correspondence",
       "name": "Case correspondence evidence",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "files": [
         "ontologies/correspondence.gol"
       ],
@@ -266,7 +266,7 @@
       ],
       "business_context": {
         "version": 1,
-        "ontology_id": "law.socle",
+        "ontology_id": "law.core",
         "roots": [
           "Case",
           "Proceeding",

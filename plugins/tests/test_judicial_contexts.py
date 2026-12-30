@@ -48,7 +48,7 @@ class JudicialContextsTest(unittest.TestCase):
             self.assertFalse(
                 catalog.execution_allowed(
                     identifier,
-                    "recours_contentieux_administratif.administratif",
+                    "contentieux_administratif.administratif",
                 )
             )
 

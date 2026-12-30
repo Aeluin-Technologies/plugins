@@ -6,14 +6,17 @@ Independent distributions for installation through Registry. Publishing an artif
 
 | Project | Version | Required plugin |
 | --- | --- | --- |
-| law | 0.4.0 | None |
-| contentieux_judiciaire | 0.4.0 | law 0.4.0 |
-| recours_contentieux_administratif | 0.4.0 | law 0.4.0 |
+| law | 0.5.0 | None |
+| contentieux_judiciaire | 0.5.0 | law 0.5.0 |
+| contentieux_administratif | 0.5.0 | law 0.5.0 |
 | utils | 1.1.0 | None |
 
 The migration starts at Galadril commit `516a95ade48c9ce3acb9ce824c6552a1f478a0b8`.
-Paths below `plugins/` retain the original plugin IDs. The source checkout is
-unnecessary. The SDK wheels and host Avro contracts in `sdk/` are bootstrap
+The canonical [administrative cabinet](plugins/contentieux_administratif/src/galadril_plugins/contentieux_administratif/README.md)
+and [Law modules](plugins/law/src/galadril_plugins/law/ontologies/README.md)
+use fresh installations. See the [transition plan](migration/README.md)
+for historical fixtures and [evaluation protocol](evaluation/README.md)
+for synthetic legal assessments. The source checkout is unnecessary. The SDK wheels and host Avro contracts in `sdk/` are bootstrap
 inputs for review, pending signed releases. Verify them before use.
 
 ```sh
@@ -93,7 +96,7 @@ This small suite measures those invariants only.
 ## Publishing
 
 A release starts from an annotated, verified, protected tag such as
-`law/v0.4.0` at a commit already on main. The release workflow checks that the
+`law/v0.5.0` at a commit already on main. The release workflow checks that the
 package, embedded manifest, RECORD and source bytes agree. Every release runs
 full qualification. Trivy inventories the installed dependency closure and
 both architectures of each applicable image. High and critical vulnerability

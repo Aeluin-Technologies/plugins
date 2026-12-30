@@ -13,7 +13,7 @@ from mcp.server.auth.provider import AccessToken
 from mcp.server.mcpserver import MCPServer
 from pydantic import ValidationError
 
-_RESEARCH = "recours_contentieux_administratif.mcp.research@0.4.0"
+_RESEARCH = "contentieux_administratif.mcp.research@0.5.0"
 _INDEX = "example.mcp.index@1.2.0+build"
 _SELECTION = ("workspace", _RESEARCH, _INDEX)
 _RESOURCE = "https://mcp.example/"

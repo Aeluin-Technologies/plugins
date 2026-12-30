@@ -23,7 +23,7 @@ def _configuration(path: str) -> dict[str, JsonValue]:
 class MCPDeploymentTest(unittest.TestCase):
     def test_only_the_service_reads_provider_secrets(self) -> None:
         compose = _configuration(
-            "plugins/recours_contentieux_administratif/deploy/compose/law-provider.yaml"
+            "plugins/contentieux_administratif/deploy/compose/law-provider.yaml"
         )
         overlay_services = _OBJECT.validate_python(compose["services"])
         self.assertEqual(set(overlay_services), {"mcp"})
@@ -31,7 +31,7 @@ class MCPDeploymentTest(unittest.TestCase):
         environment = _OBJECT.validate_python(overlay["environment"])
         self.assertEqual(
             environment["GALADRIL_PLUGIN_ALLOWLIST"],
-            "law,recours_contentieux_administratif",
+            "law,contentieux_administratif",
         )
         self.assertEqual(
             environment["LAW_PISTE_API_KEY"],
@@ -44,8 +44,8 @@ class MCPDeploymentTest(unittest.TestCase):
             _TEXT.validate_python(item["path"]): item for item in namespaces
         }
         self.assertEqual(set(by_path), {"/", "/workspace/mcp", "/law/mcp"})
-        research = "recours_contentieux_administratif.mcp.research"
-        pinned = research + "@0.4.0"
+        research = "contentieux_administratif.mcp.research"
+        pinned = research + "@0.5.0"
         self.assertEqual(by_path["/"]["provider"], "workspace+" + pinned)
         self.assertEqual(by_path["/"]["scopes"], ["workspace:use"])
         self.assertEqual(by_path["/workspace/mcp"]["provider"], "workspace")
@@ -54,12 +54,12 @@ class MCPDeploymentTest(unittest.TestCase):
         self.assertEqual(by_path["/law/mcp"]["scopes"], ["legal:read"])
         self.assertEqual(
             overlay["image"],
-            "ghcr.io/aeluin-technologies/galadril-plugin-recours-contentieux-administratif-mcp@${GALADRIL_LAW_MCP_DIGEST:?required}",
+            "ghcr.io/aeluin-technologies/galadril-plugin-contentieux-administratif-mcp@${GALADRIL_LAW_MCP_DIGEST:?required}",
         )
         self.assertNotIn("ports", overlay)
         self.assertNotIn("volumes", overlay)
         secrets = _configuration(
-            "plugins/recours_contentieux_administratif/deploy/compose/law-mcp.yaml"
+            "plugins/contentieux_administratif/deploy/compose/law-mcp.yaml"
         )
         overlay = _OBJECT.validate_python(
             _OBJECT.validate_python(secrets["services"])["mcp"]
@@ -84,7 +84,7 @@ class MCPDeploymentTest(unittest.TestCase):
 
     def test_scribe_mounts_only_preinstalled_packages(self) -> None:
         compose = _configuration(
-            "plugins/recours_contentieux_administratif/deploy/compose/law-scribe.yaml"
+            "plugins/contentieux_administratif/deploy/compose/law-scribe.yaml"
         )
         services = _OBJECT.validate_python(compose["services"])
         self.assertEqual(set(services), {"scribe"})

@@ -7,7 +7,7 @@ from check import Finding
 
 DEPENDENCIES = {
     "law": frozenset[str](),
-    "recours_contentieux_administratif": frozenset({"law"}),
+    "contentieux_administratif": frozenset({"law"}),
     "contentieux_judiciaire": frozenset({"law"}),
     "utils": frozenset[str](),
 }

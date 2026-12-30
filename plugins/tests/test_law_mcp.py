@@ -74,7 +74,7 @@ class LawMCPTest(unittest.IsolatedAsyncioTestCase):
     def test_provider_owns_the_adapted_research_procedures_and_license(
         self,
     ) -> None:
-        from galadril_plugins.recours_contentieux_administratif.mcp_provider import (
+        from galadril_plugins.contentieux_administratif.mcp_provider import (
             legal_root,
             research_skills,
         )
@@ -212,10 +212,10 @@ class LawMCPTest(unittest.IsolatedAsyncioTestCase):
                 },
             ),
             patch(
-                "galadril_plugins.recours_contentieux_administratif.research.piste.PisteCredentials.load"
+                "galadril_plugins.contentieux_administratif.research.piste.PisteCredentials.load"
             ),
             patch(
-                "galadril_plugins.recours_contentieux_administratif.research.piste.PisteClient.decision",
+                "galadril_plugins.contentieux_administratif.research.piste.PisteClient.decision",
                 return_value=source,
             ),
         ):
@@ -232,7 +232,7 @@ class LawMCPTest(unittest.IsolatedAsyncioTestCase):
                     outgoing,
                     provider=(
                         "workspace",
-                        "recours_contentieux_administratif.mcp.research@0.4.0",
+                        "contentieux_administratif.mcp.research@0.5.0",
                     ),
                     verifier=_Verifier(unified=True),
                 )
@@ -501,10 +501,10 @@ class LawMCPTest(unittest.IsolatedAsyncioTestCase):
                 },
             ),
             patch(
-                "galadril_plugins.recours_contentieux_administratif.research.piste.PisteCredentials.load"
+                "galadril_plugins.contentieux_administratif.research.piste.PisteCredentials.load"
             ),
             patch(
-                "galadril_plugins.recours_contentieux_administratif.research.piste.PisteClient.search",
+                "galadril_plugins.contentieux_administratif.research.piste.PisteClient.search",
                 side_effect=piste,
             ),
         ):
@@ -522,7 +522,7 @@ class LawMCPTest(unittest.IsolatedAsyncioTestCase):
                         scopes=("legal:read",),
                     ),
                     outgoing,
-                    provider="recours_contentieux_administratif.mcp.research@0.4.0",
+                    provider="contentieux_administratif.mcp.research@0.5.0",
                     verifier=_Verifier(),
                 )
                 app = server.namespace_app()
@@ -602,10 +602,10 @@ class LawMCPTest(unittest.IsolatedAsyncioTestCase):
         }
         with (
             patch(
-                "galadril_plugins.recours_contentieux_administratif.research.piste.PisteCredentials.load"
+                "galadril_plugins.contentieux_administratif.research.piste.PisteCredentials.load"
             ),
             patch(
-                "galadril_plugins.recours_contentieux_administratif.research.piste.PisteClient.decision",
+                "galadril_plugins.contentieux_administratif.research.piste.PisteClient.decision",
                 return_value=record,
             ) as decision,
         ):
@@ -618,7 +618,7 @@ class LawMCPTest(unittest.IsolatedAsyncioTestCase):
                         scopes=("legal:read",),
                     ),
                     outgoing,
-                    provider="recours_contentieux_administratif.mcp.research@0.4.0",
+                    provider="contentieux_administratif.mcp.research@0.5.0",
                     verifier=_Verifier(),
                 )
                 app = server.namespace_app()
@@ -662,7 +662,7 @@ class LawMCPTest(unittest.IsolatedAsyncioTestCase):
     async def test_disabled_legal_provider_is_a_normal_result_and_can_be_enabled_later(
         self,
     ) -> None:
-        from galadril_plugins.recours_contentieux_administratif.research.piste_api import (
+        from galadril_plugins.contentieux_administratif.research.piste_api import (
             PisteCredentials,
             PisteUnavailable,
         )
@@ -683,7 +683,7 @@ class LawMCPTest(unittest.IsolatedAsyncioTestCase):
                     scopes=("legal:read",),
                 ),
                 outgoing,
-                provider="recours_contentieux_administratif.mcp.research@0.4.0",
+                provider="contentieux_administratif.mcp.research@0.5.0",
                 verifier=_Verifier(),
             )
             app = server.namespace_app()
@@ -723,7 +723,7 @@ class LawMCPTest(unittest.IsolatedAsyncioTestCase):
                         ),
                     ):
                         with patch(
-                            "galadril_plugins.recours_contentieux_administratif.research.piste.get_access_token",
+                            "galadril_plugins.contentieux_administratif.research.piste.get_access_token",
                             return_value=identity,
                         ):
                             denied = await http.post(
@@ -740,7 +740,7 @@ class LawMCPTest(unittest.IsolatedAsyncioTestCase):
                             )
                             self.assertTrue(_result(denied)["isError"])
                     with patch(
-                        "galadril_plugins.recours_contentieux_administratif.research.piste.PisteCredentials.load",
+                        "galadril_plugins.contentieux_administratif.research.piste.PisteCredentials.load",
                         side_effect=PisteUnavailable(
                             "PRIVATE_CONFIGURATION_DETAIL"
                         ),
@@ -786,14 +786,14 @@ class LawMCPTest(unittest.IsolatedAsyncioTestCase):
                             )
                     with (
                         patch(
-                            "galadril_plugins.recours_contentieux_administratif.research.piste.PisteCredentials.load",
+                            "galadril_plugins.contentieux_administratif.research.piste.PisteCredentials.load",
                             return_value=PisteCredentials(
                                 client_id=SecretStr("fixture"),
                                 client_secret=SecretStr("fixture-secret"),
                             ),
                         ),
                         patch(
-                            "galadril_plugins.recours_contentieux_administratif.research.piste.PisteClient.search",
+                            "galadril_plugins.contentieux_administratif.research.piste.PisteClient.search",
                             new_callable=AsyncMock,
                             return_value={"items": []},
                         ) as search,
@@ -823,15 +823,15 @@ class LawMCPTest(unittest.IsolatedAsyncioTestCase):
                         search.side_effect = PisteUnavailable("private")
                         with (
                             patch(
-                                "galadril_plugins.recours_contentieux_administratif.research.piste.PisteClient.throttled",
+                                "galadril_plugins.contentieux_administratif.research.piste.PisteClient.throttled",
                                 return_value=True,
                             ),
                             patch(
-                                "galadril_plugins.recours_contentieux_administratif.research.piste.PisteClient.retry_after",
+                                "galadril_plugins.contentieux_administratif.research.piste.PisteClient.retry_after",
                                 return_value=22,
                             ),
                             patch(
-                                "galadril_plugins.recours_contentieux_administratif.research.piste.search_librejustice",
+                                "galadril_plugins.contentieux_administratif.research.piste.search_librejustice",
                                 return_value=[],
                             ),
                         ):
@@ -969,7 +969,7 @@ class LawMCPTest(unittest.IsolatedAsyncioTestCase):
             server = create_server(
                 settings,
                 http,
-                provider="recours_contentieux_administratif.mcp.research@0.4.0",
+                provider="contentieux_administratif.mcp.research@0.5.0",
                 verifier=_Verifier(child),
             )
             reply = CallToolResult(content=[text('{"value": "public"}')])
@@ -1149,7 +1149,7 @@ class LawMCPTest(unittest.IsolatedAsyncioTestCase):
 
         namespaces = [
             {
-                "provider": "recours_contentieux_administratif.mcp.research@0.4.0",
+                "provider": "contentieux_administratif.mcp.research@0.5.0",
                 "capability_id": "fixture." + name,
                 "path": "/" + name + "/mcp",
                 "scopes": ["legal:read"],
@@ -1158,7 +1158,7 @@ class LawMCPTest(unittest.IsolatedAsyncioTestCase):
         ]
         namespaces.append(
             {
-                "provider": "workspace+recours_contentieux_administratif.mcp.research@0.4.0",
+                "provider": "workspace+contentieux_administratif.mcp.research@0.5.0",
                 "capability_id": "fixture.workspace",
                 "path": "/",
                 "scopes": ["workspace:use"],
@@ -1206,7 +1206,7 @@ class LawMCPTest(unittest.IsolatedAsyncioTestCase):
             server = create_server(
                 settings,
                 http,
-                provider="recours_contentieux_administratif.mcp.research@0.4.0",
+                provider="contentieux_administratif.mcp.research@0.5.0",
                 verifier=verifier,
             )
 
@@ -1280,7 +1280,7 @@ class LawMCPTest(unittest.IsolatedAsyncioTestCase):
             server = create_server(
                 settings,
                 outgoing,
-                provider="recours_contentieux_administratif.mcp.research@0.4.0",
+                provider="contentieux_administratif.mcp.research@0.5.0",
                 verifier=_Verifier(),
             )
             app = server.namespace_app()

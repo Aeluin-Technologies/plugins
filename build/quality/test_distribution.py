@@ -10,12 +10,12 @@ from distribution import release, verify
 
 class ReleaseBoundary(unittest.TestCase):
     def test_only_exact_plugin_version_tags(self) -> None:
-        self.assertEqual(release("law/v0.4.0"), ("law", "0.4.0"))
+        self.assertEqual(release("law/v0.5.0"), ("law", "0.5.0"))
         for candidate in (
             "law/v1",
             "utils/v01.0.0",
             "evil/v1.0.0",
-            "../law/v0.4.0",
+            "../law/v0.5.0",
             "law/v1.0.0\n",
         ):
             with self.assertRaises(ValueError):
@@ -26,9 +26,9 @@ class ReleaseBoundary(unittest.TestCase):
             root = Path(work)
             module = root / "src/galadril_plugins/law"
             module.mkdir(parents=True)
-            data = b'{"id":"law","version":"0.4.0"}'
+            data = b'{"id":"law","version":"0.5.0"}'
             (module / "plugin.json").write_bytes(data)
-            wheel = root / "galadril_plugin_law-0.4.0-py3-none-any.whl"
+            wheel = root / "galadril_plugin_law-0.5.0-py3-none-any.whl"
             for extra, content in (
                 ("bad.pth", data),
                 ("", b"changed"),
@@ -41,7 +41,7 @@ class ReleaseBoundary(unittest.TestCase):
                     if extra:
                         archive.writestr(extra, "import bad")
                 with self.assertRaises(ValueError):
-                    verify(wheel, root, "law", "0.4.0")
+                    verify(wheel, root, "law", "0.5.0")
 
     def test_wire_archive_is_deterministic_and_contains_no_code(self) -> None:
         from distribution import wire_archive

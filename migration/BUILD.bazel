@@ -1,0 +1,14 @@
+load("@rules_python//python:defs.bzl", "py_library", "py_test")
+
+py_library(
+    name = "law_v1",
+    srcs = ["law_v1.py"],
+    deps = ["//:sdk", "@pip//httpx", "@pip//pydantic"],
+)
+
+py_test(
+    name = "test_law_v1",
+    srcs = ["test_law_v1.py"],
+    legacy_create_init = False,
+    deps = [":law_v1", "//:sdk", "@pip//httpx", "@pip//pydantic"],
+)

@@ -50,7 +50,7 @@ class PublicBoundary(unittest.TestCase):
             {
                 "utils",
                 "law",
-                "recours_contentieux_administratif",
+                "contentieux_administratif",
                 "contentieux_judiciaire",
             },
         )

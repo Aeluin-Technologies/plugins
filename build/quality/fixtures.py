@@ -8,10 +8,10 @@ from zipfile import ZipFile
 from distribution import Identity, verify, wire_archive
 from gate import DEPENDENCIES
 
-from plugins.law.deploy.approval import approval as law
-from plugins.recours_contentieux_administratif.deploy.approval import (
+from plugins.contentieux_administratif.deploy.approval import (
     approval as administrative,
 )
+from plugins.law.deploy.approval import approval as law
 from plugins.utils.deploy.approval import approval as mail
 from plugins.utils.deploy.ingestion import mailbox_source
 

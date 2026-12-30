@@ -20,7 +20,7 @@ from galadril_mcp_service.providers.workspace import document_apps
 from galadril_mcp_service.server import main
 assert document_apps()
 provider = PluginRegistry.discover().mcp_provider(
-    "recours_contentieux_administratif.mcp.research", "0.4.0", workspace=True
+    "contentieux_administratif.mcp.research", "0.5.0", workspace=True
 )
 assert provider.scopes == ("legal:read",)
 assert all(path.read_bytes() for skill in provider.skills for _, path in skill.resources)

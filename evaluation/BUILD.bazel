@@ -1,0 +1,9 @@
+load("@rules_python//python:defs.bzl", "py_test")
+
+py_test(
+    name = "legal_test",
+    srcs = ["legal.py", "test_legal.py"],
+    main = "test_legal.py",
+    legacy_create_init = False,
+    deps = ["//:contentieux_administratif", "@pip//pydantic"],
+)

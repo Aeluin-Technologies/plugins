@@ -26,7 +26,7 @@ class Gate(unittest.TestCase):
             affected(["plugins/law/src/module.py"]),
             {
                 "law",
-                "recours_contentieux_administratif",
+                "contentieux_administratif",
                 "contentieux_judiciaire",
             },
         )

@@ -111,7 +111,7 @@ class LawFoundationTest(unittest.TestCase):
                 "output_key": "case_proposal",
             },
         )
-        path = "ontologies/socle.gol"
+        path = "ontologies/core.gol"
         content = files("galadril_plugins.law").joinpath(path).read_bytes()
         encoded = path.encode()
         digest = sha256(
@@ -123,11 +123,11 @@ class LawFoundationTest(unittest.TestCase):
         self.assertEqual(
             release["ontology_binding"],
             {
-                "ontology_id": "law.socle",
+                "ontology_id": "law.core",
                 "origin": {
-                    "package_version": "0.7.0",
+                    "package_version": "0.8.0",
                     "plugin_id": "law",
-                    "plugin_version": "0.4.0",
+                    "plugin_version": "0.5.0",
                 },
                 "source_sha256": digest.hexdigest(),
             },
@@ -148,7 +148,7 @@ class LawFoundationTest(unittest.TestCase):
         self.assertIsNotNone(context)
         if context is None:
             self.fail("Missing case workspace")
-        self.assertEqual(context.ontology_id, "law.socle")
+        self.assertEqual(context.ontology_id, "law.core")
         self.assertTrue(
             {
                 "Case",

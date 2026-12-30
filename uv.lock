@@ -4,9 +4,9 @@ requires-python = "==3.13.*"
 
 [manifest]
 members = [
+    "galadril-plugin-contentieux-administratif",
     "galadril-plugin-contentieux-judiciaire",
     "galadril-plugin-law",
-    "galadril-plugin-recours-contentieux-administratif",
     "galadril-plugin-utils",
     "official-plugins",
 ]
@@ -350,41 +350,9 @@ requires-dist = [
 provides-extras = ["credentials", "mcp"]
 
 [[package]]
-name = "galadril-plugin-contentieux-judiciaire"
-version = "0.4.0"
-source = { editable = "plugins/contentieux_judiciaire" }
-dependencies = [
-    { name = "galadril-plugin-law" },
-    { name = "galadril-plugin-sdk" },
-    { name = "pydantic" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "galadril-plugin-law", editable = "plugins/law" },
-    { name = "galadril-plugin-sdk", path = "sdk/galadril_plugin_sdk-0.2.1-py3-none-any.whl" },
-    { name = "pydantic", specifier = ">=2.13.4" },
-]
-
-[[package]]
-name = "galadril-plugin-law"
-version = "0.4.0"
-source = { editable = "plugins/law" }
-dependencies = [
-    { name = "galadril-plugin-sdk" },
-    { name = "pydantic" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "galadril-plugin-sdk", path = "sdk/galadril_plugin_sdk-0.2.1-py3-none-any.whl" },
-    { name = "pydantic", specifier = ">=2.13.4" },
-]
-
-[[package]]
-name = "galadril-plugin-recours-contentieux-administratif"
-version = "0.4.0"
-source = { editable = "plugins/recours_contentieux_administratif" }
+name = "galadril-plugin-contentieux-administratif"
+version = "0.5.0"
+source = { editable = "plugins/contentieux_administratif" }
 dependencies = [
     { name = "galadril-plugin-clients", extra = ["mcp"] },
     { name = "galadril-plugin-law" },
@@ -408,6 +376,38 @@ requires-dist = [
     { name = "pydantic", specifier = ">=2.13.4" },
     { name = "pydantic-ai-slim", specifier = "==2.62.0" },
     { name = "structlog", specifier = ">=25.5.0" },
+]
+
+[[package]]
+name = "galadril-plugin-contentieux-judiciaire"
+version = "0.5.0"
+source = { editable = "plugins/contentieux_judiciaire" }
+dependencies = [
+    { name = "galadril-plugin-law" },
+    { name = "galadril-plugin-sdk" },
+    { name = "pydantic" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "galadril-plugin-law", editable = "plugins/law" },
+    { name = "galadril-plugin-sdk", path = "sdk/galadril_plugin_sdk-0.2.1-py3-none-any.whl" },
+    { name = "pydantic", specifier = ">=2.13.4" },
+]
+
+[[package]]
+name = "galadril-plugin-law"
+version = "0.5.0"
+source = { editable = "plugins/law" }
+dependencies = [
+    { name = "galadril-plugin-sdk" },
+    { name = "pydantic" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "galadril-plugin-sdk", path = "sdk/galadril_plugin_sdk-0.2.1-py3-none-any.whl" },
+    { name = "pydantic", specifier = ">=2.13.4" },
 ]
 
 [[package]]
@@ -792,9 +792,9 @@ source = { virtual = "." }
 dependencies = [
     { name = "galadril-mcp-core" },
     { name = "galadril-pipeline" },
+    { name = "galadril-plugin-contentieux-administratif" },
     { name = "galadril-plugin-contentieux-judiciaire" },
     { name = "galadril-plugin-law" },
-    { name = "galadril-plugin-recours-contentieux-administratif" },
     { name = "galadril-plugin-runtime" },
     { name = "galadril-plugin-utils" },
     { name = "galadril-proposal-worker" },
@@ -819,9 +819,9 @@ quality = [
 requires-dist = [
     { name = "galadril-mcp-core", path = "sdk/galadril_mcp_core-0.1.1-py3-none-any.whl" },
     { name = "galadril-pipeline", path = "sdk/galadril_pipeline-0.1.0-py3-none-any.whl" },
+    { name = "galadril-plugin-contentieux-administratif", editable = "plugins/contentieux_administratif" },
     { name = "galadril-plugin-contentieux-judiciaire", editable = "plugins/contentieux_judiciaire" },
     { name = "galadril-plugin-law", editable = "plugins/law" },
-    { name = "galadril-plugin-recours-contentieux-administratif", editable = "plugins/recours_contentieux_administratif" },
     { name = "galadril-plugin-runtime", path = "sdk/galadril_plugin_runtime-0.2.1-py3-none-any.whl" },
     { name = "galadril-plugin-utils", editable = "plugins/utils" },
     { name = "galadril-proposal-worker", path = "sdk/galadril_proposal_worker-0.1.1-py3-none-any.whl" },

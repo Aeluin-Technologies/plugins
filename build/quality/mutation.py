@@ -26,7 +26,7 @@ class Probe:
     test: str
 
 
-ADMIN = "recours_contentieux_administratif"
+ADMIN = "contentieux_administratif"
 JUDICIAL = "contentieux_judiciaire"
 PROBES = (
     Probe(

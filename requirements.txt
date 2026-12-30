@@ -186,7 +186,7 @@ httpx==0.29.0 \
     #   galadril-mcp-core
     #   galadril-mcp-service
     #   galadril-plugin-clients
-    #   galadril-plugin-recours-contentieux-administratif
+    #   galadril-plugin-contentieux-administratif
     #   galadril-plugin-runtime
     #   galadril-plugin-sdk
     #   galadril-plugin-utils
@@ -237,7 +237,7 @@ mcp==2.4.1 \
     # via
     #   galadril-mcp-core
     #   galadril-mcp-service
-    #   galadril-plugin-recours-contentieux-administratif
+    #   galadril-plugin-contentieux-administratif
 mcp-types==2.4.1 \
     --hash=sha256:330e190ecf6bf41386cf101fd275545f68479887c2c44d622658d749b367295a \
     --hash=sha256:7de6ba58ee5448a5609e7b78781c84bea90d6dbf624eaee0f62ff1adc8be8f3a
@@ -253,7 +253,7 @@ opentelemetry-api==1.45.2 \
     #   fastapi
     #   galadril-mcp-core
     #   galadril-plugin-clients
-    #   galadril-plugin-recours-contentieux-administratif
+    #   galadril-plugin-contentieux-administratif
     #   galadril-plugin-runtime
     #   galadril-plugin-utils
     #   mcp
@@ -323,9 +323,9 @@ pydantic==2.14.4 \
     #   galadril-mcp-service
     #   galadril-pipeline
     #   galadril-plugin-clients
+    #   galadril-plugin-contentieux-administratif
     #   galadril-plugin-contentieux-judiciaire
     #   galadril-plugin-law
-    #   galadril-plugin-recours-contentieux-administratif
     #   galadril-plugin-runtime
     #   galadril-plugin-sdk
     #   galadril-plugin-utils
@@ -339,7 +339,7 @@ pydantic-ai-slim==2.62.0 \
     --hash=sha256:83ff09244f6405c2b8705d022b899eca7379a5b837416b926dba383fa285262d \
     --hash=sha256:91194f1cb8c51e66268f46b3203376f504648b3b9e59efe4e8fcda0f8d33d9b0
     # via
-    #   galadril-plugin-recours-contentieux-administratif
+    #   galadril-plugin-contentieux-administratif
     #   galadril-plugin-sdk
 pydantic-core==2.50.5 \
     --hash=sha256:1793ec63c8f247131aa4dfc8c4da645b9c5872cf26b53ce240f143f59ad116e4 \
@@ -450,7 +450,7 @@ structlog==26.1.0 \
     --hash=sha256:e081a26d6c373e6d201eca24eede26d8ffab07f88f477822e679183428d3d91e \
     --hash=sha256:f63a716cbd1b1291cf7661de7794b455acfa4c43c5bcf1630e6ad5ddc1adb3b7
     # via
-    #   galadril-plugin-recours-contentieux-administratif
+    #   galadril-plugin-contentieux-administratif
     #   galadril-plugin-runtime
     #   galadril-plugin-utils
 tree-sitter==0.26.0 \

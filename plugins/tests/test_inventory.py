@@ -12,7 +12,7 @@ from galadril_plugin_runtime.deployment import (
 
 from plugins.tests.json_assertions import json_at
 
-_ADMIN = "recours_contentieux_administratif"
+_ADMIN = "contentieux_administratif"
 _COURT = "contentieux_judiciaire"
 
 
@@ -48,7 +48,7 @@ class OfficialInventory(unittest.TestCase):
                 json_at(package, "id", expected=str) for package in packages
             }
             self.assertEqual("law.correspondence" in available, expected)
-            self.assertIn("law.socle", available)
+            self.assertIn("law.core", available)
 
     def test_service_rendering_requires_an_installed_distribution(self) -> None:
         registry = self.discover("utils")

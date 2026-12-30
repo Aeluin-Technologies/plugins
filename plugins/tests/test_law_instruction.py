@@ -13,15 +13,15 @@ from galadril_plugin_runtime.registry import (
     PluginRegistry,
 )
 from galadril_plugin_sdk import PluginManifest, PluginScope
-from galadril_plugins.recours_contentieux_administratif.litigation.dossier import (
+from galadril_plugins.contentieux_administratif.litigation.dossier import (
     Dossier,
 )
-from galadril_plugins.recours_contentieux_administratif.litigation.instruction import (
+from galadril_plugins.contentieux_administratif.litigation.instruction import (
     Decomposition,
     Ground,
     IncidenceCheck,
 )
-from galadril_plugins.recours_contentieux_administratif.litigation.writings import (
+from galadril_plugins.contentieux_administratif.litigation.writings import (
     render_filing,
 )
 from pydantic import JsonValue, ValidationError
@@ -29,7 +29,7 @@ from pydantic import JsonValue, ValidationError
 
 class InstructionTest(unittest.TestCase):
     def test_invalid_analysis_reports_only_controlled_paths(self) -> None:
-        from galadril_plugins.recours_contentieux_administratif.litigation.inquiry import (
+        from galadril_plugins.contentieux_administratif.litigation.inquiry import (
             Inquiry,
         )
 
@@ -46,7 +46,7 @@ class InstructionTest(unittest.TestCase):
     ) -> None:
         import json
 
-        from galadril_plugins.recours_contentieux_administratif.litigation.inquiry import (
+        from galadril_plugins.contentieux_administratif.litigation.inquiry import (
             Inquiry,
         )
 
@@ -56,7 +56,7 @@ class InstructionTest(unittest.TestCase):
             "start": "2022-01-01",
             "end": "2028-01-01",
         }
-        from galadril_plugins.recours_contentieux_administratif.research.piste_references import (
+        from galadril_plugins.contentieux_administratif.research.piste_references import (
             OfficialVersion,
         )
 
@@ -151,7 +151,7 @@ class InstructionTest(unittest.TestCase):
         import hashlib
         import json
 
-        from galadril_plugins.recours_contentieux_administratif.research.piste_references import (
+        from galadril_plugins.contentieux_administratif.research.piste_references import (
             official_version,
         )
 
@@ -564,7 +564,7 @@ class DossierTest(unittest.IsolatedAsyncioTestCase):
         self,
     ) -> None:
         manifest = PluginManifest.model_validate_json(
-            files("galadril_plugins.recours_contentieux_administratif")
+            files("galadril_plugins.contentieux_administratif")
             .joinpath("plugin.json")
             .read_bytes()
         )
@@ -572,7 +572,7 @@ class DossierTest(unittest.IsolatedAsyncioTestCase):
             {
                 "step": "validate",
                 "type": "algorithm",
-                "capability_id": "recours_contentieux_administratif.algorithm.dossier",
+                "capability_id": "contentieux_administratif.algorithm.dossier",
             }
         )
         foundation = PluginManifest.model_validate_json(
@@ -614,14 +614,14 @@ class DossierTest(unittest.IsolatedAsyncioTestCase):
             )
 
         proposal = registry.proposal_contract(
-            "recours_contentieux_administratif.algorithm.normalize_dossier",
-            "0.4.0",
+            "contentieux_administratif.algorithm.normalize_dossier",
+            "0.5.0",
         )
         self.assertEqual(
             proposal.path,
-            "galadril_plugins.recours_contentieux_administratif.litigation.dossier.propose_dossier",
+            "galadril_plugins.contentieux_administratif.litigation.dossier.propose_dossier",
         )
-        from galadril_plugins.recours_contentieux_administratif.litigation.dossier import (
+        from galadril_plugins.contentieux_administratif.litigation.dossier import (
             propose_dossier,
         )
 

@@ -7,7 +7,7 @@ import unicodedata
 import unittest
 from pathlib import Path
 
-import galadril_plugins.recours_contentieux_administratif as plugin
+import galadril_plugins.contentieux_administratif as plugin
 
 _CLASS = Path(plugin.__file__).parent / "latex" / "recoursadmin.cls"
 _PREAMBLE = r"""

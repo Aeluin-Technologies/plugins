@@ -17,15 +17,15 @@ from galadril_plugin_sdk.scribe import (
     TaskResult,
     TaskSpec,
 )
-from galadril_plugins.recours_contentieux_administratif.litigation.instruction import (
+from galadril_plugins.contentieux_administratif.litigation.instruction import (
     Decomposition,
     Ground,
     instruct,
 )
-from galadril_plugins.recours_contentieux_administratif.research import (
+from galadril_plugins.contentieux_administratif.research import (
     piste_tools,
 )
-from galadril_plugins.recours_contentieux_administratif.research.piste_references import (
+from galadril_plugins.contentieux_administratif.research.piste_references import (
     official_version,
 )
 from pydantic import JsonValue, TypeAdapter
@@ -56,12 +56,33 @@ class Workflow:
             content = Decomposition(grounds=(ground,)).model_dump_json()
         elif spec.role in {"normes", "jurisprudence", "preuves", "objections"}:
             content = json.dumps(
-                {"analysis": "Verified exhibit"}
-                if spec.evidence
-                else {
-                    "analysis": "Unresolved",
-                    "requested_evidence": [0],
+                {
+                    "question_id": "m0",
+                    "revision": "initial",
+                    "analysis": "Verified exhibit"
+                    if spec.evidence
+                    else "Unresolved",
+                    "conditions": [{"id": "c1", "proposition": "procedure"}],
+                    "requested_evidence": [] if spec.evidence else [0],
                     "access_reason": "Check date",
+                }
+            )
+        elif spec.role == "relecture":
+            content = json.dumps(
+                {
+                    "draft_id": spec.input_ids[0],
+                    "observations": [],
+                    "pdf": "unavailable",
+                    "relief_complete": True,
+                    "relief": [],
+                    "checks": [
+                        "sources",
+                        "evidence",
+                        "procedure",
+                        "reasoning",
+                        "relief",
+                        "privacy",
+                    ],
                 }
             )
         else:
@@ -127,9 +148,8 @@ class ResearchScope(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(ValueError):
                 await instruct(graph, source, (), review)
         self.assertFalse(graph.specs)
-        with self.assertRaises(ExceptionGroup) as denied:
+        with self.assertRaisesRegex(ValueError, "Unauthorized exhibit request"):
             await instruct(graph, "Original", (), ())
-        self.assertIsNotNone(denied.exception.subgroup(ValueError))
         self.assertFalse(any(spec.evidence for spec in graph.specs))
         authorized = Workflow()
         result = await instruct(authorized, "Original", (0,), ())

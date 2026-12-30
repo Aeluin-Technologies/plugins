@@ -1,17 +1,17 @@
 # Legal ontology
 
-Law 0.4.0 supplies shared vocabulary to independently installed applications.
-Its module identifiers remain stable for existing GOL references. Deploy
-the modules in dependency order.
+Law 0.5.0 supplies shared vocabulary to independently installed applications.
+Use a new installation for this generation. Keep earlier definition pins
+with their original installations. Deploy in dependency order.
 
 | Module | Version | Scope |
 | --- | --- | --- |
-| [law.socle](socle.gol) | 0.7.0 | Legal orders, matters, proceedings, parties, decisions, legal sources and operational records |
-| [law.ecritures](ecritures.gol) | 0.6.0 | Filings, revisions, claims and authors |
-| [law.moyens](moyens.gol) | 0.5.0 | Arguments and their supporting authorities |
-| [law.preuves](preuves.gol) | 0.5.0 | Allegations, assessments, documentary exhibits and judicial findings |
-| [law.contentieux](contentieux.gol) | 0.5.0 | Procedural events, notices and provisional deadlines |
-| [law.correspondence](correspondence.gol) | 1.1.0 | Optional integration with Utils 1.1.0 |
+| [law.core](core.gol) | 0.8.0 | Legal orders, matters, proceedings, parties, decisions, legal sources and operational records |
+| [law.filings](filings.gol) | 0.8.0 | Filings, revisions, claims and authors |
+| [law.arguments](arguments.gol) | 0.8.0 | Arguments and their supporting authorities |
+| [law.evidence](evidence.gol) | 0.8.0 | Allegations, assessments, documentary exhibits and judicial findings |
+| [law.litigation](litigation.gol) | 0.8.0 | Procedural events, notices and provisional deadlines |
+| [law.correspondence](correspondence.gol) | 1.2.0 | Optional integration with Utils 1.1.0 |
 
 ## Jurisdiction and authority
 
@@ -36,7 +36,7 @@ Neither consumer needs a particular national procedure or the mail plugin.
 
 ## Party identity and participation
 
-Version 0.7.0 adds the optional restricted field `Party.party_kind`. Use
+Version 0.7.0 added the optional restricted field `Party.party_kind`. Use
 `natural_person` for an individual and `legal_person` for an organization
 with legal personality. Use `other` for another known category. Leave
 unclassified parties unset when migrating a 0.6.0 graph. Never derive the
@@ -49,7 +49,14 @@ Keep private residential addresses in the signer's vault.
 
 ## Versions and migration
 
-The 0.6.0 vocabulary uses neutral codes for procedural stage, representation,
+Version 0.8.0 introduces canonical module names. A definition under another
+ontology ID requires separate installation and authorization. Never rewrite a
+previous pin. The optional `Filing.brief_number` is the number assigned to the
+brief in the proceedings. Document revisions still use `revision_number`.
+`Exhibit.produced_on` is the actual production date, independent of the date
+of the source document. Omit an unknown value.
+
+The vocabulary uses neutral codes for procedural stage, representation,
 decision type and filing kind. Preserve the original definition pins and
 review each translation before submitting a linked replacement. Recheck
 the active generations of dependent packages even when their own local

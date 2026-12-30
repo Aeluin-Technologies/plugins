@@ -32,7 +32,7 @@ class LawActivation(unittest.IsolatedAsyncioTestCase):
         registry = discover("law")
         with self.assertRaises(ValueError):
             registry.proposal_contract(CAPABILITY, "0.4.1")
-        contract = registry.proposal_contract(CAPABILITY, "0.4.0")
+        contract = registry.proposal_contract(CAPABILITY, "0.5.0")
         factory = contract.load_factory()
         contract.validate_parameters({})
         pending = factory({"title": "  Dossier  "}, {})
@@ -51,7 +51,7 @@ class LawActivation(unittest.IsolatedAsyncioTestCase):
                 self.fail("Proposal factory must be asynchronous")
             await retained
         with self.assertRaises(ValueError):
-            registry.proposal_contract(CAPABILITY, "0.4.0")
+            registry.proposal_contract(CAPABILITY, "0.5.0")
         self.assertEqual(prior.body.fields, {"title": "Dossier"})
 
     def test_absence_and_missing_dependency(self) -> None:
@@ -59,7 +59,7 @@ class LawActivation(unittest.IsolatedAsyncioTestCase):
             with self.subTest(selection=selection):
                 registry = discover(selection)
                 with self.assertRaises(ValueError):
-                    registry.proposal_contract(CAPABILITY, "0.4.0")
+                    registry.proposal_contract(CAPABILITY, "0.5.0")
                 self.assertEqual(list(registry.skills()), [])
 
 

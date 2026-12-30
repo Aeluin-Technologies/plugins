@@ -1,8 +1,8 @@
 // Authored GOL contract; security identities remain external.
 
-ontology law.penal version "0.5.0" {
-    import law.contentieux version "0.5.0" as LawContentieux;
-    import law.socle version "0.7.0" as LawSocle;
+ontology law.penal version "0.8.0" {
+    import law.litigation version "0.8.0" as LawLitigation;
+    import law.core version "0.8.0" as LawCore;
     security label LegalData {
         classification: Restricted;
         compartments: [Legal];
@@ -10,8 +10,8 @@ ontology law.penal version "0.5.0" {
     entity Proceeding {
         field number: Option<String> @label(LegalData);
         field procedure: Option<String> @label(LegalData);
-        field degree: Option<law.socle.ProceedingDegree> @label(LegalData);
-        field status: Option<law.socle.ProceedingStatus> @label(LegalData);
+        field degree: Option<law.core.ProceedingDegree> @label(LegalData);
+        field status: Option<law.core.ProceedingStatus> @label(LegalData);
     }
     enum CourtKind { tribunal_police, tribunal_correctionnel, cour_criminelle_departementale, cour_assises, cour_appel, cour_cassation }
     entity Court {

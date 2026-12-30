@@ -1,11 +1,11 @@
 [project]
 name = "galadril-plugin-contentieux-judiciaire"
-version = "0.4.0"
+version = "0.5.0"
 requires-python = ">=3.13"
 dependencies = [
     "galadril-plugin-sdk>=0.2,<0.3",
     "pydantic>=2.13.4",
-    "galadril-plugin-law==0.4.0",
+    "galadril-plugin-law==0.5.0",
 ]
 
 [build-system]

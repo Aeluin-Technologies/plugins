@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import galadril_plugins.recours_contentieux_administratif
+import galadril_plugins.contentieux_administratif
 from galadril_plugin_runtime import PluginRegistry
 from pydantic import JsonValue, TypeAdapter
 
@@ -26,9 +26,7 @@ class PackagedTemplatesTest(unittest.TestCase):
         self,
     ) -> None:
         source = (
-            Path(
-                galadril_plugins.recours_contentieux_administratif.__file__
-            ).parent
+            Path(galadril_plugins.contentieux_administratif.__file__).parent
             / "latex"
         )
         with tempfile.TemporaryDirectory() as directory:
@@ -82,9 +80,7 @@ Autre extrait.
         self,
     ) -> None:
         sources = (
-            Path(
-                galadril_plugins.recours_contentieux_administratif.__file__
-            ).parent
+            Path(galadril_plugins.contentieux_administratif.__file__).parent
             / "latex"
         )
         for draft, field in (
@@ -162,16 +158,14 @@ Autre extrait.
             skill.capability.id: skill.instructions
             for skill in PluginRegistry.discover().skills()
         }
-        case_law = skills[
-            "recours_contentieux_administratif.skill.jurisprudence"
-        ]
+        case_law = skills["contentieux_administratif.skill.jurisprudence"]
         self.assertIn("case_chronology", case_law)
         self.assertIn("FR.TA.JUGE_REFERES", case_law)
-        norms = skills["recours_contentieux_administratif.skill.veille"]
+        norms = skills["contentieux_administratif.skill.normes"]
         self.assertIn("valid_from", norms)
         self.assertIn("The renumbering blind spot", norms)
         self.assertIn("UNTS", norms)
-        writing = skills["recours_contentieux_administratif.skill.redaction"]
+        writing = skills["contentieux_administratif.skill.redaction"]
         for marker in (
             "nature, date et objet",
             "sans avocat",
@@ -187,10 +181,14 @@ Autre extrait.
             "plein contentieux",
         ):
             with self.subTest(marker=marker):
-                self.assertIn(marker, writing)
-        coordination = skills[
-            "recours_contentieux_administratif.skill.coordination"
-        ]
+                if marker.startswith(chr(92)):
+                    self.assertIn(
+                        marker,
+                        skills["contentieux_administratif.skill.recoursadmin"],
+                    )
+                else:
+                    self.assertIn(marker, writing)
+        coordination = skills["contentieux_administratif.skill.coordination"]
         self.assertIn("current_facts", coordination)
         self.assertIn("reviewer_evidence", coordination)
         for marker in (
@@ -207,16 +205,14 @@ Autre extrait.
         """Opening a saved project still uses the scoped specialist context."""
         catalog = PluginRegistry.discover().catalog
         context = catalog.resolve_execution_context("law.administratif")
-        self.assertEqual(
-            context.id, "recours_contentieux_administratif.administratif"
-        )
+        self.assertEqual(context.id, "contentieux_administratif.administratif")
         self.assertEqual(
             context, catalog.resolve_execution_context("administratif")
         )
         self.assertEqual(context.privacy, "pseudonymized")
         self.assertTrue(
             catalog.execution_allowed(
-                "recours_contentieux_administratif.skill.redaction", context.id
+                "contentieux_administratif.skill.redaction", context.id
             )
         )
         self.assertFalse(
@@ -230,14 +226,14 @@ Autre extrait.
         workers = [
             skill
             for skill in registry.skills()
-            if skill.capability.plugin_id == "recours_contentieux_administratif"
+            if skill.capability.plugin_id == "contentieux_administratif"
             and skill.capability.execution_profile.role == "specialist"
         ]
-        self.assertEqual(len(workers), 8)
+        self.assertEqual(len(workers), 17)
         templates = [
             entry
             for entry in registry.document_templates()
-            if entry["plugin_id"] == "recours_contentieux_administratif"
+            if entry["plugin_id"] == "contentieux_administratif"
         ]
         self.assertCountEqual(
             [entry["key"] for entry in templates],
@@ -267,9 +263,7 @@ Autre extrait.
         bundled = letter["assets"]
         assert isinstance(bundled, list)
         source = (
-            Path(
-                galadril_plugins.recours_contentieux_administratif.__file__
-            ).parent
+            Path(galadril_plugins.contentieux_administratif.__file__).parent
             / "latex"
             / "dossier"
         )
@@ -286,22 +280,18 @@ Autre extrait.
         )
         self.assertEqual(
             filing["execution_context"],
-            "recours_contentieux_administratif.administratif",
+            "contentieux_administratif.administratif",
         )
         template = filing["template"]
         self.assertIsInstance(template, dict)
         assert isinstance(template, dict)
         self.assertEqual(template["scope"], "plugin")
-        self.assertEqual(
-            template["plugin"], "recours_contentieux_administratif"
-        )
+        self.assertEqual(template["plugin"], "contentieux_administratif")
         self.assertEqual(template["entrypoint"], "main.tex")
         assets = template["assets"]
         assert isinstance(assets, list)
         sources = (
-            Path(
-                galadril_plugins.recours_contentieux_administratif.__file__
-            ).parent
+            Path(galadril_plugins.contentieux_administratif.__file__).parent
             / "latex"
         )
         paths: set[str] = set()
@@ -326,29 +316,43 @@ Autre extrait.
         skills = {
             skill.capability.id: skill.instructions
             for skill in registry.skills()
-            if skill.capability.plugin_id == "recours_contentieux_administratif"
+            if skill.capability.plugin_id == "contentieux_administratif"
         }
         self.assertEqual(
             set(skills),
             {
-                "recours_contentieux_administratif.skill.coordination",
-                "recours_contentieux_administratif.skill.raisonnement",
-                "recours_contentieux_administratif.skill.faits",
-                "recours_contentieux_administratif.skill.recevabilite",
-                "recours_contentieux_administratif.skill.jurisprudence",
-                "recours_contentieux_administratif.skill.veille",
-                "recours_contentieux_administratif.skill.partie-adverse",
-                "recours_contentieux_administratif.skill.redaction",
-                "recours_contentieux_administratif.skill.citations",
-                "recours_contentieux_administratif.skill.relecture",
+                "contentieux_administratif.skill.coordination",
+                "contentieux_administratif.skill.raisonnement",
+                "contentieux_administratif.skill.faits",
+                "contentieux_administratif.skill.procedure",
+                "contentieux_administratif.skill.jurisprudence",
+                "contentieux_administratif.skill.veille",
+                "contentieux_administratif.skill.partie-adverse",
+                "contentieux_administratif.skill.redaction",
+                "contentieux_administratif.skill.normes",
+                "contentieux_administratif.skill.objections",
+                "contentieux_administratif.skill.synthese",
+                "contentieux_administratif.skill.collaboration",
+                "contentieux_administratif.skill.recoursadmin",
+                "contentieux_administratif.skill.fond",
+                "contentieux_administratif.skill.refere-suspension",
+                "contentieux_administratif.skill.refere-liberte",
+                "contentieux_administratif.skill.refere-mesures-utiles",
+                "contentieux_administratif.skill.referes-probatoires",
+                "contentieux_administratif.skill.relecture",
             },
         )
-        prompt = skills["recours_contentieux_administratif.skill.raisonnement"]
+        prompt = skills["contentieux_administratif.skill.raisonnement"]
+        self.assertIn("11 mars 1910", prompt)
+        self.assertIn(
+            "393541",
+            skills["contentieux_administratif.skill.refere-mesures-utiles"],
+        )
         examples = prompt.split("\n### ")[1:]
         self.assertEqual(len(examples), 3)
         self.assertNotIn(
             "### Jean Lessi",
-            skills["recours_contentieux_administratif.skill.redaction"],
+            skills["contentieux_administratif.skill.redaction"],
         )
         for example in examples:
             self.assertEqual(
@@ -360,7 +364,7 @@ Autre extrait.
             )
         self.assertFalse(
             any(
-                plugin == "recours_contentieux_administratif"
+                plugin == "contentieux_administratif"
                 for plugin, _ in registry.services()
             )
         )
@@ -371,22 +375,18 @@ Autre extrait.
         entry = next(
             item
             for item in PluginRegistry.discover().document_templates()
-            if item["plugin_id"] == "recours_contentieux_administratif"
+            if item["plugin_id"] == "contentieux_administratif"
             and item["key"] == "pleadings.json"
         )
         template = entry["template"]
         assert isinstance(template, dict)
-        self.assertEqual(
-            template["plugin"], "recours_contentieux_administratif"
-        )
+        self.assertEqual(template["plugin"], "contentieux_administratif")
         self.assertEqual(template["scope"], "plugin")
         self.assertEqual(template["entrypoint"], "main.tex")
         assets = template["assets"]
         assert isinstance(assets, list)
         source = (
-            Path(
-                galadril_plugins.recours_contentieux_administratif.__file__
-            ).parent
+            Path(galadril_plugins.contentieux_administratif.__file__).parent
             / "latex"
         )
         expected = {
@@ -409,7 +409,7 @@ Autre extrait.
         entry = next(
             item
             for item in templates
-            if item["plugin_id"] == "recours_contentieux_administratif"
+            if item["plugin_id"] == "contentieux_administratif"
             and item["key"] == "recoursadmin.json"
         )
         template = entry["template"]
@@ -443,9 +443,7 @@ Autre extrait.
     )
     def test_signature_fields_are_optional_named_and_empty(self) -> None:
         sources = (
-            Path(
-                galadril_plugins.recours_contentieux_administratif.__file__
-            ).parent
+            Path(galadril_plugins.contentieux_administratif.__file__).parent
             / "latex"
         )
         with tempfile.TemporaryDirectory() as directory:

@@ -45,7 +45,7 @@ class Runtime(BaseModel):
     config: Settings
 
 
-_ADMIN = "recours_contentieux_administratif"
+_ADMIN = "contentieux_administratif"
 _PROPOSALS = {
     _ADMIN: {
         "litigation/__init__.py",
@@ -120,7 +120,7 @@ def inspect_image(layout: Path, plugin: str, kind: str, machine: str) -> None:
         )
     else:
         if plugin == _ADMIN:
-            assert {"plugin.json", "ontologies/socle.gol"} <= inventory["law"]
+            assert {"plugin.json", "ontologies/core.gol"} <= inventory["law"]
             assert not any(
                 name.startswith(("latex/", "research/"))
                 for name in inventory["law"]

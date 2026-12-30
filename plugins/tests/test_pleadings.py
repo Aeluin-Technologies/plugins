@@ -15,10 +15,10 @@ from galadril_plugin_sdk.instances import (
     InstanceSearch,
     VaultReference,
 )
-from galadril_plugins.recours_contentieux_administratif.litigation.letter_request import (
+from galadril_plugins.contentieux_administratif.litigation.letter_request import (
     LetterBindings,
 )
-from galadril_plugins.recours_contentieux_administratif.pleadings import (
+from galadril_plugins.contentieux_administratif.pleadings import (
     Selection,
     prepare_pleading,
     reviewed_pleading,
@@ -45,8 +45,8 @@ def record(
         revision=1,
         state="active",
         definition=DefinitionPin(
-            ontology_id="law.socle",
-            module_version="0.7.0",
+            ontology_id="law.core",
+            module_version="0.8.0",
             source_revision="commit",
             generation="a" * 32,
             sha256="b" * 64,
@@ -209,10 +209,10 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
         )
 
     async def test_preparatory_findings_expire_with_their_case(self) -> None:
-        from galadril_plugins.recours_contentieux_administratif.litigation.inquiry import (
+        from galadril_plugins.contentieux_administratif.litigation.inquiry import (
             Inquiry,
         )
-        from galadril_plugins.recours_contentieux_administratif.litigation.research_graph import (
+        from galadril_plugins.contentieux_administratif.litigation.research_graph import (
             record_inquiry,
         )
 
@@ -342,7 +342,7 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
     async def test_knowledge_graph_rechecks_every_evidence_endpoint(
         self,
     ) -> None:
-        from galadril_plugins.recours_contentieux_administratif.litigation.research_graph import (
+        from galadril_plugins.contentieux_administratif.litigation.research_graph import (
             WorkingRecord,
         )
 
@@ -382,6 +382,157 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
         for invalid in ("  ", "Nantes\nBrest", "x" * 129, r"\input{file}"):
             with self.assertRaises(ValueError):
                 Selection.model_validate({**fields, "signature_city": invalid})
+
+    async def test_brief_number_is_independent_of_filing_revision(self) -> None:
+        for number in (None, "1", "4", "9999"):
+            self.store.rows[uid(3)] = record(
+                3,
+                "Filing",
+                title="Complément",
+                kind="complementaire",
+                revision_number="17",
+                brief_number=number,
+                body="Motifs",
+            )
+            draft = await prepare_pleading(self.store, self.selection)
+            self.assertEqual(draft.variables["brief_number"], number or "")
+            self.assertEqual(draft.variables["nature"], "memoire")
+            self.assertEqual(draft.variables["brief"], "complementaire")
+            self.assertNotIn("Never disclose", str(draft.variables))
+
+    async def test_invalid_or_inapplicable_numbers_are_rejected(self) -> None:
+        for kind, number in (
+            ("requete", "1"),
+            ("note_delibere", "1"),
+            ("replique", "0"),
+            ("replique", "004"),
+            ("replique", "10000"),
+            ("replique", 1),
+            ("replique", "٣"),
+            ("replique", r"\input{private}"),
+        ):
+            self.store.rows[uid(3)] = record(
+                3,
+                "Filing",
+                title="Demande",
+                kind=kind,
+                revision_number="2",
+                brief_number=number,
+                body="Motifs",
+            )
+            with (
+                self.subTest(kind=kind, number=number),
+                self.assertRaises(ValueError) as failure,
+            ):
+                await prepare_pleading(self.store, self.selection)
+            self.assertNotIn("private", str(failure.exception))
+
+    async def test_distinct_summary_proceedings_and_post_hearing_note(
+        self,
+    ) -> None:
+        self.store.rows[uid(3)] = record(
+            3,
+            "Filing",
+            title="Observations",
+            kind="note_delibere",
+            revision_number="3",
+            body="Éléments complémentaires",
+        )
+        for procedure in ("constat", "expertise", "provision"):
+            self.store.rows[uid(2)] = record(
+                2, "Proceeding", procedure=f"refere_{procedure}"
+            )
+            draft = await prepare_pleading(self.store, self.selection)
+            self.assertEqual(draft.variables["nature"], "note-delibere")
+            self.assertEqual(draft.variables["brief"], "")
+            self.assertEqual(draft.variables["brief_number"], "")
+            self.assertEqual(draft.variables["number"], "")
+            self.assertEqual(draft.variables["procedure"], procedure)
+
+    async def test_note_permits_observations_without_new_relief(self) -> None:
+        del self.store.rows[uid(29)]
+        for kind in ("requete", "complementaire"):
+            self.store.rows[uid(3)] = record(
+                3,
+                "Filing",
+                title="Motifs",
+                kind=kind,
+                revision_number="2",
+                body="Observations.",
+            )
+            with self.assertRaisesRegex(ValueError, "Missing author relief"):
+                await prepare_pleading(self.store, self.selection)
+        self.store.rows[uid(3)] = record(
+            3,
+            "Filing",
+            title="Motifs",
+            kind="note_delibere",
+            revision_number="2",
+            body="Observations.",
+        )
+        draft = await prepare_pleading(self.store, self.selection)
+        self.assertEqual(draft.variables["relief"], "")
+        self.assertEqual(draft.variables["references"], "")
+        self.assertEqual(draft.variables["body"], "Observations.")
+        self.store.rows[uid(29)] = edge(
+            29,
+            "CasePositions",
+            source=1,
+            proceeding=2,
+            filing=3,
+            party=5,
+            target=13,
+        )
+        with self.assertRaisesRegex(ValueError, "Review updated"):
+            await reviewed_pleading(self.store, draft, self.bindings)
+        updated = await prepare_pleading(self.store, self.selection)
+        self.assertEqual(updated.variables["relief"], "Annuler l’arrêté.")
+
+    async def test_production_date_is_explicit_scoped_and_rechecked(
+        self,
+    ) -> None:
+        for index in (10, 11):
+            self.store.rows[uid(index)] = record(
+                index,
+                "Exhibit",
+                number=str(index - 9),
+                produced_on="2026-01-08",
+                title=f"Annexe {index}",
+            )
+        draft = await prepare_pleading(self.store, self.selection)
+        self.assertEqual(
+            draft.variables["exhibits"],
+            "1|2026-01-08. Annexe 10\n\n2|2026-01-08. Annexe 11\n\n3. Courrier",
+        )
+        self.store.rows[uid(10)] = record(
+            10,
+            "Exhibit",
+            number="1",
+            produced_on="2026-01-07",
+            title="Annexe 10",
+        )
+        with self.assertRaisesRegex(ValueError, "Review updated"):
+            await reviewed_pleading(self.store, draft, self.bindings)
+        for invalid in (
+            "2026-02-29",
+            "20260108",
+            "2026-01-11",
+            "private",
+            "2026-01-01. Secret",
+        ):
+            self.store.rows[uid(10)] = record(
+                10,
+                "Exhibit",
+                number="1",
+                produced_on=invalid,
+                title="Annexe",
+            )
+            with (
+                self.subTest(invalid=invalid),
+                self.assertRaises(ValueError) as failure,
+            ):
+                await prepare_pleading(self.store, self.selection)
+            self.assertNotIn(invalid, str(failure.exception))
 
     async def test_chronology_is_scoped_to_the_selected_filing(self) -> None:
         entry = record(
@@ -645,9 +796,9 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("Secret", json.dumps(request))
         self.assertNotIn("Not for export", json.dumps(request))
         self.assertIn(self.bindings.party_name.reference, str(doc["bindings"]))
-        template = files(
-            "galadril_plugins.recours_contentieux_administratif"
-        ).joinpath("pleadings.json")
+        template = files("galadril_plugins.contentieux_administratif").joinpath(
+            "pleadings.json"
+        )
         packaged = TypeAdapter(dict[str, JsonValue]).validate_json(
             template.read_bytes()
         )

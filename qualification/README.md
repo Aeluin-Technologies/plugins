@@ -29,3 +29,22 @@ diff -qr qualification/v1 dist/recorded
 Record a new baseline only when updating compatibility tests. Released
 versions continue to evolve independently. CI checks the frozen digests on
 every change and the consuming repository independently pins each file.
+
+## Canonical administrative application
+
+Version 2 records the new module contracts, three legal distributions at
+0.5.0 and Utils at 1.1.0. The Galadril consumer pins the signed commit
+containing these files. Reproduce in a clean checkout of that revision.
+
+```sh
+uv sync --locked --group quality --no-editable
+for name in law contentieux_judiciaire contentieux_administratif utils; do
+  uv build --wheel --no-sources --out-dir dist "plugins/$name"
+done
+PYTHONPATH=. uv run --no-sync python build/quality/fixtures.py dist/recorded-v2
+diff -qr qualification/v2 dist/recorded-v2
+```
+
+For cross-repository tests before publication, supply the absolute path to
+`qualification/v2` as Bazel's `--distdir` on the BuildBuddy configuration.
+The HTTP repository rules continue to verify the pinned SHA-256 digests.

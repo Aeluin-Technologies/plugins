@@ -1,6 +1,6 @@
 # Law
 
-Law 0.4.0 supplies the jurisdiction-neutral case workspace and the
+Law 0.5.0 supplies the jurisdiction-neutral case workspace and the
 [shared legal ontologies](ontologies/). An installation can open a matter
 before any forum, procedure or applicable law has been identified. No
 jurisdiction, forum, tradition or procedural role is assigned by default.
@@ -14,7 +14,7 @@ jurisdiction, forum, tradition or procedural role is assigned by default.
    The command writes a candidate catalog to standard output. Review it
    before installation. Changing a pinned image requires a new release.
 2. Approve and activate `law.algorithm.open_case` for the intended tenant.
-   Publish `law.socle` 0.7.0 with its platform time dependency. Bind the
+   Publish `law.core` 0.8.0 with its platform time dependency. Bind the
    workflow to that publication and provision the required resource access.
    Access to the Studio pages does not grant instance or Library access.
 3. The application works on its own. Publish optional ontology packages

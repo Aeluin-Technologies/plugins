@@ -14,15 +14,15 @@ remote_bazel() { bazel --bazelrc="$private/ci.bazelrc" "$1" --config=ci --noanno
 mkdir -p "$out"
 case "$plugin" in
     law) roles=(law_proposal) ;;
-    recours_contentieux_administratif) roles=(administrative_proposal administrative_mcp) ;;
+    contentieux_administratif) roles=(administrative_proposal administrative_mcp) ;;
     contentieux_judiciaire) roles=() ;;
     utils) roles=(utils_proposal utils_service tracker) ;;
     *) exit 1 ;;
 esac
 declare -A repositories=(
     [law_proposal]=galadril-plugin-law-proposal
-    [administrative_proposal]=galadril-plugin-recours-contentieux-administratif-proposal
-    [administrative_mcp]=galadril-plugin-recours-contentieux-administratif-mcp
+    [administrative_proposal]=galadril-plugin-contentieux-administratif-proposal
+    [administrative_mcp]=galadril-plugin-contentieux-administratif-mcp
     [utils_proposal]=galadril-plugin-utils-proposal
     [utils_service]=galadril-plugin-utils
     [tracker]=galadril-utils-email-tracker

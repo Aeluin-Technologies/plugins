@@ -13,10 +13,10 @@ from galadril_plugin_sdk.instances import (
     InstanceSearch,
     VaultReference,
 )
-from galadril_plugins.recours_contentieux_administratif.litigation.correspondence import (
+from galadril_plugins.contentieux_administratif.litigation.correspondence import (
     prepare_letter,
 )
-from galadril_plugins.recours_contentieux_administratif.litigation.letter_request import (
+from galadril_plugins.contentieux_administratif.litigation.letter_request import (
     LetterBindings,
     reviewed_request,
 )
@@ -42,7 +42,7 @@ def _row(
         instance_id=_id(number),
         revision=2,
         definition=DefinitionPin(
-            ontology_id="law.socle",
+            ontology_id="law.core",
             module_version="1",
             source_revision="commit",
             generation="a" * 32,
