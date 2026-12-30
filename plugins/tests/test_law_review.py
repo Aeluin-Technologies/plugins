@@ -147,6 +147,23 @@ class ReviewGraph:
 
 
 class ReviewTests(unittest.IsolatedAsyncioTestCase):
+    async def test_simulated_objections_stay_internal_through_repair(
+        self,
+    ) -> None:
+        graph = ReviewGraph()
+        graph.complete = False
+        await instruct(graph, _CLAIM, (0,), ())
+
+        drafts = [task for task in graph.specs if task.output_kind == "draft"]
+        self.assertEqual(len(drafts), 3)
+        for task in drafts:
+            with self.subTest(task=task.id):
+                self.assertIn(
+                    "contentieux_administratif.skill.redaction", task.skill_ids
+                )
+                self.assertIn("objections simulées", task.prompt)
+                self.assertIn("moyens adverses non soulevés", task.prompt)
+
     async def test_internal_exhibit_zero_cannot_become_a_display_number(
         self,
     ) -> None:

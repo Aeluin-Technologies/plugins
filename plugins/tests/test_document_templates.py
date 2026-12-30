@@ -168,6 +168,13 @@ Autre extrait.
         writing = skills["contentieux_administratif.skill.redaction"]
         for marker in (
             "nature, date et objet",
+            "partie défendue",
+            "En défense",
+            "En réplique ou en duplique",
+            "prémisse décisive",
+            "concession",
+            "faits défavorables",
+            "conclusions et moyens maintenus",
             "sans avocat",
             "identifiants de travail",
             r"\ModeREP",

@@ -87,3 +87,11 @@ recoursadmin. Long exhibit quotations preserve the source locator. The
 reasoning skill separates formal reasons from substantive grounds.
 Only the administrative wheel and checksum change. Version 5 remains
 available for replaying earlier runs.
+
+## Responsive briefs
+
+Version 7 separates private objections from the arguments useful to a party.
+The writing instructions and internal review workflow change together. Rebuild
+the administrative fixture as above. The template, host contracts and other
+distributions remain identical to version 6. Preserve earlier fixtures for
+pre-change comparisons.
