@@ -10,6 +10,7 @@ Independent distributions for installation through Registry. Publishing an artif
 | contentieux_judiciaire | 0.5.0 | law 0.5.0 |
 | contentieux_administratif | 0.5.0 | law 0.5.0 |
 | utils | 1.1.0 | None |
+| [economics](plugins/economics/README.md) | 0.1.0 | None |
 
 The migration starts at Galadril commit `516a95ade48c9ce3acb9ce824c6552a1f478a0b8`.
 The canonical [administrative cabinet](plugins/contentieux_administratif/src/galadril_plugins/contentieux_administratif/README.md)
@@ -203,7 +204,7 @@ and the host remain responsible for semantic checks including namespace
 ownership, capability dependencies and authorization. A matching schema alone
 does not authorize execution.
 
-Use `//:test_wire_schema` to compare the SDK projection, validate the four
+Use `//:test_wire_schema` to compare the SDK projection, validate the five
 packaged manifests and reject an incompatible version. The JVM example in
 `//qualification/jvm:wire_test` reads the same manifest, authorization and
 observation resources from a JAR through Kotlin and checks their reviewed

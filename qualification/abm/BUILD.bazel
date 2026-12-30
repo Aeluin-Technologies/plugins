@@ -1,0 +1,25 @@
+load("@rules_python//python:defs.bzl", "py_library")
+
+exports_files([
+    "eu25.json",
+    "requirements_lock.txt",
+])
+
+filegroup(
+    name = "scripts",
+    srcs = glob(["*.jl"]),
+    visibility = ["//:__pkg__"],
+)
+
+py_library(
+    name = "ray_ensemble",
+    testonly = True,
+    srcs = ["ray_ensemble.py"],
+    imports = ["."],
+    visibility = ["//qualification/julia:__pkg__"],
+    deps = [
+        "//:economics",
+        "//qualification/julia:reference",
+        "@ray_profile//ray",
+    ],
+)

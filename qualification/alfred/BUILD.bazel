@@ -1,0 +1,9 @@
+load("@rules_python//python:defs.bzl", "py_test")
+
+py_test(
+    name = "test_study",
+    srcs = ["study.py", "test_study.py"],
+    imports = ["."],
+    data = ["sources.sha256"],
+    legacy_create_init = False,
+)

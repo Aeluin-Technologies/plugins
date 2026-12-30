@@ -1,0 +1,477 @@
+{
+  "packages": [
+    {
+      "name": "Adapt",
+      "tree": "43b7434f232470bc07c45b4807d6ff44a27a827c",
+      "sha256": "c7d10e16e95b4878c786a1a0c309f0a55a4499614e3439403ffa46451f1e9fe3",
+      "uuid": "79e6a3ab-5dfb-504d-930d-738a2a938a0e",
+      "version": "4.8.1"
+    },
+    {
+      "name": "ArrayInterface",
+      "tree": "9b025f0bb87251c579ae2635fb300ee47c4befa4",
+      "sha256": "7fcc95df286b1b0424d9e7ebf31044a2f83d874bbfc0a62ab6640f64ac901212",
+      "uuid": "4fba245c-0d91-5ea0-9b3e-6abc04ee57a9",
+      "version": "7.31.0"
+    },
+    {
+      "name": "AxisKeys",
+      "tree": "74f4672d77b0a98c808880a556768fe2ccf99b13",
+      "sha256": "f2d4d117620e08c4aaca71eba3bd343a56fabf63523673d90685819548fd8a04",
+      "uuid": "94b1ba4f-4ee9-5380-92f1-94cde586c3c5",
+      "version": "0.2.17"
+    },
+    {
+      "name": "BitTwiddlingConvenienceFunctions",
+      "tree": "f21cfd4950cb9f0587d5067e69405ad2acd27b87",
+      "sha256": "6f069a0d5cb01448bac49fe17759974c3bfcfa609408427c29693642551daf40",
+      "uuid": "62783981-4cbd-42fc-bca8-16325de8dc4b",
+      "version": "0.1.6"
+    },
+    {
+      "name": "BlockTriangularForm",
+      "tree": "64281233ecb50b39fc58d49b880a880203c31a96",
+      "sha256": "c2e0a4f74a4ea124ca301318873e861cecd04bf2c779c55510b26ef9a1690aac",
+      "uuid": "adeb47b7-70bf-415a-bb24-c358563e873a",
+      "version": "0.1.0"
+    },
+    {
+      "name": "CEnum",
+      "tree": "bcf137722d8a23a2e299ce86e3f43aa963d6a03a",
+      "sha256": "e26b14f54c15607e591d2834ede697f98ac7cc585afd8c12af2c2ca0dd337486",
+      "uuid": "fa961155-64e5-5f13-b03f-caf6b980ea82",
+      "version": "1.0.0"
+    },
+    {
+      "name": "CPUSummary",
+      "tree": "f3a21d7fc84ba618a779d1ed2fcca2e682865bab",
+      "sha256": "1d79161fa77321f05d5c7df19bbba05ebb0d86b22111ee9593512a0f6b21bd7c",
+      "uuid": "2a0fbf3d-bb9c-48f3-b0a9-814d99fd7ab9",
+      "version": "0.2.7"
+    },
+    {
+      "name": "ChainRulesCore",
+      "tree": "553c4221f4381dab5de5eb3baf9047eed3292582",
+      "sha256": "d017c83a8fdf0fe803ec6afcd9642931a14cda291dfee2ac5720a278cd49ec50",
+      "uuid": "d360d2e6-b24c-11e9-a2a3-2a2ae2dbcce4",
+      "version": "1.27.1"
+    },
+    {
+      "name": "CloseOpenIntervals",
+      "tree": "05ba0d07cd4fd8b7a39541e31a7b0254704ea581",
+      "sha256": "7361f27f47ca98715c955f3b0e370a944a6be1a1e068746c56e133d4bed01135",
+      "uuid": "fb6a15b2-703c-40df-9091-08a04967cfa9",
+      "version": "0.1.13"
+    },
+    {
+      "name": "CommonWorldInvalidations",
+      "tree": "d011d5a03b71d50834f7ffa058f4170bee2ad6c0",
+      "sha256": "8945702413255b538f7ff822ff00862dd16bc4327941aa0555a0722e41c167b2",
+      "uuid": "f70d9fcc-98c5-4d4a-abd7-e4cdeebd8ca8",
+      "version": "1.3.0"
+    },
+    {
+      "name": "Compat",
+      "tree": "9d8a54ce4b17aa5bdce0ea5c34bc5e7c340d16ad",
+      "sha256": "c3d092e89aeeda6fceba8ce679c3e6e2eea8e337d39f9b8c5afd6691ebec5734",
+      "uuid": "34da2185-b29b-5c13-b0c7-acf172513d20",
+      "version": "4.18.1"
+    },
+    {
+      "name": "CpuId",
+      "tree": "5dbd5150b96f29553fc3b553c6bfb0eadf7ac204",
+      "sha256": "b1fae3a3b66c1dfdee04e2c143a1726eddd4e9eeb1a4a419f9420a1ce49a093f",
+      "uuid": "adafc99b-e345-5852-983c-f28acb93d879",
+      "version": "0.3.3"
+    },
+    {
+      "name": "DataAPI",
+      "tree": "abe83f3a2f1b857aac70ef8b269080af17764bbe",
+      "sha256": "bcb3e0ebe4bd0d79f601ad3dfc5a2cde05e44d206af5799cbe467c92d59b755a",
+      "uuid": "9a962f9c-6df0-11e9-0e5d-c546b8b5ee8a",
+      "version": "1.16.0"
+    },
+    {
+      "name": "DataStructures",
+      "tree": "50fc132ca085b05b7e09fe54447adc179c96df41",
+      "sha256": "93db90168b6a2c679d8a1056d491cd731532997b66281e33a3baffa712af2916",
+      "uuid": "864edb3b-99cc-5e75-8d2d-829cb0a9cfe8",
+      "version": "0.19.7"
+    },
+    {
+      "name": "DataValueInterfaces",
+      "tree": "bfc1187b79289637fa0ef6d4436ebdfe6905cbd6",
+      "sha256": "0bb717af430a124667dab172df8a972c474449a7769ff7a1199edc65dfbc1f88",
+      "uuid": "e2d170a0-9d28-54be-80f0-106bbe20a464",
+      "version": "1.0.0"
+    },
+    {
+      "name": "DispatchDoctor",
+      "tree": "09da1768122d1a42f0b0e50a8d95f316096e14f8",
+      "sha256": "351e4306063ee81af284f4602fc0de488dee16bf376aefa8dac8c16158ec8803",
+      "uuid": "8d63f2c5-f18a-4cf2-ba9d-b3f60fc568c8",
+      "version": "0.4.31"
+    },
+    {
+      "name": "DocStringExtensions",
+      "tree": "38ef52f18cbdfa783ec6c25acc23fb1e8525ec16",
+      "sha256": "515f9afa73ec5aeb671c10d39326f5085b73d66af17cbbe4ebefd1f4e453d3e7",
+      "uuid": "ffbed154-4ef7-542d-bbb7-c09d3a79fcae",
+      "version": "0.10.2"
+    },
+    {
+      "name": "DynarePreprocessor_jll",
+      "tree": "d2ddd13a16dc2cf0bf05fc45149d38722546714b",
+      "sha256": "ed8f6d4082feb04f58a9c2f557c0c5dc595bbae04b682eb91e25f9601af7835f",
+      "uuid": "23afba7c-24e5-5ee2-bc2c-b42e07f0492a",
+      "version": "7.0.0+0"
+    },
+    {
+      "name": "EnzymeCore",
+      "tree": "4579d3de201dfe09ff967abfe37a3820e52c315a",
+      "sha256": "af4ae92699de9ad3c5887e7f5f1e48f2d49e86399218b75ddfdd10b2c0c3be7e",
+      "uuid": "f151be2c-9106-41f4-ab19-57ee4f262869",
+      "version": "0.8.31"
+    },
+    {
+      "name": "ExprTools",
+      "tree": "d2e49e7efd29719d6f28b891b0e0e159daa9d2b4",
+      "sha256": "2dc4a78bf4dcc084af63589054921c5a4fce2cfde668ede19838eec2af00a20d",
+      "uuid": "e2ba6199-217a-4e67-a87a-7c52f15ade04",
+      "version": "0.1.11"
+    },
+    {
+      "name": "FastLapackInterface",
+      "tree": "438747a277cff4b11f93358d8376eeec8db0fed2",
+      "sha256": "9c3dd92355f7d5e592c70839616e1b881c92f9af9fdd4ecc503670604e93f0aa",
+      "uuid": "29a986be-02c6-4525-aec4-84b980013641",
+      "version": "2.1.1"
+    },
+    {
+      "name": "HostCPUFeatures",
+      "tree": "af9ab7d1f70739a47f03be78771ebda38c3c71bf",
+      "sha256": "da7117737b72f31a461b7ea067ba505cad31b41464a091884937e5137dd19261",
+      "uuid": "3e5b6fbb-0976-4d2c-9146-d79de83f2fb0",
+      "version": "0.1.18"
+    },
+    {
+      "name": "IfElse",
+      "tree": "debdd00ffef04665ccbb3e150747a77560e8fad1",
+      "sha256": "910f05c80f5f3705e6f2a24cb28438feb0e8de92fe96a2a03764c9b34b5bf2c4",
+      "uuid": "615f187c-cbe4-4ef1-ba3b-2fcf58d6d173",
+      "version": "0.1.1"
+    },
+    {
+      "name": "IntervalSets",
+      "tree": "0db6aea5b64caa1c47e9fdd27394f0296f05e8bf",
+      "sha256": "5b4ebb9c0654b66be06042d5989479c5d23402164eae9568b903b7b6da712a83",
+      "uuid": "8197267c-284f-5f27-9208-e0e47529a953",
+      "version": "0.7.15"
+    },
+    {
+      "name": "IrrationalConstants",
+      "tree": "d22e8bdb3f03c300a103ff23c0dd5a654c6701de",
+      "sha256": "892791dad4746839cb3e55fbe4ab8f5ba76c3ee53db04d78eff5ae1abf74767c",
+      "uuid": "92d709cd-6900-40b7-9082-c6be49f344b6",
+      "version": "0.2.7"
+    },
+    {
+      "name": "IteratorInterfaceExtensions",
+      "tree": "a3f24677c21f5bbe9d2a714f95dcd58337fb2856",
+      "sha256": "e474bd06070c3edf8583d5e4995ea5c84c3dabd5fce7080d556dbfaa5c3430c9",
+      "uuid": "82899510-4779-5014-852e-03e436cf321d",
+      "version": "1.0.0"
+    },
+    {
+      "name": "JLLWrappers",
+      "tree": "7204148362dafe5fe6a273f855b8ccbe4df8173e",
+      "sha256": "d2af9cdb9d9b64c2c1be96012aac34cdc9e1db8d65e52331eb3d0a60510617ce",
+      "uuid": "692b3bcd-3c85-4b1f-b108-f13ce0eb3210",
+      "version": "1.8.0"
+    },
+    {
+      "name": "JSON",
+      "tree": "20bd8fbd8f6c9ec2e6d7e6f5ce31230016d7582c",
+      "sha256": "154796d0da66e498de5844ab89aaa7089442f3cd53b43e665cfec84ec3159d5b",
+      "uuid": "682c06a0-de6a-54ab-a142-c8b1cf79cde6",
+      "version": "1.15.0"
+    },
+    {
+      "name": "Krylov",
+      "tree": "6d57e24231160b0aaa1bf56201043a2ba6edd595",
+      "sha256": "6037e8ed1795ed6c29c1cf7ecbf51bdc83c8072daaa48a7ac45a45b925733bc2",
+      "uuid": "ba0b0d4f-ebba-5204-a429-3ac8c609bfb7",
+      "version": "0.10.14"
+    },
+    {
+      "name": "LaTeXStrings",
+      "tree": "f88f3ccef05a6a72a0cf0ed417c8fd68530f4ab2",
+      "sha256": "3068d781eca632758dc6073fc8cceba089e9b3486d4107b002615ebea717cb02",
+      "uuid": "b964fa9f-0449-5b57-a5c2-d3ea65f4040f",
+      "version": "1.4.1"
+    },
+    {
+      "name": "LayoutPointers",
+      "tree": "a9eaadb366f5493a5654e843864c13d8b107548c",
+      "sha256": "c114801946b7d0cc6a15b1d42318000212b0a4f579aad4c077b07863daf65443",
+      "uuid": "10f19ff3-798f-405d-979b-55457f8fc047",
+      "version": "0.1.17"
+    },
+    {
+      "name": "LinearMaps",
+      "tree": "56187d257d920be4d8dc70108386bca039ea73f6",
+      "sha256": "cd48da29aaa041b98baef5bd95408a5e278da8fd14b65217df4388b131d8860a",
+      "uuid": "7a12625a-238d-50fd-b39a-03d52299707e",
+      "version": "3.11.6"
+    },
+    {
+      "name": "LogExpFunctions",
+      "tree": "52847246e86dd3dd88c39716748c57fd2bc43dce",
+      "sha256": "7dca5354679a56b23828239f52fc27e863d0654143d8848b4c3bf365f66e3835",
+      "uuid": "2ab3a3ac-af41-5b50-aa03-7779005ae688",
+      "version": "1.0.6"
+    },
+    {
+      "name": "LoopVectorization",
+      "tree": "3627968da65a48b2c70eef960b8e14d41e875d9b",
+      "sha256": "d471dff2f9fb73a9ad2a766cebe6494c771b43cd70776e7878d86b469a9011c7",
+      "uuid": "bdcacae8-1622-11e9-2a5c-532679323890",
+      "version": "0.12.178"
+    },
+    {
+      "name": "MacroModelling",
+      "tree": "159c04bc569300a59aeb1ab096231b6c134b2ead",
+      "sha256": "811af881f4c729b44aab59872edcadb6c3a87ab7546492f156e05f28ef9f6678",
+      "uuid": "687ffad2-3618-405e-ac50-e0f7b9c75e44",
+      "version": "0.3.1"
+    },
+    {
+      "name": "MacroTools",
+      "tree": "8411b920f59d8c0e5bab56748e0619275dc13bbb",
+      "sha256": "a71456d642708c1b7527e0a186c638314c5933c6b7cf61119984fb6a38b2d4d7",
+      "uuid": "1914dd2f-81c6-5fcd-8719-6d5c9610ff09",
+      "version": "0.5.17"
+    },
+    {
+      "name": "ManualMemory",
+      "tree": "bcaef4fc7a0cfe2cba636d84cda54b5e4e4ca3cd",
+      "sha256": "68fa8ce7bad64f693a157cff0641ff0d94f32ba47882644e8005b21c4a78b2e8",
+      "uuid": "d125e4d3-2237-4719-b19c-fa641b8a4667",
+      "version": "0.1.8"
+    },
+    {
+      "name": "MatrixEquations",
+      "tree": "a6ab500452e8b3a2924996eaa0e0cb1cfef4b5bd",
+      "sha256": "6f2c4ce8986a222b47ade1e275b1f3c7c872ba512e84b124389901cdd210efcc",
+      "uuid": "99c1a7ee-ab34-5fd5-8076-27c950a045f4",
+      "version": "3.0.2"
+    },
+    {
+      "name": "NLopt",
+      "tree": "6e2c06eda7e262da84192c21e50f97f70778a0c6",
+      "sha256": "f03cdaecddc1d6af32e198f0472692eaa192f0ef15bb6a4e5f408ccad9268ace",
+      "uuid": "76087f3c-5699-56af-9a33-bf431cd00edd",
+      "version": "1.3.0"
+    },
+    {
+      "name": "NLopt_jll",
+      "tree": "afe9c70ead884bf4cbb887f188d2db6d8f09d49c",
+      "sha256": "b79f66bd39d6a6a2819b159a52e026a1ee9cd3d33beedc7638dc437e588a70a5",
+      "uuid": "079eb43e-fd8e-5478-9966-2cf3e3edb778",
+      "version": "2.11.0+0"
+    },
+    {
+      "name": "NamedDims",
+      "tree": "f9e4a49ecd1ea2eccfb749a506fa882c094152b4",
+      "sha256": "2475cd0c313844b034eff2cb015c89764cd22a80b0ab49d5dd32d1f58351c881",
+      "uuid": "356022a1-0364-5f58-8944-0da4b18d706f",
+      "version": "1.2.3"
+    },
+    {
+      "name": "OffsetArrays",
+      "tree": "750d0f2b5aac238d50dfee5f7a44fae3175a3305",
+      "sha256": "aa1007ceab2e47ca45be7e0377209852d58f77fe9ef935e279733fe16a4e696e",
+      "uuid": "6fe1bfb0-de20-5000-8ca7-80f57d26f881",
+      "version": "1.18.0"
+    },
+    {
+      "name": "OpenSpecFun_jll",
+      "tree": "1346c9208249809840c91b26703912dff463d335",
+      "sha256": "e9029c4ead46f025eb7da9a6db4c27882ad5479d5f9fdbd93083bc0767c02181",
+      "uuid": "efe28fd5-8261-553b-a9e1-b2916fc3738e",
+      "version": "0.5.6+0"
+    },
+    {
+      "name": "OrderedCollections",
+      "tree": "b079a6affebde167dad8ffe0d670b53917fbcb68",
+      "sha256": "448ac83fbbfb4b76e9e47b808e8be97961f0da5d1a3f33effd6c3a937fd96380",
+      "uuid": "bac558e1-5e72-5ebc-8fee-abe8a469f55d",
+      "version": "2.0.3"
+    },
+    {
+      "name": "Parsers",
+      "tree": "e5ae52d1f4f19a9591d615cb0f1ef8d415b40933",
+      "sha256": "a7eec655efde9bd8a113700ffb7110ec56f6c3b9a7b74f306e983b64eb2d6526",
+      "uuid": "69de0a69-1ddd-5017-9359-2bf0b02dc9f0",
+      "version": "3.0.6"
+    },
+    {
+      "name": "PolyesterWeave",
+      "tree": "645bed98cd47f72f67316fd42fc47dee771aefcd",
+      "sha256": "2005e8d70e331b7f2c494d537b5542a63e56ec8f061742fa90da7e6806f0e460",
+      "uuid": "1d0040c9-8b98-4ee7-8388-3f51789ca0ad",
+      "version": "0.2.2"
+    },
+    {
+      "name": "PrecompileTools",
+      "tree": "5aa36f7049a63a1528fe8f7c3f2113413ffd4e1f",
+      "sha256": "aba33f79f62a7bb1b4590b61586b7c4dd703d989360255244d33d8ab81a794d9",
+      "uuid": "aea7be01-6a6a-4083-8856-8a6e6704d82a",
+      "version": "1.2.1"
+    },
+    {
+      "name": "Preferences",
+      "tree": "aef1987d90dcc2e2cbd919ad10b2d25bcce4f418",
+      "sha256": "6e2aef075dec2b9d317f6c8ddfb123b1fa012a22811218806e43436837ab06a9",
+      "uuid": "21216c6a-2e73-6563-6e65-726566657250",
+      "version": "1.6.1"
+    },
+    {
+      "name": "Reexport",
+      "tree": "45e428421666073eab6f2da5c9d310d99bb12f9b",
+      "sha256": "9d3a02aef4c4ba864d691e1ab0179423eac89e7007031187c79328441e2ab3fe",
+      "uuid": "189a3867-3050-52da-a836-e630ba90ab69",
+      "version": "1.2.2"
+    },
+    {
+      "name": "RuntimeGeneratedFunctions",
+      "tree": "c9136698e2ebfc3b2497b8787b6a1866e771dfe0",
+      "sha256": "b7b0ba5bfbb593f22523b9ed1cc3a97499765c9e44af2a436bcfd26a2a324d49",
+      "uuid": "7e49a35a-f44a-4d26-94aa-eba1b4ca6b47",
+      "version": "0.5.29"
+    },
+    {
+      "name": "SIMDTypes",
+      "tree": "330289636fb8107c5f32088d2741e9fd7a061a5c",
+      "sha256": "e5a7ecd8ca002764be21529c970d58283bbe0defc621f1928aa1a1ade1f58d6c",
+      "uuid": "94e857df-77ce-4151-89e5-788b33177be4",
+      "version": "0.1.0"
+    },
+    {
+      "name": "SLEEFPirates",
+      "tree": "72312aa278823c0e99ce31186e22d917d2d11f99",
+      "sha256": "1bd6d924215220dbe49e0622b878b0cc933db1ef8d12b97b8bffa448db194a33",
+      "uuid": "476501e8-09a2-5ece-8869-fb82de89a1fa",
+      "version": "0.6.46"
+    },
+    {
+      "name": "SciMLPublic",
+      "tree": "834f5636cf9ae9f102b404d023ebde329b80c559",
+      "sha256": "dffd270e5a95f7dea3c201970b71375ff237a4f7cb52610f4bcdb67ff9906a84",
+      "uuid": "431bcebd-1456-4ced-9d72-93c2757fff0b",
+      "version": "1.3.2"
+    },
+    {
+      "name": "Showoff",
+      "tree": "8238217340ad0aaabe11afe39c1098b5bc9f4c8e",
+      "sha256": "fd79aaadb139e5329270c528e777000f4c4b1bc831832470f6ca82eafeceae09",
+      "uuid": "992d4aef-0814-514b-bc4d-f2e9a6c4116f",
+      "version": "1.1.1"
+    },
+    {
+      "name": "SpecialFunctions",
+      "tree": "d1a08b3cb5d1470a2b6dc98ba644f1436d5a740f",
+      "sha256": "050c681e0ea054827f703fce883acc48d32286c80a06e5063d8348c6f72406c4",
+      "uuid": "276daf66-3868-5448-9aa4-cd146d93841b",
+      "version": "2.9.2"
+    },
+    {
+      "name": "Static",
+      "tree": "92ea95a62a47c542a6712cbd43bc5c88d558ad30",
+      "sha256": "a0034d1987e638c2e21e0653499337f84356f6d34d5065ad1a0d1dbfd40a14e2",
+      "uuid": "aedffcd0-7271-4cad-89d0-dc628f76c6d3",
+      "version": "1.4.7"
+    },
+    {
+      "name": "StaticArrayInterface",
+      "tree": "2a635e15d5035c53b345077c947f31ff91744078",
+      "sha256": "cf4ba8ca264b34fb2aa39cf524d7600105be76c5d26f480046c751dac0f636b8",
+      "uuid": "0d7ed370-da01-4f52-bd93-41d350b8b718",
+      "version": "1.10.0"
+    },
+    {
+      "name": "StructUtils",
+      "tree": "e55e357772dd3b17e104c5a121e525c6f2173586",
+      "sha256": "66d32010434a248a68d39e28e4d6f436bf1dafe85660f803ad1930e0fe7a45ca",
+      "uuid": "ec057cc2-7a8d-4b58-b3b3-92acb9f63b42",
+      "version": "2.13.1"
+    },
+    {
+      "name": "Subscripts",
+      "tree": "03b2afbef5bf39f45308c979488d0baaacea9cd9",
+      "sha256": "7166a0d232daf246f87e6f3f8f8bfce087091c464829a72311406d0ff2921b74",
+      "uuid": "2b7f82d5-8785-4f63-971e-f18ddbeb808e",
+      "version": "0.1.3"
+    },
+    {
+      "name": "TableTraits",
+      "tree": "c06b2f539df1c6efa794486abfb6ed2022561a39",
+      "sha256": "ca95eda383f00444d576fb7fc83e1e67a50ac0ab8efb3a56c62a8b0c7cfaee73",
+      "uuid": "3783bdb8-4a98-5b6b-af9a-565f29a5fe9c",
+      "version": "1.0.1"
+    },
+    {
+      "name": "Tables",
+      "tree": "a94d9bdda1b7bed0046cea645639ab3f62196fac",
+      "sha256": "c6ea199e2759cd2667ebc87cb84198bac90fc3de9f4fa1671d90da7ee50bfbae",
+      "uuid": "bd369af6-aec1-5ad0-b16a-f7cc5008161c",
+      "version": "1.14.0"
+    },
+    {
+      "name": "ThreadedSparseArrays",
+      "tree": "dd82ddaf1f1bcbd250ca14e9ca090427aaba6b38",
+      "sha256": "7046400cdf79ccd773dfd70f671a45ca946dd96f531c79b8bfc46f69062049f9",
+      "uuid": "59d54670-b8ac-4d81-ab7a-bb56233e17ab",
+      "version": "0.2.3"
+    },
+    {
+      "name": "ThreadingUtilities",
+      "tree": "c8fd9f72a3be12aa7d9757173934d4045eec82fc",
+      "sha256": "5f1b66c21fc8ca966c4cbfde8a990811d5cffb1b051baa97e260244ff2b6d0c2",
+      "uuid": "8290d209-cae3-49c0-8002-c8c24d57dab5",
+      "version": "0.5.8"
+    },
+    {
+      "name": "UnPack",
+      "tree": "387c1f73762231e86e0c9c5443ce3b4a0a9a0c2b",
+      "sha256": "07abffa9f07ce8d77963300cc7e68ba49983500f40c4dc4827bbba36f07fd09f",
+      "uuid": "3a884ed6-31ef-47d7-9d2a-63182c4928ed",
+      "version": "1.0.2"
+    },
+    {
+      "name": "VectorizationBase",
+      "tree": "807a234dc5e6132dd6cf4c9317ca0917c4001ab3",
+      "sha256": "50efe9f4ecaad5b60f200de456072e14f4db96a097c5000d5da6a16d984dcc70",
+      "uuid": "3d5dd08c-fd9d-11e8-17fa-ed2836048c2f",
+      "version": "0.21.74"
+    }
+  ],
+  "artifacts": [
+    {
+      "name": "DynarePreprocessor_binary",
+      "tree": "28ac179f4dcb674741e6e63273b9440de086d018",
+      "sha256": "08190975d79dedcb16390cdb83312ed4678119f9ff87e20b4743c46b526e1104"
+    },
+    {
+      "name": "NLopt_binary",
+      "tree": "5a47f63acafe529d6a1db5343de2e8c2a6b6c38a",
+      "sha256": "22b30c26c062db6251799785fa1b569b19d5c9e73c72ed0cc78efe04a8a022e0"
+    },
+    {
+      "name": "OpenSpecFun_binary",
+      "tree": "09b351e89a85e07e957194a647765403d4ee1bcb",
+      "sha256": "c1bc5b5812aefad870dce14503e887936ceca8d45f3af6f8c19f7043ed90153f"
+    }
+  ],
+  "calibration": {}
+}

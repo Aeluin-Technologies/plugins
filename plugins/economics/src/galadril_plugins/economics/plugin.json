@@ -1,0 +1,3343 @@
+{
+  "schema_version": 1,
+  "id": "economics",
+  "version": "0.1.0",
+  "capabilities": [
+    {
+      "id": "economics.forecast",
+      "plugin_id": "economics",
+      "plugin_version": "0.1.0",
+      "kind": "algorithm",
+      "targets": [
+        "pipeline"
+      ],
+      "step_type": "algorithm",
+      "name": "Quarterly real GDP growth",
+      "description": "Compare rolling forecasts and predictive intervals for a single Eurostat snapshot.",
+      "parameters_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "x-galadril-science": {
+          "operation": "forecast",
+          "ontology_id": "economics.macro",
+          "target": "Forecast"
+        }
+      }
+    },
+    {
+      "id": "economics.monetary",
+      "plugin_id": "economics",
+      "plugin_version": "0.1.0",
+      "kind": "algorithm",
+      "targets": [
+        "pipeline"
+      ],
+      "step_type": "algorithm",
+      "name": "Monetary policy shock",
+      "description": "Compute quarterly responses to a policy innovation in QPM, New Keynesian or Smets-Wouters 2003.",
+      "parameters_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "x-galadril-science": {
+          "operation": "scenario",
+          "ontology_id": "economics.macro",
+          "target": "Scenario"
+        }
+      }
+    },
+    {
+      "id": "economics.fiscal",
+      "plugin_id": "economics",
+      "plugin_version": "0.1.0",
+      "kind": "algorithm",
+      "targets": [
+        "pipeline"
+      ],
+      "step_type": "algorithm",
+      "name": "Household tax simulation",
+      "description": "Estimate the response to a temporary wage levy financing public purchases.",
+      "parameters_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "x-galadril-science": {
+          "operation": "simulate",
+          "ontology_id": "economics.macro",
+          "target": "ScientificResult"
+        }
+      }
+    },
+    {
+      "id": "economics.algorithm.beforeit_scenario",
+      "plugin_id": "economics",
+      "plugin_version": "0.1.0",
+      "kind": "algorithm",
+      "targets": [
+        "pipeline"
+      ],
+      "step_type": "algorithm",
+      "name": "BeforeIT simulation request",
+      "description": "Prepare a calibrated, bounded simulation for an independently qualified worker.",
+      "parameters_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "x-galadril-science": {
+          "operation": "scenario",
+          "ontology_id": "economics.macro",
+          "target": "SimulationRun"
+        }
+      }
+    },
+    {
+      "id": "economics.algorithm.beforeit_rule",
+      "plugin_id": "economics",
+      "plugin_version": "0.1.0",
+      "kind": "algorithm",
+      "targets": [
+        "pipeline"
+      ],
+      "step_type": "algorithm",
+      "name": "Investment behavior",
+      "description": "Propose a prudential rule with a bounded response to leverage.",
+      "parameters_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "x-galadril-science": {
+          "operation": "contribute",
+          "ontology_id": "economics.macro",
+          "target": "AdaptiveRule"
+        }
+      }
+    },
+    {
+      "id": "economics.nowcast",
+      "plugin_id": "economics",
+      "plugin_version": "0.1.0",
+      "kind": "algorithm",
+      "targets": [
+        "pipeline"
+      ],
+      "step_type": "algorithm",
+      "name": "Current-quarter GDP",
+      "description": "Compare four mixed-frequency estimates from time-bounded Eurostat captures.",
+      "parameters_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "x-galadril-science": {
+          "operation": "forecast",
+          "ontology_id": "economics.macro",
+          "target": "Forecast"
+        }
+      }
+    },
+    {
+      "id": "economics.figaro",
+      "plugin_id": "economics",
+      "plugin_version": "0.1.0",
+      "kind": "algorithm",
+      "targets": [
+        "pipeline"
+      ],
+      "step_type": "algorithm",
+      "name": "French input-output propagation",
+      "description": "Compute direct and indirect sector responses under fixed input coefficients.",
+      "parameters_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "x-galadril-science": {
+          "operation": "simulate",
+          "ontology_id": "economics.macro",
+          "target": "ScientificResult"
+        }
+      }
+    },
+    {
+      "id": "economics.energy",
+      "plugin_id": "economics",
+      "plugin_version": "0.1.0",
+      "kind": "algorithm",
+      "targets": [
+        "pipeline"
+      ],
+      "step_type": "algorithm",
+      "name": "Imported energy comparison",
+      "description": "Compare two production models and identify both GOL recipes for separate review.",
+      "parameters_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "x-galadril-science": {
+          "operation": "experiment",
+          "ontology_id": "economics.macro",
+          "target": "ScientificResult"
+        }
+      }
+    },
+    {
+      "id": "economics.skill.review",
+      "plugin_id": "economics",
+      "plugin_version": "0.1.0",
+      "kind": "skill",
+      "targets": [
+        "scribe"
+      ],
+      "name": "Review economic evidence",
+      "description": "Check release timing, forecast comparisons, model assumptions and scientific limits in shared results.",
+      "parameters_schema": {
+        "type": "object",
+        "additionalProperties": false
+      }
+    }
+  ],
+  "bindings": {
+    "economics.forecast": {
+      "proposal": "galadril_plugins.economics.handlers.forecast",
+      "proposal_schema": {
+        "$defs": {
+          "Area": {
+            "enum": [
+              "FR",
+              "EA20",
+              "EA21"
+            ],
+            "type": "string"
+          },
+          "Clock": {
+            "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(?:\\.\\d{1,6})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$",
+            "type": "string"
+          },
+          "Digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "type": "string"
+          },
+          "Outlook": {
+            "additionalProperties": false,
+            "description": "Growth in percent. Only the single-model distribution has intervals.",
+            "properties": {
+              "ahead": {
+                "title": "Ahead",
+                "type": "integer"
+              },
+              "persistence": {
+                "title": "Persistence",
+                "type": "number"
+              },
+              "bayesian_mean": {
+                "title": "Bayesian Mean",
+                "type": "number"
+              },
+              "bayesian_p05": {
+                "title": "Bayesian P05",
+                "type": "number"
+              },
+              "bayesian_p95": {
+                "title": "Bayesian P95",
+                "type": "number"
+              },
+              "bayesian_weight": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Bayesian Weight"
+              },
+              "combined": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Combined"
+              }
+            },
+            "required": [
+              "ahead",
+              "persistence",
+              "bayesian_mean",
+              "bayesian_p05",
+              "bayesian_p95",
+              "bayesian_weight",
+              "combined"
+            ],
+            "title": "Outlook",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "description": "A statistical forecast from one capture, distinct from a vintage backtest.",
+        "properties": {
+          "evidence": {
+            "const": "latest_snapshot",
+            "title": "Evidence",
+            "type": "string"
+          },
+          "unit": {
+            "const": "real_gdp_qoq_percent",
+            "title": "Unit",
+            "type": "string"
+          },
+          "area": {
+            "$ref": "#/$defs/Area"
+          },
+          "acquired_at": {
+            "$ref": "#/$defs/Clock"
+          },
+          "as_of": {
+            "$ref": "#/$defs/Clock"
+          },
+          "sha256": {
+            "$ref": "#/$defs/Digest"
+          },
+          "origin": {
+            "pattern": "^\\d{4}-Q[1-4]$",
+            "title": "Origin",
+            "type": "string"
+          },
+          "path": {
+            "items": {
+              "$ref": "#/$defs/Outlook"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Path",
+            "type": "array"
+          }
+        },
+        "required": [
+          "evidence",
+          "unit",
+          "area",
+          "acquired_at",
+          "as_of",
+          "sha256",
+          "origin",
+          "path"
+        ],
+        "title": "Forecast",
+        "type": "object"
+      }
+    },
+    "economics.monetary": {
+      "proposal": "galadril_plugins.economics.handlers.monetary",
+      "proposal_schema": {
+        "$defs": {
+          "Horizon": {
+            "maximum": 40,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "MonetaryModel": {
+            "enum": [
+              "sw03",
+              "nk",
+              "qpm"
+            ],
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Quarterly log output gaps in percent from a monetary innovation.",
+        "properties": {
+          "model": {
+            "$ref": "#/$defs/MonetaryModel"
+          },
+          "shock_bp": {
+            "maximum": 200,
+            "minimum": -200,
+            "title": "Shock Bp",
+            "type": "integer"
+          },
+          "quarters": {
+            "$ref": "#/$defs/Horizon"
+          },
+          "kind": {
+            "const": "structural_shock",
+            "title": "Kind",
+            "type": "string"
+          },
+          "output_gap_pct": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 40,
+            "minItems": 1,
+            "title": "Output Gap Pct",
+            "type": "array"
+          },
+          "inflation_annualized_pp": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 40,
+            "minItems": 1,
+            "title": "Inflation Annualized Pp",
+            "type": "array"
+          },
+          "policy_annualized_pp": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 40,
+            "minItems": 1,
+            "title": "Policy Annualized Pp",
+            "type": "array"
+          }
+        },
+        "required": [
+          "model",
+          "shock_bp",
+          "quarters",
+          "kind",
+          "output_gap_pct",
+          "inflation_annualized_pp",
+          "policy_annualized_pp"
+        ],
+        "title": "MonetaryPath",
+        "type": "object"
+      }
+    },
+    "economics.fiscal": {
+      "proposal": "galadril_plugins.economics.handlers.fiscal",
+      "proposal_schema": {
+        "$defs": {
+          "Horizon": {
+            "maximum": 40,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "Household": {
+            "enum": [
+              "rank",
+              "tank",
+              "hank_one",
+              "hank_two"
+            ],
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "description": "One-quarter wage levy financing public purchases, relative deviations.",
+        "properties": {
+          "family": {
+            "$ref": "#/$defs/Household"
+          },
+          "tax_bp": {
+            "maximum": 200,
+            "minimum": -200,
+            "title": "Tax Bp",
+            "type": "integer"
+          },
+          "quarters": {
+            "$ref": "#/$defs/Horizon"
+          },
+          "kind": {
+            "const": "conditional_simulation",
+            "title": "Kind",
+            "type": "string"
+          },
+          "output_fraction": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 40,
+            "minItems": 1,
+            "title": "Output Fraction",
+            "type": "array"
+          },
+          "consumption_fraction": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 40,
+            "minItems": 1,
+            "title": "Consumption Fraction",
+            "type": "array"
+          },
+          "residual": {
+            "minimum": 0,
+            "title": "Residual",
+            "type": "number"
+          }
+        },
+        "required": [
+          "family",
+          "tax_bp",
+          "quarters",
+          "kind",
+          "output_fraction",
+          "consumption_fraction",
+          "residual"
+        ],
+        "title": "FiscalPath",
+        "type": "object"
+      }
+    },
+    "economics.algorithm.beforeit_scenario": {
+      "proposal": "galadril_plugins.economics.abm.proposals.scenario",
+      "proposal_schema": {
+        "$defs": {
+          "_Body__ScenarioFields_": {
+            "additionalProperties": false,
+            "properties": {
+              "fields": {
+                "$ref": "#/$defs/_ScenarioFields"
+              }
+            },
+            "required": [
+              "fields"
+            ],
+            "title": "_Body[_ScenarioFields]",
+            "type": "object"
+          },
+          "_ScenarioFields": {
+            "additionalProperties": false,
+            "properties": {
+              "country": {
+                "enum": [
+                  "FR",
+                  "IT"
+                ],
+                "title": "Country",
+                "type": "string"
+              },
+              "denominator": {
+                "enum": [
+                  "10000",
+                  "1000",
+                  "100",
+                  "10",
+                  "1"
+                ],
+                "title": "Denominator",
+                "type": "string"
+              },
+              "seed": {
+                "maxLength": 10,
+                "minLength": 1,
+                "pattern": "^(0|[1-9][0-9]{0,9})$",
+                "title": "Seed",
+                "type": "string"
+              },
+              "quarters": {
+                "maxLength": 2,
+                "minLength": 1,
+                "pattern": "^([1-9]|1[012])$",
+                "title": "Quarters",
+                "type": "string"
+              },
+              "rate_shock_bps": {
+                "maxLength": 4,
+                "minLength": 1,
+                "pattern": "^(0|-?([1-9][0-9]?|100))$",
+                "title": "Rate Shock Bps",
+                "type": "string"
+              },
+              "response_bps": {
+                "maxLength": 4,
+                "minLength": 1,
+                "pattern": "^(0|[1-9][0-9]{0,2}|[1-4][0-9]{3}|5000)$",
+                "title": "Response Bps",
+                "type": "string"
+              }
+            },
+            "required": [
+              "country",
+              "denominator",
+              "seed",
+              "quarters",
+              "rate_shock_bps",
+              "response_bps"
+            ],
+            "title": "_ScenarioFields",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Closed fields for an unexecuted national run.",
+        "properties": {
+          "symbol": {
+            "const": "SimulationRun",
+            "title": "Symbol",
+            "type": "string"
+          },
+          "body": {
+            "$ref": "#/$defs/_Body__ScenarioFields_"
+          }
+        },
+        "required": [
+          "symbol",
+          "body"
+        ],
+        "title": "ScenarioProposal",
+        "type": "object"
+      }
+    },
+    "economics.algorithm.beforeit_rule": {
+      "proposal": "galadril_plugins.economics.abm.proposals.rule",
+      "proposal_schema": {
+        "$defs": {
+          "_Body__RuleFields_": {
+            "additionalProperties": false,
+            "properties": {
+              "fields": {
+                "$ref": "#/$defs/_RuleFields"
+              }
+            },
+            "required": [
+              "fields"
+            ],
+            "title": "_Body[_RuleFields]",
+            "type": "object"
+          },
+          "_RuleFields": {
+            "additionalProperties": false,
+            "properties": {
+              "response_bps": {
+                "$ref": "#/$defs/_Strength"
+              }
+            },
+            "required": [
+              "response_bps"
+            ],
+            "title": "_RuleFields",
+            "type": "object"
+          },
+          "_Strength": {
+            "maxLength": 4,
+            "minLength": 1,
+            "pattern": "^([1-9][0-9]{0,2}|[1-4][0-9]{3}|5000)$",
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Proposed sensitivity cap for the fixed prudential investment rule.",
+        "properties": {
+          "symbol": {
+            "const": "AdaptiveRule",
+            "title": "Symbol",
+            "type": "string"
+          },
+          "body": {
+            "$ref": "#/$defs/_Body__RuleFields_"
+          }
+        },
+        "required": [
+          "symbol",
+          "body"
+        ],
+        "title": "RuleProposal",
+        "type": "object"
+      }
+    },
+    "economics.nowcast": {
+      "proposal": "galadril_plugins.economics.nowcast.nowcast",
+      "proposal_schema": {
+        "$defs": {
+          "Clock": {
+            "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(?:\\.\\d{1,6})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$",
+            "type": "string"
+          },
+          "Digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "type": "string"
+          },
+          "_Country": {
+            "enum": [
+              "FR",
+              "EA21"
+            ],
+            "type": "string"
+          },
+          "_Growth": {
+            "exclusiveMinimum": -100,
+            "type": "number"
+          },
+          "_Quarter": {
+            "pattern": "^[0-9]{4}-Q[1-4]$",
+            "type": "string"
+          },
+          "_Receipt": {
+            "additionalProperties": false,
+            "properties": {
+              "acquired_at": {
+                "$ref": "#/$defs/Clock"
+              },
+              "sha256": {
+                "$ref": "#/$defs/Digest"
+              }
+            },
+            "required": [
+              "acquired_at",
+              "sha256"
+            ],
+            "title": "_Receipt",
+            "type": "object"
+          },
+          "_Sources": {
+            "additionalProperties": false,
+            "properties": {
+              "gdp": {
+                "$ref": "#/$defs/_Receipt"
+              },
+              "industry": {
+                "$ref": "#/$defs/_Receipt"
+              },
+              "prices": {
+                "$ref": "#/$defs/_Receipt"
+              },
+              "unemployment": {
+                "$ref": "#/$defs/_Receipt"
+              }
+            },
+            "required": [
+              "gdp",
+              "industry",
+              "prices",
+              "unemployment"
+            ],
+            "title": "_Sources",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Four statistical point estimates of current-quarter real GDP growth.",
+        "properties": {
+          "evidence": {
+            "const": "latest_snapshot",
+            "title": "Evidence",
+            "type": "string"
+          },
+          "unit": {
+            "const": "real_gdp_qoq_percent",
+            "title": "Unit",
+            "type": "string"
+          },
+          "area": {
+            "$ref": "#/$defs/_Country"
+          },
+          "as_of": {
+            "$ref": "#/$defs/Clock"
+          },
+          "origin": {
+            "$ref": "#/$defs/_Quarter"
+          },
+          "target": {
+            "$ref": "#/$defs/_Quarter"
+          },
+          "months": {
+            "maximum": 2,
+            "minimum": 1,
+            "title": "Months",
+            "type": "integer"
+          },
+          "dfm": {
+            "$ref": "#/$defs/_Growth"
+          },
+          "midas": {
+            "$ref": "#/$defs/_Growth"
+          },
+          "bridge": {
+            "$ref": "#/$defs/_Growth"
+          },
+          "mf_bvar": {
+            "$ref": "#/$defs/_Growth"
+          },
+          "sources": {
+            "$ref": "#/$defs/_Sources"
+          }
+        },
+        "required": [
+          "evidence",
+          "unit",
+          "area",
+          "as_of",
+          "origin",
+          "target",
+          "months",
+          "dfm",
+          "midas",
+          "bridge",
+          "mf_bvar",
+          "sources"
+        ],
+        "title": "Nowcast",
+        "type": "object"
+      }
+    },
+    "economics.figaro": {
+      "proposal": "galadril_plugins.economics.networks.proposals.propagate",
+      "proposal_schema": {
+        "$defs": {
+          "SectorImpact": {
+            "additionalProperties": false,
+            "description": "Gross output change attributed to direct and upstream demand in M EUR.",
+            "properties": {
+              "section": {
+                "$ref": "#/$defs/_Section"
+              },
+              "direct": {
+                "title": "Direct",
+                "type": "number"
+              },
+              "indirect": {
+                "title": "Indirect",
+                "type": "number"
+              },
+              "output_change": {
+                "title": "Output Change",
+                "type": "number"
+              }
+            },
+            "required": [
+              "section",
+              "direct",
+              "indirect",
+              "output_change"
+            ],
+            "title": "SectorImpact",
+            "type": "object"
+          },
+          "_Section": {
+            "maxLength": 1,
+            "minLength": 1,
+            "pattern": "^[A-T]$",
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Conditional domestic effects at fixed 2023 basic prices in M EUR.",
+        "properties": {
+          "area": {
+            "const": "FR",
+            "title": "Area",
+            "type": "string"
+          },
+          "year": {
+            "maximum": 2023,
+            "minimum": 2023,
+            "title": "Year",
+            "type": "integer"
+          },
+          "unit": {
+            "const": "MIO_EUR",
+            "title": "Unit",
+            "type": "string"
+          },
+          "sha256": {
+            "maxLength": 64,
+            "minLength": 64,
+            "pattern": "^283d2922dd003f749dad215159ddc8149b3c2713761370e0d3f67821499ce47b$",
+            "title": "Sha256",
+            "type": "string"
+          },
+          "kind": {
+            "const": "conditional_simulation",
+            "title": "Kind",
+            "type": "string"
+          },
+          "sectors": {
+            "items": {
+              "$ref": "#/$defs/SectorImpact"
+            },
+            "maxItems": 20,
+            "minItems": 20,
+            "title": "Sectors",
+            "type": "array"
+          },
+          "total_output_change": {
+            "title": "Total Output Change",
+            "type": "number"
+          },
+          "residual": {
+            "minimum": 0,
+            "title": "Residual",
+            "type": "number"
+          }
+        },
+        "required": [
+          "area",
+          "year",
+          "unit",
+          "sha256",
+          "kind",
+          "sectors",
+          "total_output_change",
+          "residual"
+        ],
+        "title": "Impact",
+        "type": "object"
+      }
+    },
+    "economics.energy": {
+      "proposal": "galadril_plugins.economics.energy.proposals.compare",
+      "proposal_schema": {
+        "$defs": {
+          "Clock": {
+            "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(?:\\.\\d{1,6})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$",
+            "type": "string"
+          },
+          "Digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "type": "string"
+          },
+          "_Quarter": {
+            "pattern": "^[1-9][0-9]{3}-Q[1-4]$",
+            "type": "string"
+          },
+          "_Scores": {
+            "additionalProperties": false,
+            "properties": {
+              "bias": {
+                "title": "Bias",
+                "type": "number"
+              },
+              "rmse": {
+                "minimum": 0,
+                "title": "Rmse",
+                "type": "number"
+              },
+              "mae": {
+                "minimum": 0,
+                "title": "Mae",
+                "type": "number"
+              },
+              "crps": {
+                "minimum": 0,
+                "title": "Crps",
+                "type": "number"
+              },
+              "coverage90": {
+                "maximum": 1,
+                "minimum": 0,
+                "title": "Coverage90",
+                "type": "number"
+              }
+            },
+            "required": [
+              "bias",
+              "rmse",
+              "mae",
+              "crps",
+              "coverage90"
+            ],
+            "title": "_Scores",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Uncompiled GOL input digests and scores for one supplied snapshot.",
+        "properties": {
+          "artifact": {
+            "$ref": "#/$defs/Digest"
+          },
+          "contributor": {
+            "$ref": "#/$defs/Digest"
+          },
+          "sha256": {
+            "$ref": "#/$defs/Digest"
+          },
+          "acquired_at": {
+            "$ref": "#/$defs/Clock"
+          },
+          "as_of": {
+            "$ref": "#/$defs/Clock"
+          },
+          "train": {
+            "maximum": 511,
+            "minimum": 12,
+            "title": "Train",
+            "type": "integer"
+          },
+          "evidence": {
+            "const": "single_snapshot_holdout",
+            "title": "Evidence",
+            "type": "string"
+          },
+          "unit": {
+            "const": "log_real_gross_output",
+            "title": "Unit",
+            "type": "string"
+          },
+          "origin": {
+            "$ref": "#/$defs/_Quarter"
+          },
+          "holdout": {
+            "maximum": 500,
+            "minimum": 1,
+            "title": "Holdout",
+            "type": "integer"
+          },
+          "baseline_sha256": {
+            "$ref": "#/$defs/Digest"
+          },
+          "candidate_sha256": {
+            "$ref": "#/$defs/Digest"
+          },
+          "baseline": {
+            "$ref": "#/$defs/_Scores"
+          },
+          "candidate": {
+            "$ref": "#/$defs/_Scores"
+          },
+          "persistence": {
+            "$ref": "#/$defs/_Scores"
+          },
+          "energy_share": {
+            "exclusiveMaximum": 1,
+            "exclusiveMinimum": 0,
+            "title": "Energy Share",
+            "type": "number"
+          }
+        },
+        "required": [
+          "artifact",
+          "contributor",
+          "sha256",
+          "acquired_at",
+          "as_of",
+          "train",
+          "evidence",
+          "unit",
+          "origin",
+          "holdout",
+          "baseline_sha256",
+          "candidate_sha256",
+          "baseline",
+          "candidate",
+          "persistence",
+          "energy_share"
+        ],
+        "title": "ComparisonProposal",
+        "type": "object"
+      }
+    },
+    "economics.skill.review": {
+      "skill": "skills/review/README.md"
+    }
+  },
+  "ontologies": [
+    {
+      "id": "economics.macro",
+      "name": "Economic statistics, accounts and scientific evidence",
+      "version": "0.1.0",
+      "files": [
+        "ontologies/macro.gol"
+      ],
+      "contracts": {
+        "economics.forecast": {
+          "mode": "required",
+          "targets": [
+            "economics.macro::Forecast"
+          ]
+        },
+        "economics.monetary": {
+          "mode": "required",
+          "targets": [
+            "economics.macro::Scenario"
+          ]
+        },
+        "economics.fiscal": {
+          "mode": "required",
+          "targets": [
+            "economics.macro::ScientificResult"
+          ]
+        },
+        "economics.algorithm.beforeit_scenario": {
+          "mode": "required",
+          "targets": [
+            "economics.macro::SimulationRun"
+          ]
+        },
+        "economics.algorithm.beforeit_rule": {
+          "mode": "required",
+          "targets": [
+            "economics.macro::AdaptiveRule"
+          ]
+        },
+        "economics.nowcast": {
+          "mode": "required",
+          "targets": [
+            "economics.macro::Forecast"
+          ]
+        },
+        "economics.figaro": {
+          "mode": "required",
+          "targets": [
+            "economics.macro::ScientificResult"
+          ]
+        },
+        "economics.energy": {
+          "mode": "required",
+          "targets": [
+            "economics.macro::ScientificResult"
+          ]
+        }
+      }
+    }
+  ],
+  "acquisition_sources": [
+    {
+      "id": "dynare-model-source",
+      "title": "Dynare model source",
+      "component": "https",
+      "adapter": "economics-snapshot",
+      "digest": "18c58e04398c4f4257906b9f06fe33ed70aa299e1be8efc51efedf739f230a82"
+    },
+    {
+      "id": "sdmx-source",
+      "title": "Eurostat SDMX source",
+      "component": "https",
+      "adapter": "economics-snapshot",
+      "digest": "18c58e04398c4f4257906b9f06fe33ed70aa299e1be8efc51efedf739f230a82"
+    },
+    {
+      "id": "ecb-rtd-source",
+      "title": "ECB real time data source",
+      "component": "https",
+      "adapter": "economics-snapshot",
+      "digest": "18c58e04398c4f4257906b9f06fe33ed70aa299e1be8efc51efedf739f230a82"
+    }
+  ],
+  "frontend": {
+    "economics.forecast": {
+      "version": 1,
+      "entries": [
+        {
+          "id": "economics",
+          "kind": "page",
+          "title": "Economic Observatory · Observatoire économique",
+          "route": "/extensions/economics",
+          "studies": [
+            {
+              "id": "overview",
+              "title": {
+                "en": "Economic Overview",
+                "fr": "Vue d’ensemble de l’économie"
+              },
+              "context": {
+                "en": "Did production rise? France’s output fell in the latest quarter while the wider euro area grew. A negative rate means less output than last quarter.",
+                "fr": "La production a-t-elle augmenté ? Au dernier trimestre, elle a reculé en France et progressé dans la zone euro. Un taux négatif indique un recul par rapport au trimestre précédent."
+              },
+              "assumptions": {
+                "en": "Observed GDP at chained volumes, 2020 reference. Seasonal and calendar effects removed.",
+                "fr": "PIB observé en volumes chaînés, référence 2020, corrigé des variations saisonnières et des jours ouvrables."
+              },
+              "uncertainty": {
+                "en": "Eurostat can revise these observations. Differences between growth rates are in percentage points.",
+                "fr": "Eurostat peut réviser ces observations. Les écarts de taux sont en points de pourcentage."
+              },
+              "unit": {
+                "en": "Real GDP growth, % quarter on quarter",
+                "fr": "Croissance du PIB réel, % sur un trimestre"
+              },
+              "source": {
+                "en": "Eurostat · NAMQ_10_GDP · CLV20_MEUR.SCA.B1GQ · 2026-12-30 · 100 × (Yₜ / Yₜ₋₁ − 1)",
+                "fr": "Eurostat · NAMQ_10_GDP · CLV20_MEUR.SCA.B1GQ · 2026-12-30 · 100 × (Yₜ / Yₜ₋₁ − 1)"
+              },
+              "periods": [
+                "2024-Q4",
+                "2025-Q1",
+                "2025-Q2",
+                "2025-Q3",
+                "2025-Q4",
+                "2026-Q1",
+                "2026-Q2",
+                "2026-Q3"
+              ],
+              "runs": [
+                {
+                  "id": "fr",
+                  "name": {
+                    "en": "France",
+                    "fr": "France"
+                  },
+                  "note": {
+                    "en": "National accounts.",
+                    "fr": "Comptes nationaux."
+                  },
+                  "values": [
+                    -0.04930199,
+                    0.16236071,
+                    0.21994077,
+                    0.48855372,
+                    0.22466917,
+                    -0.202114,
+                    -0.02193062,
+                    -0.24095852
+                  ]
+                },
+                {
+                  "id": "ea",
+                  "name": {
+                    "en": "Euro area · EA21",
+                    "fr": "Zone euro · EA21"
+                  },
+                  "note": {
+                    "en": "The area includes France. The two samples overlap.",
+                    "fr": "La zone inclut la France. Les deux échantillons se recoupent."
+                  },
+                  "values": [
+                    0.3021051,
+                    0.48062357,
+                    0.04246906,
+                    0.30854336,
+                    0.24067675,
+                    -0.00731258,
+                    0.65632588,
+                    0.39138972
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "nowcasting",
+              "title": {
+                "en": "Nowcasting",
+                "fr": "Estimation du trimestre en cours"
+              },
+              "context": {
+                "en": "GDP for the current quarter has yet to be released. Compare methods within one area before comparing areas.",
+                "fr": "Le PIB du trimestre en cours reste à publier. Comparez les méthodes pour une même zone avant de comparer les zones."
+              },
+              "assumptions": {
+                "en": "Estimates use GDP through Q3 and October industrial production, consumer prices and unemployment. November and December are missing.",
+                "fr": "Les estimations utilisent le PIB jusqu’au troisième trimestre et la production industrielle, les prix et le chômage d’octobre. Novembre et décembre manquent."
+              },
+              "uncertainty": {
+                "en": "Models disagree. Their range is not a probability interval. These are research estimates.",
+                "fr": "Les modèles divergent. Leur dispersion ne donne pas un intervalle de probabilité. Ces estimations sont expérimentales."
+              },
+              "unit": {
+                "en": "Real GDP growth, % quarter on quarter",
+                "fr": "Croissance du PIB réel, % sur un trimestre"
+              },
+              "source": {
+                "en": "Eurostat · NAMQ_10_GDP, STS_INPR_M, PRC_HICP_MINR, UNE_RT_M · 2026-12-30 22:46:07 UTC · economics.forecasts",
+                "fr": "Eurostat · NAMQ_10_GDP, STS_INPR_M, PRC_HICP_MINR, UNE_RT_M · 2026-12-30 22:46:07 UTC · economics.forecasts"
+              },
+              "periods": [
+                "2026Q4"
+              ],
+              "runs": [
+                {
+                  "id": "fr_dfm",
+                  "name": {
+                    "en": "FR · DFM",
+                    "fr": "FR · DFM"
+                  },
+                  "note": {
+                    "en": "Combines common movements in the indicators.",
+                    "fr": "Combine les mouvements communs aux indicateurs."
+                  },
+                  "values": [
+                    0.2474541395823041
+                  ]
+                },
+                {
+                  "id": "fr_midas",
+                  "name": {
+                    "en": "FR · MIDAS",
+                    "fr": "FR · MIDAS"
+                  },
+                  "note": {
+                    "en": "Weights monthly information to predict the quarter.",
+                    "fr": "Pondère les données mensuelles pour estimer le trimestre."
+                  },
+                  "values": [
+                    0.8476254761446974
+                  ]
+                },
+                {
+                  "id": "fr_bridge",
+                  "name": {
+                    "en": "FR · BRIDGE",
+                    "fr": "FR · BRIDGE"
+                  },
+                  "note": {
+                    "en": "Links monthly averages to quarterly growth.",
+                    "fr": "Relie les moyennes mensuelles à la croissance trimestrielle."
+                  },
+                  "values": [
+                    0.6925452261750495
+                  ]
+                },
+                {
+                  "id": "fr_mf_bvar",
+                  "name": {
+                    "en": "FR · MF_BVAR",
+                    "fr": "FR · MF_BVAR"
+                  },
+                  "note": {
+                    "en": "Uses a Bayesian regression on mixed frequencies.",
+                    "fr": "Utilise une régression bayésienne à fréquences mixtes."
+                  },
+                  "values": [
+                    0.6119677514590552
+                  ]
+                },
+                {
+                  "id": "ea21_dfm",
+                  "name": {
+                    "en": "EA21 · DFM",
+                    "fr": "EA21 · DFM"
+                  },
+                  "note": {
+                    "en": "Combines common movements in the indicators.",
+                    "fr": "Combine les mouvements communs aux indicateurs."
+                  },
+                  "values": [
+                    0.20078141509570363
+                  ]
+                },
+                {
+                  "id": "ea21_midas",
+                  "name": {
+                    "en": "EA21 · MIDAS",
+                    "fr": "EA21 · MIDAS"
+                  },
+                  "note": {
+                    "en": "Weights monthly information to predict the quarter.",
+                    "fr": "Pondère les données mensuelles pour estimer le trimestre."
+                  },
+                  "values": [
+                    0.5499377440639925
+                  ]
+                },
+                {
+                  "id": "ea21_bridge",
+                  "name": {
+                    "en": "EA21 · BRIDGE",
+                    "fr": "EA21 · BRIDGE"
+                  },
+                  "note": {
+                    "en": "Links monthly averages to quarterly growth.",
+                    "fr": "Relie les moyennes mensuelles à la croissance trimestrielle."
+                  },
+                  "values": [
+                    0.3993937256415388
+                  ]
+                },
+                {
+                  "id": "ea21_mf_bvar",
+                  "name": {
+                    "en": "EA21 · MF_BVAR",
+                    "fr": "EA21 · MF_BVAR"
+                  },
+                  "note": {
+                    "en": "Uses a Bayesian regression on mixed frequencies.",
+                    "fr": "Utilise une régression bayésienne à fréquences mixtes."
+                  },
+                  "values": [
+                    0.4865153339538353
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "forecasts",
+              "title": {
+                "en": "Forecasts",
+                "fr": "Prévisions"
+              },
+              "context": {
+                "en": "Will production grow? The lines show model averages. Open scientific mode for the range of plausible outcomes at each horizon.",
+                "fr": "La production va-t-elle croître ? Les courbes indiquent les moyennes du modèle. Le mode scientifique détaille les intervalles pour chaque horizon."
+              },
+              "assumptions": {
+                "en": "Bayesian vector autoregression, quarterly through 2026 Q3. The October update is excluded here.",
+                "fr": "Autorégression vectorielle bayésienne, données trimestrielles jusqu’au troisième trimestre 2026. La mise à jour d’octobre est exclue ici."
+              },
+              "uncertainty": {
+                "en": "The central 90% predictive intervals include contractions. These experimental intervals may miss structural breaks.",
+                "fr": "Les intervalles prédictifs centraux à 90 % incluent des contractions. Ces intervalles expérimentaux peuvent manquer les ruptures structurelles."
+              },
+              "unit": {
+                "en": "Real GDP growth, % quarter on quarter",
+                "fr": "Croissance du PIB réel, % sur un trimestre"
+              },
+              "source": {
+                "en": "Eurostat · NAMQ_10_GDP, STS_INPR_M, PRC_HICP_MINR, UNE_RT_M · 2026-12-30 22:46:07 UTC · economics.forecasts",
+                "fr": "Eurostat · NAMQ_10_GDP, STS_INPR_M, PRC_HICP_MINR, UNE_RT_M · 2026-12-30 22:46:07 UTC · economics.forecasts"
+              },
+              "periods": [
+                "2026Q4",
+                "2027Q1",
+                "2027Q2",
+                "2027Q3",
+                "2027Q4",
+                "2028Q1",
+                "2028Q2",
+                "2028Q3"
+              ],
+              "runs": [
+                {
+                  "id": "fr",
+                  "name": {
+                    "en": "France",
+                    "fr": "France"
+                  },
+                  "note": {
+                    "en": "2026 Q4, central 90% interval [-2.35, 1.48]%.",
+                    "fr": "2026 T4, intervalle central à 90 % [-2,35 ; 1,48] %."
+                  },
+                  "values": [
+                    -0.39106848054765714,
+                    0.6334198335373816,
+                    0.3358779858035627,
+                    0.141161958899581,
+                    0.2307831743125525,
+                    0.18576248054980854,
+                    0.2967713195529376,
+                    0.38605167097727067
+                  ]
+                },
+                {
+                  "id": "ea",
+                  "name": {
+                    "en": "Euro area · EA21",
+                    "fr": "Zone euro · EA21"
+                  },
+                  "note": {
+                    "en": "2026 Q4, central 90% interval [-2.11, 2.05]%.",
+                    "fr": "2026 T4, intervalle central à 90 % [-2,11 ; 2,05] %."
+                  },
+                  "values": [
+                    0.008988605302770169,
+                    0.30147441999969893,
+                    0.24874994915938922,
+                    0.16644411400823614,
+                    0.14134176400938622,
+                    0.11854988353491687,
+                    0.23218536761309533,
+                    0.2870299797561195
+                  ]
+                }
+              ],
+              "details": [
+                {
+                  "name": {
+                    "en": "2026Q4 · 90 %",
+                    "fr": "2026Q4 · 90 %"
+                  },
+                  "values": [
+                    {
+                      "en": "[-2.348 ; 1.481]",
+                      "fr": "[-2.348 ; 1.481]"
+                    },
+                    {
+                      "en": "[-2.110 ; 2.054]",
+                      "fr": "[-2.110 ; 2.054]"
+                    }
+                  ]
+                },
+                {
+                  "name": {
+                    "en": "2027Q1 · 90 %",
+                    "fr": "2027Q1 · 90 %"
+                  },
+                  "values": [
+                    {
+                      "en": "[-2.488 ; 3.602]",
+                      "fr": "[-2.488 ; 3.602]"
+                    },
+                    {
+                      "en": "[-2.484 ; 2.902]",
+                      "fr": "[-2.484 ; 2.902]"
+                    }
+                  ]
+                },
+                {
+                  "name": {
+                    "en": "2027Q2 · 90 %",
+                    "fr": "2027Q2 · 90 %"
+                  },
+                  "values": [
+                    {
+                      "en": "[-2.856 ; 3.704]",
+                      "fr": "[-2.856 ; 3.704]"
+                    },
+                    {
+                      "en": "[-2.339 ; 2.969]",
+                      "fr": "[-2.339 ; 2.969]"
+                    }
+                  ]
+                },
+                {
+                  "name": {
+                    "en": "2027Q3 · 90 %",
+                    "fr": "2027Q3 · 90 %"
+                  },
+                  "values": [
+                    {
+                      "en": "[-3.216 ; 3.414]",
+                      "fr": "[-3.216 ; 3.414]"
+                    },
+                    {
+                      "en": "[-2.786 ; 2.998]",
+                      "fr": "[-2.786 ; 2.998]"
+                    }
+                  ]
+                },
+                {
+                  "name": {
+                    "en": "2027Q4 · 90 %",
+                    "fr": "2027Q4 · 90 %"
+                  },
+                  "values": [
+                    {
+                      "en": "[-2.980 ; 3.610]",
+                      "fr": "[-2.980 ; 3.610]"
+                    },
+                    {
+                      "en": "[-2.811 ; 2.870]",
+                      "fr": "[-2.811 ; 2.870]"
+                    }
+                  ]
+                },
+                {
+                  "name": {
+                    "en": "2028Q1 · 90 %",
+                    "fr": "2028Q1 · 90 %"
+                  },
+                  "values": [
+                    {
+                      "en": "[-3.073 ; 3.742]",
+                      "fr": "[-3.073 ; 3.742]"
+                    },
+                    {
+                      "en": "[-2.602 ; 3.158]",
+                      "fr": "[-2.602 ; 3.158]"
+                    }
+                  ]
+                },
+                {
+                  "name": {
+                    "en": "2028Q2 · 90 %",
+                    "fr": "2028Q2 · 90 %"
+                  },
+                  "values": [
+                    {
+                      "en": "[-2.894 ; 3.335]",
+                      "fr": "[-2.894 ; 3.335]"
+                    },
+                    {
+                      "en": "[-2.654 ; 3.021]",
+                      "fr": "[-2.654 ; 3.021]"
+                    }
+                  ]
+                },
+                {
+                  "name": {
+                    "en": "2028Q3 · 90 %",
+                    "fr": "2028Q3 · 90 %"
+                  },
+                  "values": [
+                    {
+                      "en": "[-3.073 ; 3.880]",
+                      "fr": "[-3.073 ; 3.880]"
+                    },
+                    {
+                      "en": "[-2.664 ; 3.142]",
+                      "fr": "[-2.664 ; 3.142]"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "regions",
+              "title": {
+                "en": "Countries & Regions",
+                "fr": "Pays et régions"
+              },
+              "context": {
+                "en": "What share of the labour force is looking for work? The latest unemployment rate is higher in France than in the euro area.",
+                "fr": "Quelle part de la population active cherche un emploi ? Le dernier taux de chômage est plus élevé en France que dans la zone euro."
+              },
+              "assumptions": {
+                "en": "Observed monthly unemployment, seasonally adjusted, all sexes and age groups combined.",
+                "fr": "Chômage mensuel observé, corrigé des variations saisonnières, tous sexes et âges confondus."
+              },
+              "uncertainty": {
+                "en": "Eurostat can revise these observations. Differences between growth rates are in percentage points.",
+                "fr": "Eurostat peut réviser ces observations. Les écarts de taux sont en points de pourcentage."
+              },
+              "unit": {
+                "en": "% of the labour force",
+                "fr": "% de la population active"
+              },
+              "source": {
+                "en": "Eurostat · UNE_RT_M · SA.TOTAL.PC_ACT.T · 2026-12-30",
+                "fr": "Eurostat · UNE_RT_M · SA.TOTAL.PC_ACT.T · 2026-12-30"
+              },
+              "periods": [
+                "2026-03",
+                "2026-04",
+                "2026-05",
+                "2026-06",
+                "2026-07",
+                "2026-08",
+                "2026-09",
+                "2026-10"
+              ],
+              "runs": [
+                {
+                  "id": "fr",
+                  "name": {
+                    "en": "France",
+                    "fr": "France"
+                  },
+                  "note": {
+                    "en": "This excludes people outside the labour force.",
+                    "fr": "Les personnes inactives sont exclues."
+                  },
+                  "values": [
+                    8.2,
+                    8.3,
+                    8.4,
+                    8.3,
+                    8.3,
+                    8.2,
+                    8.3,
+                    8.3
+                  ]
+                },
+                {
+                  "id": "ea",
+                  "name": {
+                    "en": "Euro area · EA21",
+                    "fr": "Zone euro · EA21"
+                  },
+                  "note": {
+                    "en": "The area includes France. The two samples overlap.",
+                    "fr": "La zone inclut la France. Les deux échantillons se recoupent."
+                  },
+                  "values": [
+                    6.4,
+                    6.4,
+                    6.4,
+                    6.4,
+                    6.5,
+                    6.5,
+                    6.5,
+                    6.6
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "monetary",
+              "title": {
+                "en": "Monetary Policy",
+                "fr": "Politique monétaire"
+              },
+              "context": {
+                "en": "How does a rate increase affect inflation? A tighter stance slows demand. Prices then adjust with a lag.",
+                "fr": "Comment une hausse de taux agit-elle sur l’inflation ? Le resserrement freine la demande. Les prix s’ajustent ensuite avec retard."
+              },
+              "assumptions": {
+                "en": "Closed economy in equilibrium before a one-quarter surprise of +0.25 percentage point in the annual rate rule. Each step is a quarter.",
+                "fr": "Économie fermée initialement à l’équilibre. Choc de +0,25 point sur la règle de taux annuel au premier trimestre. Le pas est trimestriel."
+              },
+              "uncertainty": {
+                "en": "Uncalibrated simulation. The results depend on the equations and exclude additional shocks.",
+                "fr": "Simulation sans calibration empirique. Les résultats dépendent des équations et excluent tout choc ultérieur."
+              },
+              "unit": {
+                "en": "Inflation deviation, annualised pp",
+                "fr": "Écart d’inflation, points annualisés"
+              },
+              "source": {
+                "en": "economics.qpm · quarterly_projection · Berg et al., IMF WP/06/81",
+                "fr": "economics.qpm · quarterly_projection · Berg et al., IMF WP/06/81"
+              },
+              "periods": [
+                "Q1",
+                "Q2",
+                "Q3",
+                "Q4",
+                "Q5",
+                "Q6",
+                "Q7",
+                "Q8",
+                "Q9",
+                "Q10",
+                "Q11",
+                "Q12"
+              ],
+              "runs": [
+                {
+                  "id": "base",
+                  "name": {
+                    "en": "Reference · φ = 2",
+                    "fr": "Référence · φ = 2"
+                  },
+                  "note": {
+                    "en": "The rule responds to expected inflation over the next year.",
+                    "fr": "La règle réagit à l’inflation attendue sur l’année suivante."
+                  },
+                  "values": [
+                    -0.0105999319,
+                    -0.0200614535,
+                    -0.0345205517,
+                    -0.046471595,
+                    -0.0529996596,
+                    -0.05355246,
+                    -0.0488061496,
+                    -0.0400319426,
+                    -0.0287473282,
+                    -0.0164844383,
+                    -0.0046230506,
+                    0.0057249286
+                  ]
+                },
+                {
+                  "id": "soft",
+                  "name": {
+                    "en": "Weaker response · φ = 1.5",
+                    "fr": "Réaction faible · φ = 1,5"
+                  },
+                  "note": {
+                    "en": "Less feedback deepens the second-quarter output loss at the original impulse.",
+                    "fr": "Une réaction plus faible accentue la perte de production du deuxième trimestre pour le choc initial."
+                  },
+                  "values": [
+                    -0.0127481332,
+                    -0.0243013087,
+                    -0.0409563002,
+                    -0.0551335601,
+                    -0.0637406659,
+                    -0.0659871366,
+                    -0.0623075222,
+                    -0.0537764828,
+                    -0.0417969877,
+                    -0.0278906268,
+                    -0.013535929,
+                    -4.22492e-05
+                  ]
+                },
+                {
+                  "id": "strong",
+                  "name": {
+                    "en": "Stronger response · φ = 2.5",
+                    "fr": "Réaction forte · φ = 2,5"
+                  },
+                  "note": {
+                    "en": "More feedback cushions that loss but changes the subsequent recovery.",
+                    "fr": "Une réaction plus forte amortit cette perte et modifie la reprise qui suit."
+                  },
+                  "values": [
+                    -0.0091761747,
+                    -0.0172572303,
+                    -0.0302574943,
+                    -0.0407247929,
+                    -0.0458808737,
+                    -0.0453564382,
+                    -0.0400084099,
+                    -0.0312453286,
+                    -0.0206489494,
+                    -0.0097280713,
+                    0.0002471871,
+                    0.0083456337
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "fiscal",
+              "title": {
+                "en": "Fiscal Policy",
+                "fr": "Politique budgétaire"
+              },
+              "context": {
+                "en": "How does the annual budget affect the path of debt? A primary surplus means receipts exceed spending before interest.",
+                "fr": "Comment le budget annuel agit-il sur la dette ? Un excédent primaire signifie que les recettes dépassent les dépenses hors intérêts."
+              },
+              "assumptions": {
+                "en": "French public debt starts at 112.6% of GDP in 2024. Nominal GDP grows 2.5% annually, with no stock-flow adjustments.",
+                "fr": "La dette publique française part de 112,6 % du PIB en 2024. Le PIB nominal croît de 2,5 % par an, sans ajustement de flux et de stocks."
+              },
+              "uncertainty": {
+                "en": "A mechanical projection with fixed growth ignores the effect of spending on activity.",
+                "fr": "Cette projection mécanique à croissance fixe ignore l’effet des dépenses sur l’activité."
+              },
+              "unit": {
+                "en": "Gross public debt, % GDP",
+                "fr": "Dette publique brute, % du PIB"
+              },
+              "source": {
+                "en": "Eurostat · GOV_10DD_EDPT1 · FR.S13.GD.PC_GDP · 2024 · economics.networks.project_debt",
+                "fr": "Eurostat · GOV_10DD_EDPT1 · FR.S13.GD.PC_GDP · 2024 · economics.networks.project_debt"
+              },
+              "periods": [
+                "2025",
+                "2026",
+                "2027",
+                "2028",
+                "2029",
+                "2030",
+                "2031",
+                "2032",
+                "2033",
+                "2034",
+                "2035",
+                "2036",
+                "2037",
+                "2038",
+                "2039",
+                "2040",
+                "2041",
+                "2042",
+                "2043",
+                "2044",
+                "2045",
+                "2046",
+                "2047",
+                "2048",
+                "2049",
+                "2050",
+                "2051",
+                "2052",
+                "2053",
+                "2054"
+              ],
+              "runs": [
+                {
+                  "id": "baseline",
+                  "name": {
+                    "en": "Baseline",
+                    "fr": "Référence"
+                  },
+                  "note": {
+                    "en": "3% effective interest, 0.5% primary surplus.",
+                    "fr": "Taux effectif de 3 %, excédent primaire de 0,5 % du PIB."
+                  },
+                  "values": [
+                    112.6492683,
+                    112.6987769,
+                    112.748527,
+                    112.7985199,
+                    112.8487565,
+                    112.8992383,
+                    112.9499663,
+                    113.0009417,
+                    113.0521658,
+                    113.1036398,
+                    113.1553649,
+                    113.2073423,
+                    113.2595732,
+                    113.3120589,
+                    113.3648007,
+                    113.4177997,
+                    113.4710573,
+                    113.5245746,
+                    113.578353,
+                    113.6323938,
+                    113.6866981,
+                    113.7412674,
+                    113.7961029,
+                    113.8512058,
+                    113.9065775,
+                    113.9622194,
+                    114.0181326,
+                    114.0743186,
+                    114.1307787,
+                    114.1875142
+                  ]
+                },
+                {
+                  "id": "balanced",
+                  "name": {
+                    "en": "Primary balance",
+                    "fr": "Solde primaire nul"
+                  },
+                  "note": {
+                    "en": "No surplus to offset interest.",
+                    "fr": "Aucun excédent pour compenser les intérêts."
+                  },
+                  "values": [
+                    113.1492683,
+                    113.7012159,
+                    114.255856,
+                    114.8132017,
+                    115.3732661,
+                    115.9360625,
+                    116.5016042,
+                    117.0699048,
+                    117.6409775,
+                    118.2148359,
+                    118.7914936,
+                    119.3709643,
+                    119.9532617,
+                    120.5383996,
+                    121.1263918,
+                    121.7172522,
+                    122.3109949,
+                    122.9076339,
+                    123.5071833,
+                    124.1096574,
+                    124.7150704,
+                    125.3234366,
+                    125.9347704,
+                    126.5490864,
+                    127.166399,
+                    127.7867229,
+                    128.4100727,
+                    129.0364633,
+                    129.6659095,
+                    130.2984261
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "financial",
+              "title": {
+                "en": "Financial Stability",
+                "fr": "Stabilité financière"
+              },
+              "context": {
+                "en": "How much extra budget effort would keep public debt from rising if financing became more expensive?",
+                "fr": "Quel effort budgétaire supplémentaire stabiliserait la dette publique si le financement devenait plus coûteux ?"
+              },
+              "assumptions": {
+                "en": "French public debt starts at 112.6% of GDP in 2024. Nominal GDP grows 2.5% annually, with no stock-flow adjustments.",
+                "fr": "La dette publique française part de 112,6 % du PIB en 2024. Le PIB nominal croît de 2,5 % par an, sans ajustement de flux et de stocks."
+              },
+              "uncertainty": {
+                "en": "Sovereign refinancing stress only. Immediate repricing exaggerates short-term exposure for fixed-rate debt. No default probability is estimated.",
+                "fr": "Simulation limitée au refinancement souverain. Une révision immédiate des taux surestime l’exposition à court terme de la dette à taux fixe. Aucune probabilité de défaut n’est estimée."
+              },
+              "unit": {
+                "en": "Stabilising primary surplus, % GDP",
+                "fr": "Excédent primaire stabilisant, % du PIB"
+              },
+              "source": {
+                "en": "Eurostat · GOV_10DD_EDPT1 · FR.S13.GD.PC_GDP · 2024 · economics.networks.project_debt",
+                "fr": "Eurostat · GOV_10DD_EDPT1 · FR.S13.GD.PC_GDP · 2024 · economics.networks.project_debt"
+              },
+              "periods": [
+                "2025",
+                "2026",
+                "2027",
+                "2028",
+                "2029",
+                "2030",
+                "2031",
+                "2032",
+                "2033",
+                "2034",
+                "2035",
+                "2036",
+                "2037",
+                "2038",
+                "2039",
+                "2040",
+                "2041",
+                "2042",
+                "2043",
+                "2044",
+                "2045",
+                "2046",
+                "2047",
+                "2048",
+                "2049",
+                "2050",
+                "2051",
+                "2052",
+                "2053",
+                "2054"
+              ],
+              "runs": [
+                {
+                  "id": "rate3",
+                  "name": {
+                    "en": "3 %",
+                    "fr": "3 %"
+                  },
+                  "note": {
+                    "en": "Effective interest on the full stock. Actual surplus stays at 0.5% of GDP.",
+                    "fr": "Taux effectif sur tout le stock. L’excédent réalisé reste à 0,5 % du PIB."
+                  },
+                  "values": [
+                    0.5492683,
+                    0.5495086,
+                    0.5497501,
+                    0.5499928,
+                    0.5502367,
+                    0.5504817,
+                    0.550728,
+                    0.5509754,
+                    0.5512241,
+                    0.551474,
+                    0.5517251,
+                    0.5519774,
+                    0.5522309,
+                    0.5524857,
+                    0.5527418,
+                    0.552999,
+                    0.5532576,
+                    0.5535174,
+                    0.5537784,
+                    0.5540407,
+                    0.5543044,
+                    0.5545693,
+                    0.5548355,
+                    0.5551029,
+                    0.5553717,
+                    0.5556418,
+                    0.5559133,
+                    0.556186,
+                    0.5564601,
+                    0.5567355
+                  ]
+                },
+                {
+                  "id": "rate4",
+                  "name": {
+                    "en": "4 %",
+                    "fr": "4 %"
+                  },
+                  "note": {
+                    "en": "Effective interest on the full stock. Actual surplus stays at 0.5% of GDP.",
+                    "fr": "Taux effectif sur tout le stock. L’excédent réalisé reste à 0,5 % du PIB."
+                  },
+                  "values": [
+                    1.6478049,
+                    1.664602,
+                    1.681645,
+                    1.6989373,
+                    1.7164828,
+                    1.734285,
+                    1.7523477,
+                    1.7706747,
+                    1.7892699,
+                    1.8081373,
+                    1.8272808,
+                    1.8467044,
+                    1.8664123,
+                    1.8864085,
+                    1.9066975,
+                    1.9272833,
+                    1.9481703,
+                    1.9693631,
+                    1.990866,
+                    2.0126835,
+                    2.0348203,
+                    2.0572811,
+                    2.0800706,
+                    2.1031936,
+                    2.126655,
+                    2.1504597,
+                    2.1746127,
+                    2.1991193,
+                    2.2239844,
+                    2.2492135
+                  ]
+                },
+                {
+                  "id": "rate5",
+                  "name": {
+                    "en": "5 %",
+                    "fr": "5 %"
+                  },
+                  "note": {
+                    "en": "Effective interest on the full stock. Actual surplus stays at 0.5% of GDP.",
+                    "fr": "Taux effectif sur tout le stock. L’excédent réalisé reste à 0,5 % du PIB."
+                  },
+                  "values": [
+                    2.7463415,
+                    2.8011303,
+                    2.8572554,
+                    2.9147494,
+                    2.9736458,
+                    3.0339786,
+                    3.095783,
+                    3.1590947,
+                    3.2239507,
+                    3.2903885,
+                    3.3584468,
+                    3.428165,
+                    3.4995836,
+                    3.5727442,
+                    3.6476892,
+                    3.7244621,
+                    3.8031075,
+                    3.8836711,
+                    3.9661997,
+                    4.0507412,
+                    4.1373446,
+                    4.2260603,
+                    4.3169398,
+                    4.4100359,
+                    4.5054027,
+                    4.6030954,
+                    4.7031709,
+                    4.8056873,
+                    4.910704,
+                    5.0182822
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "energy",
+              "title": {
+                "en": "Energy & Sectoral Analysis",
+                "fr": "Énergie et secteurs"
+              },
+              "context": {
+                "en": "If final demand for energy rose by one million euros, which French suppliers would need to produce more? Compare selected sectors.",
+                "fr": "Si la demande finale d’énergie augmentait d’un million d’euros, quels fournisseurs français devraient produire davantage ? Comparez les secteurs proposés."
+              },
+              "assumptions": {
+                "en": "France, 2023 production network. Fixed prices and input shares. Demand increases in electricity, gas and steam.",
+                "fr": "Réseau de production français de 2023. Prix et coefficients fixes. La demande augmente pour l’électricité, le gaz et la vapeur."
+              },
+              "uncertainty": {
+                "en": "Gross output includes intermediate purchases. Adding sectors would overstate the change in GDP.",
+                "fr": "La production brute inclut les achats intermédiaires. Additionner les secteurs surestimerait la variation du PIB."
+              },
+              "unit": {
+                "en": "Additional output, € million",
+                "fr": "Production supplémentaire, M€"
+              },
+              "source": {
+                "en": "Eurostat · FIGARO NAIO_10_FCP_II4 · FR 2023 · economics.networks.france_scenario",
+                "fr": "Eurostat · FIGARO NAIO_10_FCP_II4 · FR 2023 · economics.networks.france_scenario"
+              },
+              "periods": [
+                "2023"
+              ],
+              "runs": [
+                {
+                  "id": "d",
+                  "name": {
+                    "en": "Energy",
+                    "fr": "Énergie"
+                  },
+                  "note": {
+                    "en": "NACE D, direct and indirect effects.",
+                    "fr": "NACE D, effets directs et indirects."
+                  },
+                  "values": [
+                    1.744840606
+                  ]
+                },
+                {
+                  "id": "c",
+                  "name": {
+                    "en": "Manufacturing",
+                    "fr": "Industrie manufacturière"
+                  },
+                  "note": {
+                    "en": "NACE C, direct and indirect effects.",
+                    "fr": "NACE C, effets directs et indirects."
+                  },
+                  "values": [
+                    0.046040141
+                  ]
+                },
+                {
+                  "id": "h",
+                  "name": {
+                    "en": "Transport",
+                    "fr": "Transports"
+                  },
+                  "note": {
+                    "en": "NACE H, direct and indirect effects.",
+                    "fr": "NACE H, effets directs et indirects."
+                  },
+                  "values": [
+                    0.025267954
+                  ]
+                },
+                {
+                  "id": "f",
+                  "name": {
+                    "en": "Construction",
+                    "fr": "Construction"
+                  },
+                  "note": {
+                    "en": "NACE F, direct and indirect effects.",
+                    "fr": "NACE F, effets directs et indirects."
+                  },
+                  "values": [
+                    0.008197471
+                  ]
+                },
+                {
+                  "id": "b",
+                  "name": {
+                    "en": "Mining",
+                    "fr": "Industries extractives"
+                  },
+                  "note": {
+                    "en": "NACE B, direct and indirect effects.",
+                    "fr": "NACE B, effets directs et indirects."
+                  },
+                  "values": [
+                    0.002439457
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "distribution",
+              "title": {
+                "en": "Distributional Analysis",
+                "fr": "Analyse distributive"
+              },
+              "context": {
+                "en": "Who cuts consumption when taxes rise? Compare deviations from each earnings group’s usual consumption.",
+                "fr": "Qui réduit sa consommation quand l’impôt augmente ? Comparez les écarts à la consommation habituelle de chaque groupe de revenus."
+              },
+              "assumptions": {
+                "en": "Two-asset simulation. A one-point tax on earnings for one quarter funds public purchases. Equal group weights.",
+                "fr": "Simulation à deux actifs. Un point de taxe sur les revenus du travail pendant un trimestre finance des achats publics. Les groupes ont le même poids."
+              },
+              "uncertainty": {
+                "en": "Sensitive to asset grid resolution. This experiment cannot rank actual households by welfare loss.",
+                "fr": "Le résultat dépend du maillage des actifs. Cette expérience ne permet pas de classer les ménages réels selon leur perte de bien-être."
+              },
+              "unit": {
+                "en": "Consumption change, % baseline GDP per capita",
+                "fr": "Variation de consommation, % du PIB initial par habitant"
+              },
+              "source": {
+                "en": "economics.heterogeneity · HANK_TWO · 9 × 20",
+                "fr": "economics.heterogeneity · HANK_TWO · 9 × 20"
+              },
+              "periods": [
+                "Q1",
+                "Q2",
+                "Q3",
+                "Q4",
+                "Q5",
+                "Q6",
+                "Q7",
+                "Q8",
+                "Q9",
+                "Q10",
+                "Q11",
+                "Q12",
+                "Q13",
+                "Q14",
+                "Q15",
+                "Q16",
+                "Q17",
+                "Q18",
+                "Q19",
+                "Q20"
+              ],
+              "runs": [
+                {
+                  "id": "low",
+                  "name": {
+                    "en": "Lower earnings",
+                    "fr": "Revenus faibles"
+                  },
+                  "note": {
+                    "en": "Group membership can change.",
+                    "fr": "La composition du groupe peut évoluer."
+                  },
+                  "values": [
+                    -0.02678259,
+                    -0.02171444,
+                    0.01140955,
+                    0.00427406,
+                    0.00165218,
+                    0.00072491,
+                    0.00040809,
+                    0.00027162,
+                    0.00018484,
+                    0.000119,
+                    7.071e-05,
+                    3.839e-05,
+                    1.866e-05,
+                    7.61e-06,
+                    1.99e-06,
+                    -5.1e-07,
+                    -1.34e-06,
+                    -1.36e-06,
+                    -1.03e-06,
+                    -5.9e-07
+                  ]
+                },
+                {
+                  "id": "high",
+                  "name": {
+                    "en": "Higher earnings",
+                    "fr": "Revenus élevés"
+                  },
+                  "note": {
+                    "en": "Group membership can change.",
+                    "fr": "La composition du groupe peut évoluer."
+                  },
+                  "values": [
+                    -0.41329922,
+                    -0.00568012,
+                    -0.01011043,
+                    -0.00602089,
+                    -0.00359549,
+                    -0.00219494,
+                    -0.00142498,
+                    -0.00097318,
+                    -0.00067733,
+                    -0.00046999,
+                    -0.00032226,
+                    -0.00021802,
+                    -0.00014567,
+                    -9.625e-05,
+                    -6.296e-05,
+                    -4.078e-05,
+                    -2.616e-05,
+                    -1.659e-05,
+                    -1.039e-05,
+                    -6.4e-06
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "scenarios",
+              "title": {
+                "en": "Scenario Lab",
+                "fr": "Laboratoire de scénarios"
+              },
+              "context": {
+                "en": "Compare shocks of different origins. In B, −1 reverses the selected shock and 0 removes it.",
+                "fr": "Comparez des chocs d’origines différentes. En B, −1 inverse le choc choisi et 0 l’annule."
+              },
+              "assumptions": {
+                "en": "QPM at equilibrium. Each shock lasts one quarter. Each series shows the deviation from no shock.",
+                "fr": "QPM à l’équilibre. Chaque choc dure un trimestre. Chaque série mesure l’écart au scénario sans choc."
+              },
+              "uncertainty": {
+                "en": "Uncalibrated simulation. The results depend on the equations and exclude additional shocks.",
+                "fr": "Simulation sans calibration empirique. Les résultats dépendent des équations et excluent tout choc ultérieur."
+              },
+              "unit": {
+                "en": "Output gap, log %",
+                "fr": "Écart de production, % logarithmique"
+              },
+              "source": {
+                "en": "economics.qpm · quarterly_projection · Berg et al., IMF WP/06/81",
+                "fr": "economics.qpm · quarterly_projection · Berg et al., IMF WP/06/81"
+              },
+              "periods": [
+                "Q1",
+                "Q2",
+                "Q3",
+                "Q4",
+                "Q5",
+                "Q6",
+                "Q7",
+                "Q8",
+                "Q9",
+                "Q10",
+                "Q11",
+                "Q12"
+              ],
+              "runs": [
+                {
+                  "id": "rate",
+                  "name": {
+                    "en": "Tighter policy",
+                    "fr": "Resserrement"
+                  },
+                  "note": {
+                    "en": "Rate rule +25 basis points.",
+                    "fr": "Règle de taux +25 points de base."
+                  },
+                  "values": [
+                    -0.0029033863,
+                    -0.0290338635,
+                    -0.0361625502,
+                    -0.0335763934,
+                    -0.0261861489,
+                    -0.0167985713,
+                    -0.0071066957,
+                    0.0017390539,
+                    0.0089583005,
+                    0.0140913433,
+                    0.0169711379,
+                    0.0176850504
+                  ]
+                },
+                {
+                  "id": "cost",
+                  "name": {
+                    "en": "Price pressure",
+                    "fr": "Tension sur les prix"
+                  },
+                  "note": {
+                    "en": "Supply shock +0.25 annualised pp.",
+                    "fr": "Choc d’offre +0,25 point annualisé."
+                  },
+                  "values": [
+                    0.0002730664,
+                    0.0027306636,
+                    -0.0090004835,
+                    -0.0266514574,
+                    -0.04529507,
+                    -0.0587519835,
+                    -0.0649488602,
+                    -0.0639154328,
+                    -0.0567777258,
+                    -0.0452055094,
+                    -0.0310703551,
+                    -0.016199027
+                  ]
+                },
+                {
+                  "id": "spending",
+                  "name": {
+                    "en": "More spending",
+                    "fr": "Dépense accrue"
+                  },
+                  "note": {
+                    "en": "Demand shock +0.25 log %.",
+                    "fr": "Choc de demande +0,25 % logarithmique."
+                  },
+                  "values": [
+                    0.2736575619,
+                    0.2365756195,
+                    0.1877392614,
+                    0.133658579,
+                    0.0784315073,
+                    0.0257360146,
+                    -0.020372013,
+                    -0.0566663108,
+                    -0.0812537847,
+                    -0.0936624092,
+                    -0.0946916821,
+                    -0.086134142
+                  ]
+                }
+              ],
+              "linear": true
+            },
+            {
+              "id": "agents",
+              "title": {
+                "en": "Agent-Based Simulation",
+                "fr": "Simulation multi-agents"
+              },
+              "context": {
+                "en": "How does investment change output? Compare the baseline and adaptive rules within one country at the same scale. In France the effect reverses when the sample size changes.",
+                "fr": "Comment l’investissement agit-il sur la production ? Comparez les règles de référence et adaptative à pays et échelle identiques. En France, l’effet change de signe selon la taille de l’échantillon."
+              },
+              "assumptions": {
+                "en": "BeforeIT simulation from revised 2019 Q4 calibrations. Seed 1729. Each simulated agent represents 1,000 or 10,000 agents. An index below 100 means output fell.",
+                "fr": "Simulation BeforeIT sur des calibrations révisées de fin 2019. Graine 1729. Un agent simulé représente 1 000 ou 10 000 agents. Un indice inférieur à 100 indique un recul."
+              },
+              "uncertainty": {
+                "en": "One seed. The 1/1000 baselines missed the downturn over four quarters. France simulated +0.04% versus −3.96% observed, Italy −0.23% versus −5.52%. Forecast skill remains unproven.",
+                "fr": "Une seule graine. Les références au 1/1000 ont sous-estimé le recul sur quatre trimestres. France +0,04 % simulé contre −3,96 % observé, Italie −0,23 % contre −5,52 %. La capacité prédictive reste à démontrer."
+              },
+              "unit": {
+                "en": "Simulated real GDP, 2019 Q4 = 100",
+                "fr": "PIB réel simulé, 2019 T4 = 100"
+              },
+              "source": {
+                "en": "BeforeIT 0.6.0 · Reiter et al. · Zenodo 10.5281/zenodo.18698434 · BuildBuddy 71b09d08-59cf-4607-ad52-ee19e7fcf4ee",
+                "fr": "BeforeIT 0.6.0 · Reiter et al. · Zenodo 10.5281/zenodo.18698434 · BuildBuddy 71b09d08-59cf-4607-ad52-ee19e7fcf4ee"
+              },
+              "periods": [
+                "2019Q4",
+                "2020Q1",
+                "2020Q2",
+                "2020Q3",
+                "2020Q4"
+              ],
+              "runs": [
+                {
+                  "id": "fr_1000_native",
+                  "name": {
+                    "en": "France · 1/1000 · Baseline",
+                    "fr": "France · 1/1000 · Référence"
+                  },
+                  "note": {
+                    "en": "Original investment rule, no added rate shock.",
+                    "fr": "Règle d’investissement d’origine, sans choc de taux ajouté."
+                  },
+                  "values": [
+                    100.0,
+                    100.17769222,
+                    99.95667111,
+                    100.30275799,
+                    100.0446323
+                  ]
+                },
+                {
+                  "id": "fr_1000_adaptive",
+                  "name": {
+                    "en": "France · 1/1000 · Adaptive",
+                    "fr": "France · 1/1000 · Adaptation"
+                  },
+                  "note": {
+                    "en": "Firms under stress can reduce planned replacement investment by up to 25%.",
+                    "fr": "Les entreprises sous tension peuvent réduire de 25 % au plus leurs projets d’investissement de remplacement."
+                  },
+                  "values": [
+                    100.0,
+                    100.17769222,
+                    100.20314726,
+                    99.58798401,
+                    99.15684392
+                  ]
+                },
+                {
+                  "id": "fr_1000_shock",
+                  "name": {
+                    "en": "France · 1/1000 · Rate shock",
+                    "fr": "France · 1/1000 · Choc de taux"
+                  },
+                  "note": {
+                    "en": "The quarterly policy rate rises by 25 basis points in the first quarter only.",
+                    "fr": "Le taux directeur trimestriel augmente de 25 points de base au premier trimestre uniquement."
+                  },
+                  "values": [
+                    100.0,
+                    100.17769222,
+                    99.95033783,
+                    100.50273052,
+                    100.03698366
+                  ]
+                },
+                {
+                  "id": "fr_10000_native",
+                  "name": {
+                    "en": "France · 1/10000 · Baseline",
+                    "fr": "France · 1/10000 · Référence"
+                  },
+                  "note": {
+                    "en": "Original investment rule, no added rate shock.",
+                    "fr": "Règle d’investissement d’origine, sans choc de taux ajouté."
+                  },
+                  "values": [
+                    100.0,
+                    100.53760715,
+                    99.86165526,
+                    99.45320339,
+                    99.64011511
+                  ]
+                },
+                {
+                  "id": "fr_10000_adaptive",
+                  "name": {
+                    "en": "France · 1/10000 · Adaptive",
+                    "fr": "France · 1/10000 · Adaptation"
+                  },
+                  "note": {
+                    "en": "Firms under stress can reduce planned replacement investment by up to 25%.",
+                    "fr": "Les entreprises sous tension peuvent réduire de 25 % au plus leurs projets d’investissement de remplacement."
+                  },
+                  "values": [
+                    100.0,
+                    100.53963734,
+                    100.40867292,
+                    99.91597257,
+                    100.06611761
+                  ]
+                },
+                {
+                  "id": "fr_10000_shock",
+                  "name": {
+                    "en": "France · 1/10000 · Rate shock",
+                    "fr": "France · 1/10000 · Choc de taux"
+                  },
+                  "note": {
+                    "en": "The quarterly policy rate rises by 25 basis points in the first quarter only.",
+                    "fr": "Le taux directeur trimestriel augmente de 25 points de base au premier trimestre uniquement."
+                  },
+                  "values": [
+                    100.0,
+                    100.53760715,
+                    99.85607947,
+                    99.52664091,
+                    100.3025485
+                  ]
+                },
+                {
+                  "id": "it_1000_native",
+                  "name": {
+                    "en": "Italy · 1/1000 · Baseline",
+                    "fr": "Italie · 1/1000 · Référence"
+                  },
+                  "note": {
+                    "en": "Original investment rule, no added rate shock.",
+                    "fr": "Règle d’investissement d’origine, sans choc de taux ajouté."
+                  },
+                  "values": [
+                    100.0,
+                    99.15035701,
+                    99.63025777,
+                    100.08694712,
+                    99.76823174
+                  ]
+                },
+                {
+                  "id": "it_1000_adaptive",
+                  "name": {
+                    "en": "Italy · 1/1000 · Adaptive",
+                    "fr": "Italie · 1/1000 · Adaptation"
+                  },
+                  "note": {
+                    "en": "Firms under stress can reduce planned replacement investment by up to 25%.",
+                    "fr": "Les entreprises sous tension peuvent réduire de 25 % au plus leurs projets d’investissement de remplacement."
+                  },
+                  "values": [
+                    100.0,
+                    99.15658927,
+                    99.42839393,
+                    99.38464596,
+                    98.84882759
+                  ]
+                },
+                {
+                  "id": "it_1000_shock",
+                  "name": {
+                    "en": "Italy · 1/1000 · Rate shock",
+                    "fr": "Italie · 1/1000 · Choc de taux"
+                  },
+                  "note": {
+                    "en": "The quarterly policy rate rises by 25 basis points in the first quarter only.",
+                    "fr": "Le taux directeur trimestriel augmente de 25 points de base au premier trimestre uniquement."
+                  },
+                  "values": [
+                    100.0,
+                    99.15035701,
+                    99.62152858,
+                    99.19342195,
+                    99.91625561
+                  ]
+                },
+                {
+                  "id": "it_10000_native",
+                  "name": {
+                    "en": "Italy · 1/10000 · Baseline",
+                    "fr": "Italie · 1/10000 · Référence"
+                  },
+                  "note": {
+                    "en": "Original investment rule, no added rate shock.",
+                    "fr": "Règle d’investissement d’origine, sans choc de taux ajouté."
+                  },
+                  "values": [
+                    100.0,
+                    99.89013445,
+                    100.10418205,
+                    100.10992659,
+                    100.2377287
+                  ]
+                },
+                {
+                  "id": "it_10000_adaptive",
+                  "name": {
+                    "en": "Italy · 1/10000 · Adaptive",
+                    "fr": "Italie · 1/10000 · Adaptation"
+                  },
+                  "note": {
+                    "en": "Firms under stress can reduce planned replacement investment by up to 25%.",
+                    "fr": "Les entreprises sous tension peuvent réduire de 25 % au plus leurs projets d’investissement de remplacement."
+                  },
+                  "values": [
+                    100.0,
+                    99.88987877,
+                    99.82833177,
+                    99.74922638,
+                    99.24653294
+                  ]
+                },
+                {
+                  "id": "it_10000_shock",
+                  "name": {
+                    "en": "Italy · 1/10000 · Rate shock",
+                    "fr": "Italie · 1/10000 · Choc de taux"
+                  },
+                  "note": {
+                    "en": "The quarterly policy rate rises by 25 basis points in the first quarter only.",
+                    "fr": "Le taux directeur trimestriel augmente de 25 points de base au premier trimestre uniquement."
+                  },
+                  "values": [
+                    100.0,
+                    99.89013445,
+                    100.09022603,
+                    99.35344542,
+                    99.48054117
+                  ]
+                }
+              ],
+              "details": [
+                {
+                  "name": {
+                    "en": "Simulated firms",
+                    "fr": "Entreprises simulées"
+                  },
+                  "values": [
+                    {
+                      "en": "4569",
+                      "fr": "4569"
+                    },
+                    {
+                      "en": "4569",
+                      "fr": "4569"
+                    },
+                    {
+                      "en": "4569",
+                      "fr": "4569"
+                    },
+                    {
+                      "en": "470",
+                      "fr": "470"
+                    },
+                    {
+                      "en": "470",
+                      "fr": "470"
+                    },
+                    {
+                      "en": "470",
+                      "fr": "470"
+                    },
+                    {
+                      "en": "4537",
+                      "fr": "4537"
+                    },
+                    {
+                      "en": "4537",
+                      "fr": "4537"
+                    },
+                    {
+                      "en": "4537",
+                      "fr": "4537"
+                    },
+                    {
+                      "en": "467",
+                      "fr": "467"
+                    },
+                    {
+                      "en": "467",
+                      "fr": "467"
+                    },
+                    {
+                      "en": "467",
+                      "fr": "467"
+                    }
+                  ]
+                },
+                {
+                  "name": {
+                    "en": "Firms changing plans in 2020 Q4",
+                    "fr": "Entreprises modifiant leur plan au T4 2020"
+                  },
+                  "values": [
+                    {
+                      "en": "0",
+                      "fr": "0"
+                    },
+                    {
+                      "en": "4341",
+                      "fr": "4341"
+                    },
+                    {
+                      "en": "0",
+                      "fr": "0"
+                    },
+                    {
+                      "en": "0",
+                      "fr": "0"
+                    },
+                    {
+                      "en": "441",
+                      "fr": "441"
+                    },
+                    {
+                      "en": "0",
+                      "fr": "0"
+                    },
+                    {
+                      "en": "0",
+                      "fr": "0"
+                    },
+                    {
+                      "en": "4291",
+                      "fr": "4291"
+                    },
+                    {
+                      "en": "0",
+                      "fr": "0"
+                    },
+                    {
+                      "en": "0",
+                      "fr": "0"
+                    },
+                    {
+                      "en": "424",
+                      "fr": "424"
+                    },
+                    {
+                      "en": "0",
+                      "fr": "0"
+                    }
+                  ]
+                },
+                {
+                  "name": {
+                    "en": "Peak share of insolvent firms",
+                    "fr": "Part maximale d’entreprises insolvables"
+                  },
+                  "values": [
+                    {
+                      "en": "0.897 %",
+                      "fr": "0.897 %"
+                    },
+                    {
+                      "en": "0.897 %",
+                      "fr": "0.897 %"
+                    },
+                    {
+                      "en": "0.897 %",
+                      "fr": "0.897 %"
+                    },
+                    {
+                      "en": "0.851 %",
+                      "fr": "0.851 %"
+                    },
+                    {
+                      "en": "0.851 %",
+                      "fr": "0.851 %"
+                    },
+                    {
+                      "en": "0.851 %",
+                      "fr": "0.851 %"
+                    },
+                    {
+                      "en": "0.000 %",
+                      "fr": "0.000 %"
+                    },
+                    {
+                      "en": "0.000 %",
+                      "fr": "0.000 %"
+                    },
+                    {
+                      "en": "0.000 %",
+                      "fr": "0.000 %"
+                    },
+                    {
+                      "en": "0.000 %",
+                      "fr": "0.000 %"
+                    },
+                    {
+                      "en": "0.000 %",
+                      "fr": "0.000 %"
+                    },
+                    {
+                      "en": "0.000 %",
+                      "fr": "0.000 %"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "causal",
+              "title": {
+                "en": "Causal Explorer",
+                "fr": "Explorateur causal"
+              },
+              "context": {
+                "en": "In this model, the policy rate affects the real rate, next quarter’s spending and then prices. Compare the same economy with and without a single intervention.",
+                "fr": "Dans ce modèle, le taux directeur agit sur le taux réel, puis sur la dépense du trimestre suivant et sur les prix. Comparez la même économie avec et sans intervention."
+              },
+              "assumptions": {
+                "en": "Closed economy in equilibrium before a one-quarter surprise of +0.25 percentage point in the annual rate rule. Each step is a quarter.",
+                "fr": "Économie fermée initialement à l’équilibre. Choc de +0,25 point sur la règle de taux annuel au premier trimestre. Le pas est trimestriel."
+              },
+              "uncertainty": {
+                "en": "Structural counterfactual only. No causal effect has been identified in observed data.",
+                "fr": "Contrefactuel structurel uniquement. Aucun effet causal n’a été identifié dans les données observées."
+              },
+              "unit": {
+                "en": "Output gap, log %",
+                "fr": "Écart de production, % logarithmique"
+              },
+              "source": {
+                "en": "economics.qpm · quarterly_projection · Berg et al., IMF WP/06/81",
+                "fr": "economics.qpm · quarterly_projection · Berg et al., IMF WP/06/81"
+              },
+              "periods": [
+                "Q1",
+                "Q2",
+                "Q3",
+                "Q4",
+                "Q5",
+                "Q6",
+                "Q7",
+                "Q8",
+                "Q9",
+                "Q10",
+                "Q11",
+                "Q12"
+              ],
+              "runs": [
+                {
+                  "id": "control",
+                  "name": {
+                    "en": "No intervention",
+                    "fr": "Sans intervention"
+                  },
+                  "note": {
+                    "en": "No shocks.",
+                    "fr": "Aucun choc."
+                  },
+                  "values": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ]
+                },
+                {
+                  "id": "treatment",
+                  "name": {
+                    "en": "Rate intervention",
+                    "fr": "Intervention sur le taux"
+                  },
+                  "note": {
+                    "en": "The difference is the conditional effect.",
+                    "fr": "La différence représente l’effet conditionnel."
+                  },
+                  "values": [
+                    -0.0029033863,
+                    -0.0290338635,
+                    -0.0361625502,
+                    -0.0335763934,
+                    -0.0261861489,
+                    -0.0167985713,
+                    -0.0071066957,
+                    0.0017390539,
+                    0.0089583005,
+                    0.0140913433,
+                    0.0169711379,
+                    0.0176850504
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "models",
+              "title": {
+                "en": "Model Observatory",
+                "fr": "Observatoire des modèles"
+              },
+              "context": {
+                "en": "How long does the output loss last? The model with lagged demand keeps responding after the shock ends.",
+                "fr": "Combien de temps dure la baisse de production ? Le modèle à demande retardée continue de réagir après le choc."
+              },
+              "assumptions": {
+                "en": "Closed economy in equilibrium before a one-quarter surprise of +0.25 percentage point in the annual rate rule. Each step is a quarter.",
+                "fr": "Économie fermée initialement à l’équilibre. Choc de +0,25 point sur la règle de taux annuel au premier trimestre. Le pas est trimestriel."
+              },
+              "uncertainty": {
+                "en": "Equations and rate rules differ. Comparing paths does not isolate a single parameter.",
+                "fr": "Les équations et les règles de taux diffèrent. Comparer les trajectoires ne permet pas d’isoler un paramètre."
+              },
+              "unit": {
+                "en": "Output gap, log %",
+                "fr": "Écart de production, % logarithmique"
+              },
+              "source": {
+                "en": "economics.qpm · quarterly_projection / new_keynesian",
+                "fr": "economics.qpm · quarterly_projection / new_keynesian"
+              },
+              "periods": [
+                "Q1",
+                "Q2",
+                "Q3",
+                "Q4",
+                "Q5",
+                "Q6",
+                "Q7",
+                "Q8",
+                "Q9",
+                "Q10",
+                "Q11",
+                "Q12"
+              ],
+              "runs": [
+                {
+                  "id": "hybrid",
+                  "name": {
+                    "en": "QPM",
+                    "fr": "QPM"
+                  },
+                  "note": {
+                    "en": "Lagged and expected demand.",
+                    "fr": "Demande passée et anticipée."
+                  },
+                  "values": [
+                    -0.0029033863,
+                    -0.0290338635,
+                    -0.0361625502,
+                    -0.0335763934,
+                    -0.0261861489,
+                    -0.0167985713,
+                    -0.0071066957,
+                    0.0017390539,
+                    0.0089583005,
+                    0.0140913433,
+                    0.0169711379,
+                    0.0176850504
+                  ]
+                },
+                {
+                  "id": "nk",
+                  "name": {
+                    "en": "New Keynesian",
+                    "fr": "Néo-keynésien"
+                  },
+                  "note": {
+                    "en": "Forward-looking demand without persistence.",
+                    "fr": "Demande anticipée sans persistance."
+                  },
+                  "values": [
+                    -0.0490196078,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "editor",
+              "title": {
+                "en": "Scientific Model Editor",
+                "fr": "Éditeur de modèles scientifiques"
+              },
+              "context": {
+                "en": "Change the inflation response in B, then edit the shock size. Scientific mode compares equations and diagnostics. These local alternatives leave the approved model unchanged.",
+                "fr": "Modifiez la réaction à l’inflation en B puis la taille du choc. Le mode scientifique compare les équations et les diagnostics. Ces variantes locales préservent le modèle approuvé."
+              },
+              "assumptions": {
+                "en": "Closed economy in equilibrium before a one-quarter surprise of +0.25 percentage point in the annual rate rule. Each step is a quarter.",
+                "fr": "Économie fermée initialement à l’équilibre. Choc de +0,25 point sur la règle de taux annuel au premier trimestre. Le pas est trimestriel."
+              },
+              "uncertainty": {
+                "en": "Uncalibrated simulation. The results depend on the equations and exclude additional shocks.",
+                "fr": "Simulation sans calibration empirique. Les résultats dépendent des équations et excluent tout choc ultérieur."
+              },
+              "unit": {
+                "en": "Output gap, log %",
+                "fr": "Écart de production, % logarithmique"
+              },
+              "source": {
+                "en": "economics.qpm · quarterly_projection · Berg et al., IMF WP/06/81",
+                "fr": "economics.qpm · quarterly_projection · Berg et al., IMF WP/06/81"
+              },
+              "periods": [
+                "Q1",
+                "Q2",
+                "Q3",
+                "Q4",
+                "Q5",
+                "Q6",
+                "Q7",
+                "Q8",
+                "Q9",
+                "Q10",
+                "Q11",
+                "Q12"
+              ],
+              "runs": [
+                {
+                  "id": "base",
+                  "name": {
+                    "en": "Reference · φ = 2",
+                    "fr": "Référence · φ = 2"
+                  },
+                  "note": {
+                    "en": "The rule responds to expected inflation over the next year.",
+                    "fr": "La règle réagit à l’inflation attendue sur l’année suivante."
+                  },
+                  "values": [
+                    -0.0029033863,
+                    -0.0290338635,
+                    -0.0361625502,
+                    -0.0335763934,
+                    -0.0261861489,
+                    -0.0167985713,
+                    -0.0071066957,
+                    0.0017390539,
+                    0.0089583005,
+                    0.0140913433,
+                    0.0169711379,
+                    0.0176850504
+                  ]
+                },
+                {
+                  "id": "soft",
+                  "name": {
+                    "en": "Weaker response · φ = 1.5",
+                    "fr": "Réaction faible · φ = 1,5"
+                  },
+                  "note": {
+                    "en": "Less feedback deepens the second-quarter output loss at the original impulse.",
+                    "fr": "Une réaction plus faible accentue la perte de production du deuxième trimestre pour le choc initial."
+                  },
+                  "values": [
+                    -0.0030179163,
+                    -0.0301791627,
+                    -0.0387107444,
+                    -0.0375814009,
+                    -0.0313882617,
+                    -0.0227020903,
+                    -0.0130733843,
+                    -0.0036133832,
+                    0.0048370403,
+                    0.0116743016,
+                    0.0165296707,
+                    0.0192615326
+                  ]
+                },
+                {
+                  "id": "strong",
+                  "name": {
+                    "en": "Stronger response · φ = 2.5",
+                    "fr": "Réaction forte · φ = 2,5"
+                  },
+                  "note": {
+                    "en": "More feedback cushions that loss but changes the subsequent recovery.",
+                    "fr": "Une réaction plus forte amortit cette perte et modifie la reprise qui suit."
+                  },
+                  "values": [
+                    -0.002816676,
+                    -0.0281667603,
+                    -0.0342324391,
+                    -0.0305708319,
+                    -0.02235375,
+                    -0.0125756557,
+                    -0.003025758,
+                    0.0051466706,
+                    0.0112498692,
+                    0.014978111,
+                    0.016354364,
+                    0.0156608584
+                  ]
+                }
+              ],
+              "details": [
+                {
+                  "name": {
+                    "en": "Specification revision",
+                    "fr": "Révision de la spécification"
+                  },
+                  "values": [
+                    {
+                      "en": "QPM-0.1.0/base",
+                      "fr": "QPM-0.1.0/base"
+                    },
+                    {
+                      "en": "QPM-0.1.0/soft",
+                      "fr": "QPM-0.1.0/soft"
+                    },
+                    {
+                      "en": "QPM-0.1.0/strong",
+                      "fr": "QPM-0.1.0/strong"
+                    }
+                  ]
+                },
+                {
+                  "name": {
+                    "en": "Contribution to rate rule",
+                    "fr": "Contribution à la règle de taux"
+                  },
+                  "values": [
+                    {
+                      "en": "φ = 2",
+                      "fr": "φ = 2"
+                    },
+                    {
+                      "en": "φ = 1.5",
+                      "fr": "φ = 1.5"
+                    },
+                    {
+                      "en": "φ = 2.5",
+                      "fr": "φ = 2.5"
+                    }
+                  ]
+                },
+                {
+                  "name": {
+                    "en": "Variables",
+                    "fr": "Variables"
+                  },
+                  "values": [
+                    {
+                      "en": "x output gap, π inflation, i nominal rate, r real rate, ε innovation",
+                      "fr": "x écart de production, π inflation, i taux nominal, r taux réel, ε innovation"
+                    },
+                    {
+                      "en": "x output gap, π inflation, i nominal rate, r real rate, ε innovation",
+                      "fr": "x écart de production, π inflation, i taux nominal, r taux réel, ε innovation"
+                    },
+                    {
+                      "en": "x output gap, π inflation, i nominal rate, r real rate, ε innovation",
+                      "fr": "x écart de production, π inflation, i taux nominal, r taux réel, ε innovation"
+                    }
+                  ]
+                },
+                {
+                  "name": {
+                    "en": "Demand block",
+                    "fr": "Bloc de demande"
+                  },
+                  "values": [
+                    {
+                      "en": "xₜ = 0.1 xₜ₊₁ + 0.85 xₜ₋₁ − 0.1 rₜ₋₁",
+                      "fr": "xₜ = 0.1 xₜ₊₁ + 0.85 xₜ₋₁ − 0.1 rₜ₋₁"
+                    },
+                    {
+                      "en": "xₜ = 0.1 xₜ₊₁ + 0.85 xₜ₋₁ − 0.1 rₜ₋₁",
+                      "fr": "xₜ = 0.1 xₜ₊₁ + 0.85 xₜ₋₁ − 0.1 rₜ₋₁"
+                    },
+                    {
+                      "en": "xₜ = 0.1 xₜ₊₁ + 0.85 xₜ₋₁ − 0.1 rₜ₋₁",
+                      "fr": "xₜ = 0.1 xₜ₊₁ + 0.85 xₜ₋₁ − 0.1 rₜ₋₁"
+                    }
+                  ]
+                },
+                {
+                  "name": {
+                    "en": "Prices",
+                    "fr": "Prix"
+                  },
+                  "values": [
+                    {
+                      "en": "πₜ = 0.2 πₜ₊₄ + 0.8 πₜ₋₁ + 0.3 xₜ₋₁",
+                      "fr": "πₜ = 0.2 πₜ₊₄ + 0.8 πₜ₋₁ + 0.3 xₜ₋₁"
+                    },
+                    {
+                      "en": "πₜ = 0.2 πₜ₊₄ + 0.8 πₜ₋₁ + 0.3 xₜ₋₁",
+                      "fr": "πₜ = 0.2 πₜ₊₄ + 0.8 πₜ₋₁ + 0.3 xₜ₋₁"
+                    },
+                    {
+                      "en": "πₜ = 0.2 πₜ₊₄ + 0.8 πₜ₋₁ + 0.3 xₜ₋₁",
+                      "fr": "πₜ = 0.2 πₜ₊₄ + 0.8 πₜ₋₁ + 0.3 xₜ₋₁"
+                    }
+                  ]
+                },
+                {
+                  "name": {
+                    "en": "Rate rule",
+                    "fr": "Règle de taux"
+                  },
+                  "values": [
+                    {
+                      "en": "iₜ = 0.5 iₜ₋₁ + 0.5 (Σⱼ₌₀…₃ πₜ₋ⱼ / 4 + φ Σⱼ₌₁…₄ πₜ₊ⱼ / 4 + 0.5 xₜ) + εₜ",
+                      "fr": "iₜ = 0.5 iₜ₋₁ + 0.5 (Σⱼ₌₀…₃ πₜ₋ⱼ / 4 + φ Σⱼ₌₁…₄ πₜ₊ⱼ / 4 + 0.5 xₜ) + εₜ"
+                    },
+                    {
+                      "en": "iₜ = 0.5 iₜ₋₁ + 0.5 (Σⱼ₌₀…₃ πₜ₋ⱼ / 4 + φ Σⱼ₌₁…₄ πₜ₊ⱼ / 4 + 0.5 xₜ) + εₜ",
+                      "fr": "iₜ = 0.5 iₜ₋₁ + 0.5 (Σⱼ₌₀…₃ πₜ₋ⱼ / 4 + φ Σⱼ₌₁…₄ πₜ₊ⱼ / 4 + 0.5 xₜ) + εₜ"
+                    },
+                    {
+                      "en": "iₜ = 0.5 iₜ₋₁ + 0.5 (Σⱼ₌₀…₃ πₜ₋ⱼ / 4 + φ Σⱼ₌₁…₄ πₜ₊ⱼ / 4 + 0.5 xₜ) + εₜ",
+                      "fr": "iₜ = 0.5 iₜ₋₁ + 0.5 (Σⱼ₌₀…₃ πₜ₋ⱼ / 4 + φ Σⱼ₌₁…₄ πₜ₊ⱼ / 4 + 0.5 xₜ) + εₜ"
+                    }
+                  ]
+                },
+                {
+                  "name": {
+                    "en": "Real rate",
+                    "fr": "Taux réel"
+                  },
+                  "values": [
+                    {
+                      "en": "rₜ = iₜ − πₜ₊₁",
+                      "fr": "rₜ = iₜ − πₜ₊₁"
+                    },
+                    {
+                      "en": "rₜ = iₜ − πₜ₊₁",
+                      "fr": "rₜ = iₜ − πₜ₊₁"
+                    },
+                    {
+                      "en": "rₜ = iₜ − πₜ₊₁",
+                      "fr": "rₜ = iₜ − πₜ₊₁"
+                    }
+                  ]
+                },
+                {
+                  "name": {
+                    "en": "Max. equation residual at unit impulse",
+                    "fr": "Résidu maximal pour le choc unitaire"
+                  },
+                  "values": [
+                    {
+                      "en": "≤ 10⁻⁹",
+                      "fr": "≤ 10⁻⁹"
+                    },
+                    {
+                      "en": "≤ 10⁻⁹",
+                      "fr": "≤ 10⁻⁹"
+                    },
+                    {
+                      "en": "≤ 10⁻⁹",
+                      "fr": "≤ 10⁻⁹"
+                    }
+                  ]
+                },
+                {
+                  "name": {
+                    "en": "Stable and unstable root boundaries",
+                    "fr": "Bornes des racines stables et instables"
+                  },
+                  "values": [
+                    {
+                      "en": "0.913060 / 1.297188",
+                      "fr": "0.913060 / 1.297188"
+                    },
+                    {
+                      "en": "0.926369 / 1.255684",
+                      "fr": "0.926369 / 1.255684"
+                    },
+                    {
+                      "en": "0.902567 / 1.332203",
+                      "fr": "0.902567 / 1.332203"
+                    }
+                  ]
+                }
+              ],
+              "linear": true
+            }
+          ],
+          "icon": "chart"
+        }
+      ],
+      "actions": [],
+      "permission": "view"
+    }
+  }
+}

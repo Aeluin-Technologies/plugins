@@ -30,6 +30,14 @@ ADMIN = "contentieux_administratif"
 JUDICIAL = "contentieux_judiciaire"
 PROBES = (
     Probe(
+        "economics",
+        "src/galadril_plugins/economics/handlers.py",
+        "if sha256(raw).hexdigest() != capture.sha256:",
+        "if sha256(raw).hexdigest() == '':",
+        "//:test_economics_proposals",
+        "test_reject_future_or_substituted_capture",
+    ),
+    Probe(
         "law",
         "src/galadril_plugins/law/pipelines/cases.py",
         '"title": opening.title',

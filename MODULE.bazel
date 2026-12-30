@@ -1,5 +1,6 @@
 module(name = "official_plugins")
 
+bazel_dep(name = "platforms", version = "1.1.0")
 bazel_dep(name = "toolchains_buildbuddy", version = "0.0.4")
 bazel_dep(name = "rules_python", version = "2.0.2")
 bazel_dep(name = "rules_java", version = "9.6.1")
@@ -21,6 +22,36 @@ pip.parse(
     extra_pip_args = ["--only-binary=:all:"],
 )
 use_repo(pip, "pip")
+pip.parse(
+    hub_name = "household_pip",
+    target_platforms = ["linux_x86_64"],
+    python_version = "3.13",
+    requirements_lock = "//qualification/households:requirements.txt",
+    download_only = True,
+    enable_implicit_namespace_pkgs = True,
+    extra_pip_args = ["--only-binary=:all:"],
+)
+use_repo(pip, "household_pip")
+pip.parse(
+    hub_name = "ray_profile",
+    target_platforms = ["linux_x86_64"],
+    python_version = "3.13",
+    requirements_lock = "//qualification/abm:requirements_lock.txt",
+    download_only = True,
+    enable_implicit_namespace_pkgs = True,
+    extra_pip_args = ["--only-binary=:all:"],
+)
+use_repo(pip, "ray_profile")
+pip.parse(
+    hub_name = "gecon_pip",
+    target_platforms = ["linux_x86_64"],
+    python_version = "3.13",
+    requirements_lock = "//qualification/gecon:requirements.txt",
+    download_only = True,
+    enable_implicit_namespace_pkgs = True,
+    extra_pip_args = ["--only-binary=:all:"],
+)
+use_repo(pip, "gecon_pip")
 buildbuddy = use_extension(
     "@toolchains_buildbuddy//:extensions.bzl",
     "buildbuddy",
@@ -100,3 +131,39 @@ node = use_extension("@rules_nodejs//nodejs:extensions.bzl", "node")
 node.toolchain(node_version = "26.5.1")
 use_repo(node, "nodejs_toolchains")
 register_toolchains("@nodejs_toolchains//:all")
+
+julia = use_extension("//qualification/julia:repositories.bzl", "julia")
+use_repo(julia, "julia_linux_x86_64", "julia_general", "julia_beforeit", "julia_abcredit", "julia_macro", "julia_frbny_project", "frbny_dev_gensys", "frbny_dev_eqcond", "frbny_dev_transition", "frbny_dev_license", "julia_frbny", "frbny_dev_sources", "julia_eu25")
+
+frbny_input = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_file")
+
+frbny_input(
+    name = "frbny_transition",
+    sha256 = "a41d1c73722e4ff6b38d54fdf7c1ea2d26b5c0fe8fe480047ec0096c043a4bc8",
+    urls = ["https://raw.githubusercontent.com/FRBNY-DSGE/DSGE.jl/45c26624ec225d6d355219cde71638f6171694ad/test/models/representative/m1002/transition.h5"],
+)
+
+frbny_input(
+    name = "frbny_measurement",
+    sha256 = "2a4df3192df201937063213930407003cad3952161c91a34fb337c7cf585dd21",
+    urls = ["https://raw.githubusercontent.com/FRBNY-DSGE/DSGE.jl/45c26624ec225d6d355219cde71638f6171694ad/test/models/representative/m1002/measurement.h5"],
+)
+
+bazel_dep(name = "rules_cc", version = "0.2.17")
+quality_archive(
+    name = "worker_zlib",
+    build_file_content = """
+filegroup(
+    name = "sources",
+    srcs = glob(["*.c", "*.h"]),
+    visibility = ["//visibility:public"],
+)
+exports_files(["LICENSE", "zlib.map"])
+""",
+    sha256 = "02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584",
+    strip_prefix = "zlib-1.4",
+    urls = [
+        "https://www.zlib.net/zlib-1.4.tar.gz",
+        "https://www.zlib.net/fossils/zlib-1.4.tar.gz",
+    ],
+)

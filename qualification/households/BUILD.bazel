@@ -1,0 +1,31 @@
+load("@rules_python//python:defs.bzl", "py_test")
+
+exports_files(["requirements.txt"])
+
+py_test(
+    name = "reference",
+    srcs = [
+        "engines.py",
+        "reference.py",
+    ],
+    env = {
+        "JAX_PLATFORMS": "cpu",
+        "NUMBA_NUM_THREADS": "1",
+        "OMP_NUM_THREADS": "1",
+        "OPENBLAS_NUM_THREADS": "1",
+    },
+    imports = ["."],
+    tags = ["manual"],
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+    ],
+    deps = [
+        "//:economics",
+        "@household_pip//econpizza",
+        "@household_pip//numba",
+        "@household_pip//numpy",
+        "@household_pip//scipy",
+        "@household_pip//sequence_jacobian",
+    ],
+)

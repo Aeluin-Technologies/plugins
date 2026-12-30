@@ -1,3 +1,5 @@
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+load("@rules_pkg//:pkg.bzl", "pkg_tar")
 load("@aspect_rules_js//js:defs.bzl", "js_test")
 load("@rules_python//python:defs.bzl", "py_binary", "py_library", "py_test")
 load("@rules_oci//oci:defs.bzl", "oci_load")
@@ -40,7 +42,7 @@ py_library(
 [
     py_library(
         name = plugin,
-        visibility = ["//evaluation:__pkg__"] if plugin == "contentieux_administratif" else ["//visibility:private"],
+        visibility = ["//evaluation:__pkg__"] if plugin == "contentieux_administratif" else ["//qualification/insee:__pkg__", "//qualification/abm:__pkg__", "//qualification/dsge:__pkg__", "//qualification/julia:__pkg__", "//qualification/households:__pkg__", "//qualification/economics:__pkg__"] if plugin == "economics" else ["//visibility:private"],
         srcs = glob(["plugins/" + plugin + "/src/**/*.py"]),
         data = glob(["plugins/" + plugin + "/src/**/*"], exclude = ["**/*.py", "**/__pycache__/**"]),
         imports = ["plugins/" + plugin + "/src"],
@@ -50,6 +52,7 @@ py_library(
         "law": [],
         "contentieux_judiciaire": [":law"],
         "contentieux_administratif": [":law", "@pip//pydantic_ai_slim", "@pip//httpx", "@pip//mcp", "@pip//structlog", "@pip//opentelemetry_api"],
+        "economics": ["@pip//numpy", "@pip//scipy"],
         "utils": ["@pip//httpx", "@pip//dnspython", "@pip//fastapi", "@pip//cryptography", "@pip//markdown_it_py", "@pip//structlog", "@pip//uvicorn", "@pip//opentelemetry_api"],
     }.items()
 ]
@@ -77,6 +80,34 @@ py_binary(
     main = "build/images/pack.py",
 )
 
+py_library(
+    name = "image_inventory",
+    testonly = True,
+    srcs = ["build/images/test_inventory.py"],
+    imports = ["build/images"],
+    deps = ["@pip//pydantic"],
+)
+
+cc_binary(
+    name = "libz.so.1",
+    srcs = ["@worker_zlib//:sources"],
+    additional_linker_inputs = ["@worker_zlib//:zlib.map"],
+    copts = ["-DHAVE_UNISTD_H", "-DZ_HAVE_UNISTD_H"],
+    linkopts = ["-Wl,-soname,libz.so.1", "-Wl,--version-script=$(location @worker_zlib//:zlib.map)"],
+    linkshared = True,
+    linkstatic = True,
+)
+
+pkg_tar(
+    name = "numerical_runtime",
+    files = {
+        ":libz.so.1": "usr/lib/libz.so.1",
+        "@worker_zlib//:LICENSE": "usr/share/licenses/zlib/LICENSE",
+    },
+    mode = "0644",
+)
+
+worker("economics_proposal", "economics", "proposal", None)
 worker("law_proposal", "law", "proposal", "galadril-plugin-law-proposal")
 worker("administrative_proposal", "contentieux_administratif", "proposal", "galadril-plugin-contentieux-administratif-proposal")
 worker("utils_proposal", "utils", "proposal", "galadril-plugin-utils-proposal")
@@ -176,3 +207,23 @@ filegroup(
 )
 
 exports_files(["sdk/SHA256SUMS"], visibility = ["//qualification/jvm:__pkg__"])
+
+filegroup(
+    name = "abm_qualification_files",
+    srcs = glob(["plugins/economics/src/galadril_plugins/economics/abm/*.jl"]) + ["//qualification/abm:scripts"],
+    visibility = ["//qualification/julia:__pkg__"],
+)
+
+filegroup(
+    name = "dsge_qualification_files",
+    srcs = glob(["plugins/economics/src/galadril_plugins/economics/dsge/julia/*.jl"]),
+    visibility = ["//qualification/julia:__pkg__"],
+)
+
+py_library(
+    name = "energy_primitives",
+    testonly = True,
+    srcs = glob(["plugins/economics/src/galadril_plugins/economics/energy/*.py"], exclude = ["plugins/economics/src/galadril_plugins/economics/energy/proposals.py"]),
+    imports = ["plugins/economics/src"],
+    visibility = ["//qualification/gecon:__pkg__"],
+)

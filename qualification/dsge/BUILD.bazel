@@ -1,0 +1,31 @@
+load("@rules_python//python:defs.bzl", "py_library", "py_test")
+
+py_test(
+    name = "frbny_replication",
+    srcs = ["frbny_replication.py"],
+    args = [
+        "$(location @frbny_transition//file)",
+        "$(location @frbny_measurement//file)",
+    ],
+    data = [
+        "@frbny_transition//file",
+        "@frbny_measurement//file",
+    ],
+    deps = [
+        "//:economics",
+        "@pip//numpy",
+    ],
+)
+
+py_library(
+    name = "frbny_gensys",
+    srcs = ["frbny_gensys.py"],
+    imports = ["."],
+    visibility = ["//qualification/julia:__pkg__"],
+)
+
+py_test(
+    name = "test_frbny_gensys",
+    srcs = ["test_frbny_gensys.py"],
+    deps = [":frbny_gensys"],
+)

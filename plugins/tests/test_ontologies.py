@@ -24,7 +24,11 @@ class Packages(unittest.TestCase):
         self,
     ) -> None:
         packages = PluginRegistry.discover().ontology_packages()
-        self.assertEqual(len(packages), 10)
+        self.assertEqual(len(packages), 11)
+        self.assertIn(
+            "economics.macro",
+            {json_at(p, "id", expected=str) for p in packages},
+        )
         for package in packages:
             with self.subTest(package=package["id"]):
                 self.assertNotIn("ontologies", package)
