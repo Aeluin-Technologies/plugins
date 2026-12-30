@@ -52,12 +52,8 @@ fi
 
 # Give Trivy exactly one platform manifest even with a nested multi-platform index.
 scan() {
-    local arch=$1 view="$private/view" report
-    mkdir -p "$view"
-    cp "$layout/oci-layout" "$view/"
-    ln -sfn "$PWD/$layout/blobs" "$view/blobs"
-    jq -e --arg arch "$arch" '.manifests |= map(select(.platform.architecture == $arch)) |
-        select((.manifests|length) == 1)' "$list" > "$view/index.json"
+    local arch=$1 view report
+    view=$(bash build/release/platform-view.sh "$layout" "$list" "$arch" "$private")
     report="$audit/$role-$arch"
     trivy image --platform "linux/$arch" --input "$view" --format cyclonedx --output "$report.cdx.json"
     jq -e '.components | length > 0' "$report.cdx.json" >/dev/null
