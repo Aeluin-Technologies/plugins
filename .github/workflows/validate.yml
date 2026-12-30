@@ -1,69 +1,327 @@
-name: Validate official distributions
+name: Qualify and publish official distributions
 on:
-  pull_request:
   push:
     branches: [main]
-  workflow_dispatch:
-  workflow_call:
-    secrets:
-      BUILDBUDDY_ORG_API_KEY:
-        required: true
+  repository_dispatch:
+    types: [promote-plugin]
 
 permissions:
   contents: read
 
 jobs:
-  contracts:
+  lint:
+    name: Lint & Formatting
+    if: github.repository_id == '1509385407' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    environment: plugin-ci
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: bazel-contrib/setup-bazel@c5acdfb288317d0b5c0bbd7a396a3dc868bb0f86
+      - run: python3 -m pip install uv==0.13.10
+      - run: bash build/quality/qualify.sh lint
+        env:
+          BUILDBUDDY_API_KEY: ${{ secrets.BUILDBUDDY_ORG_API_KEY }}
+
+  types:
+    name: Type Checking
+    if: github.repository_id == '1509385407' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: plugin-ci
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: bazel-contrib/setup-bazel@c5acdfb288317d0b5c0bbd7a396a3dc868bb0f86
+      - run: python3 -m pip install uv==0.13.10
+      - run: bash build/quality/qualify.sh types
+        env:
+          BUILDBUDDY_API_KEY: ${{ secrets.BUILDBUDDY_ORG_API_KEY }}
+
+  tests:
+    name: Unit & Integration Tests
+    if: github.repository_id == '1509385407' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: plugin-ci
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: bazel-contrib/setup-bazel@c5acdfb288317d0b5c0bbd7a396a3dc868bb0f86
+      - run: python3 -m pip install uv==0.13.10
+      - run: bash build/quality/qualify.sh tests
+        env:
+          BUILDBUDDY_API_KEY: ${{ secrets.BUILDBUDDY_ORG_API_KEY }}
+
+  sdk:
+    name: SDK Conformance
+    if: github.repository_id == '1509385407' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: plugin-ci
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: bazel-contrib/setup-bazel@c5acdfb288317d0b5c0bbd7a396a3dc868bb0f86
+      - run: python3 -m pip install uv==0.13.10
+      - run: bash build/quality/qualify.sh sdk
+        env:
+          BUILDBUDDY_API_KEY: ${{ secrets.BUILDBUDDY_ORG_API_KEY }}
+
+  coverage:
+    name: Coverage & CRAP
+    if: github.repository_id == '1509385407' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: plugin-ci
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: bazel-contrib/setup-bazel@c5acdfb288317d0b5c0bbd7a396a3dc868bb0f86
+      - run: python3 -m pip install uv==0.13.10
+      - run: bash build/quality/qualify.sh coverage
+        env:
+          BUILDBUDDY_API_KEY: ${{ secrets.BUILDBUDDY_ORG_API_KEY }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: coverage-${{ github.sha }}
+          path: dist/quality/
+          overwrite: true
+          if-no-files-found: error
+
+  mutations:
+    name: Mutation Testing
+    if: github.repository_id == '1509385407' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: plugin-ci
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
           persist-credentials: false
           fetch-depth: 0
       - uses: bazel-contrib/setup-bazel@c5acdfb288317d0b5c0bbd7a396a3dc868bb0f86
       - run: python3 -m pip install uv==0.13.10
-      - name: Run remote contracts, coverage and mutation probes
+      - run: bash build/quality/qualify.sh mutations
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ github.event.before }}
           BUILDBUDDY_API_KEY: ${{ secrets.BUILDBUDDY_ORG_API_KEY }}
-        run: bash build/quality/qualify.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: quality-${{ github.sha }}
+          name: mutations-${{ github.sha }}
           path: dist/quality/
+          overwrite: true
           if-no-files-found: error
-  packages:
+
+  security:
+    name: Security, Licenses & SBOM
+    if: github.repository_id == '1509385407' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    environment: plugin-ci
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
           fetch-depth: 0
       - run: python3 -m pip install uv==0.13.10
-      - run: uv sync --locked --no-editable
-      - run: uv run --no-sync python -m unittest discover -s plugins/tests
       - uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567
         with:
           version: v0.77.0
-      - name: Build affected wheels and their dependencies
+      - run: bash build/quality/qualify.sh security
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          set -euo pipefail
-          selection=$(uv run --no-sync python build/quality/gate.py)
-          status=0
-          for plugin in $selection; do
-            uv build --wheel --no-sources --out-dir dist "plugins/$plugin"
-            bash build/release/scan.sh "$plugin" dist || status=1
-          done
-          sha256sum dist/*.whl
-          exit "$status"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+          BASE_SHA: ${{ github.event.before }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: distribution-audit-${{ github.sha }}
+          name: security-${{ github.sha }}
           path: dist/*.json
+          overwrite: true
           if-no-files-found: error
+
+  oci:
+    name: OCI Build & Verification
+    if: github.repository_id == '1509385407' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: plugin-ci
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: bazel-contrib/setup-bazel@c5acdfb288317d0b5c0bbd7a396a3dc868bb0f86
+      - run: python3 -m pip install uv==0.13.10
+      - uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567
+        with:
+          version: v0.77.0
+      - run: bash build/quality/qualify.sh oci
+        env:
+          BUILDBUDDY_API_KEY: ${{ secrets.BUILDBUDDY_ORG_API_KEY }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: oci-${{ github.sha }}
+          path: dist/oci/
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 3
+
+  publish:
+    name: Publish signed images by SHA
+    if: github.repository_id == '1509385407' && github.ref == 'refs/heads/main' && github.event_name == 'push'
+    needs: [lint, types, tests, sdk, coverage, mutations, security, oci]
+    runs-on: ubuntu-latest
+    environment: plugin-images
+    concurrency:
+      group: publish-${{ github.sha }}
+      cancel-in-progress: false
+    timeout-minutes: 75
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: oci-${{ github.sha }}
+          path: dist/oci
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
+        with:
+          cosign-release: 'v3.1.7'
+      - name: Authenticate Crane with this job's GHCR token
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash build/release/registry.sh
+      - name: Verify the complete build and prepare the public image inventory
+        run: |
+          (cd dist/oci && sha256sum --strict --quiet -c SHA256SUMS)
+          cp -R dist/oci/audit dist/release
+          (cd dist/release && sha256sum -- * > SHA256SUMS)
+      - name: Sign the complete inventory
+        working-directory: dist/release
+        run: |
+          sha256sum -c SHA256SUMS
+          cosign sign-blob --yes --bundle SHA256SUMS.sigstore.json SHA256SUMS
+          cosign verify-blob --bundle SHA256SUMS.sigstore.json \
+            --certificate-identity "$GITHUB_SERVER_URL/$GITHUB_WORKFLOW_REF" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com SHA256SUMS
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        id: provenance
+        with:
+          subject-checksums: dist/release/SHA256SUMS
+      - name: Publish, sign and verify each qualified index
+        env:
+          PROVENANCE: ${{ steps.provenance.outputs.bundle-path }}
+        run: |
+          set -euo pipefail
+          cp "$PROVENANCE" dist/release/provenance.jsonl
+          (cd dist/release && sha256sum -c SHA256SUMS)
+          bash build/release/images.sh publish
+          cat dist/release/images.tsv >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: signed-inventory-${{ github.sha }}
+          path: dist/release/
+          overwrite: true
+          if-no-files-found: error
+
+  release:
+    name: Promote signed plugin version
+    if: github.repository_id == '1509385407' && github.ref == 'refs/heads/main' && github.event_name == 'repository_dispatch'
+    needs: [lint, types, tests, sdk, coverage, mutations, security, oci]
+    runs-on: ubuntu-latest
+    environment: plugin-releases
+    concurrency:
+      group: release-${{ github.sha }}
+      cancel-in-progress: false
+    timeout-minutes: 75
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    env:
+      REQUESTED_TAG: ${{ github.event.client_payload.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Require immutable releases and immutable version tags
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_SETTINGS_READ }}
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/immutable-releases" --jq .enabled)" = true
+          gh api "repos/$GITHUB_REPOSITORY/rulesets/30854001" |
+            jq -e '.enforcement == "active" and .target == "tag" and
+              .conditions.ref_name == {"include":["refs/tags/*/v*"],"exclude":[]} and
+              .bypass_actors == [] and ([.rules[].type] | sort == ["deletion","update"])'
+      - run: python3 -m pip install uv==0.13.10
+      - run: uv sync --locked --no-editable
+      - name: Verify the signed tag against the current main revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash build/release/tag.sh
+      - uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567
+        with:
+          version: v0.77.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: oci-${{ github.sha }}
+          path: dist/oci
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
+        with:
+          cosign-release: 'v3.1.7'
+      - name: Authenticate Crane with this job's GHCR token
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash build/release/registry.sh
+      - name: Verify wheel and collect the signed SHA images
+        run: bash build/release/prepare.sh "$PLUGIN" "$VERSION"
+      - name: Sign the complete inventory
+        working-directory: dist/release
+        run: |
+          sha256sum -c SHA256SUMS
+          cosign sign-blob --yes --bundle SHA256SUMS.sigstore.json SHA256SUMS
+          cosign verify-blob --bundle SHA256SUMS.sigstore.json \
+            --certificate-identity "$GITHUB_SERVER_URL/$GITHUB_WORKFLOW_REF" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com SHA256SUMS
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        id: provenance
+        with:
+          subject-checksums: dist/release/SHA256SUMS
+      - name: Promote the reviewed digests and publish an immutable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROVENANCE: ${{ steps.provenance.outputs.bundle-path }}
+        run: |
+          set -euo pipefail
+          cp "$PROVENANCE" dist/release/provenance.jsonl
+          (cd dist/release && sha256sum -c SHA256SUMS)
+          bash build/release/tag.sh
+          bash build/release/images.sh promote
+          gh release create "$REQUESTED_TAG" --verify-tag --title "$PLUGIN $VERSION" --generate-notes dist/release/*

@@ -9,7 +9,7 @@ mkdir "$out"
 uv build --wheel --no-sources --out-dir "$out" "plugins/$plugin"
 .venv/bin/python build/quality/distribution.py verify "$plugin" "$out" "$version"
 bash build/release/scan.sh "$plugin" "$out"
-bash build/release/images.sh "$plugin" "$out" prepare
+bash build/release/images.sh collect
 if [[ -d plugins/$plugin/deploy ]]; then
     git archive --format=tar.gz --output="$out/$plugin-deployment.tar.gz" HEAD "plugins/$plugin/deploy" "plugins/$plugin/src"
 fi

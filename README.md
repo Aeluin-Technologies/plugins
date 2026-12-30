@@ -39,7 +39,7 @@ The approval scripts in each applicable project consume operator-supplied
 image digests. They emit proposals for review. The Utils Kustomize component
 requires the operator's platform base and a digest override for its worker.
 The deployment examples and historical instructions in package resources are
-not qualified for production. Live deployment and signed publication remain pending.
+not qualified for production. Published images do not constitute a live deployment.
 Do not replace an installed release or enable any tenant from this checkout.
 
 ## Utils opening tracker
@@ -74,11 +74,25 @@ resources and uses the pinned Law release without a dedicated worker.
 
 ## Qualification
 
-Run `bash build/quality/qualify.sh` in a clean Linux checkout with Bazelisk,
-uv 0.13.10 and a masked `BUILDBUDDY_API_KEY`. Optional `BASE_SHA` selects
-changed distributions, their consumers and required providers for wheel builds
-and mutation probes. Changes to shared resources select every distribution.
-Host contracts, inventories, Rust checks and source coverage always run in full.
+GitHub Actions runs only on `main` in Aeluin-Technologies/plugins. No PR,
+fork, tag push, alternate branch or workflow dispatch runs this pipeline.
+The repository ID and ref are checked on each job. Configure the GitHub
+environments `plugin-ci`, `plugin-images` and `plugin-releases` with exactly
+one deployment policy of type branch matching `main`. Restrict write access
+to trusted maintainers. Environment policies do not restrict access to
+organization secrets in unrelated workflows.
+
+Review changes before merging with actionlint, ShellCheck and
+`uv run --locked python .github/tests/workflow_policy.py`. The latter only
+examines workflow definitions. Never dispatch the pipeline from a PR.
+
+Eight independent read-only jobs run lint and Rust checks, static typing,
+unit and integration tests, SDK conformance, coverage and CRAP, mutations,
+dependency and license audits with SBOMs, and OCI qualification. Bazel runs
+remotely on BuildBuddy. On pushes the previous main SHA selects affected
+wheels and mutation probes including consumers and providers. Shared changes
+and release requests select all distributions. Tests, coverage, SDK checks
+and both Linux architectures for all six OCI indexes run in full.
 
 Coverage uses the pinned Crapper grammar and the same metric and LCOV logic
 as the host. The receipt binds Bazel's invocation, the source fingerprint
@@ -95,14 +109,33 @@ This small suite measures those invariants only.
 
 ## Publishing
 
-A release starts from an annotated, verified, protected tag such as
-`law/v0.5.0` at a commit already on main. The release workflow checks that the
-package, embedded manifest, RECORD and source bytes agree. Every release runs
-full qualification. Trivy inventories the installed dependency closure and
-both architectures of each applicable image. High and critical vulnerability
-or license findings block publication.
+A push to main publishes all six images to GHCR only after all eight jobs
+pass. The publishing job consumes the checksummed layouts from its own run.
+It uses the ephemeral GitHub token and keyless Cosign signatures. It adds
+the full 40-character commit SHA as a tag and checks the remote digest.
+Conflicting tags fail. Use the signed inventory artifact for digest pins,
+CycloneDX reports, provenance and source revision. No floating tag is used.
 
-Configure tag protection, required reviewers for the `plugin-releases`
+A versioned release requires an existing annotated, signed and GitHub-verified
+tag such as `law/v0.5.0` pointing to the current main SHA. The tag is data,
+never a workflow ref. After SHA publication, a maintainer can request promotion
+through a repository event on the default branch. For example, to request
+that exact signed Law version, run the following command.
+
+```sh
+gh api repos/Aeluin-Technologies/plugins/dispatches -f event_type=promote-plugin \
+  -F 'client_payload[tag]=law/v0.5.0'
+```
+
+All checks run again before approval. The release job verifies the signed
+tag and the manifest version, checks the SHA image signatures against the
+push workflow and commit, and compares their digests with fresh qualification.
+It only adds a version tag to the selected existing digests. A missing image,
+a different digest or an unverified signature blocks promotion. The court
+distribution has no images. High and critical vulnerability or license findings
+block publication.
+
+Configure tag protection (ruleset 30854001 for `*/v*`), required reviewers for the `plugin-releases`
 environment, immutable GitHub releases and a narrowly scoped administration
 read token in that environment as `RELEASE_SETTINGS_READ`. The latter reads
 the repository's immutable releases setting. The workflow fails closed when

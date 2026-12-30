@@ -1,0 +1,77 @@
+"""Verify the Actions trust boundary without invoking Actions or any build."""
+
+from pathlib import Path
+from unittest import TestCase, main
+
+import yaml
+from pydantic import BaseModel, Field
+
+
+class Job(BaseModel):
+    guard: str = Field(alias="if", default="")
+    permissions: dict[str, str] = {}
+    needs: list[str] = []
+    environment: str = ""
+
+
+class Pipeline(BaseModel):
+    events: dict[str, dict[str, list[str]] | None] = Field(alias="on")
+    permissions: dict[str, str]
+    jobs: dict[str, Job]
+
+
+class WorkflowPolicy(TestCase):
+    def test_only_main_can_qualify_or_publish(self) -> None:
+        directory = Path(".github/workflows")
+        paths = sorted(directory.glob("*.y*ml"))
+        self.assertEqual(paths, [directory / "validate.yml"])
+        source = paths[0].read_text()
+        pipeline = Pipeline.model_validate(
+            yaml.load(source, Loader=yaml.BaseLoader)
+        )
+        self.assertEqual(
+            pipeline.events,
+            {
+                "push": {"branches": ["main"]},
+                "repository_dispatch": {"types": ["promote-plugin"]},
+            },
+        )
+        self.assertEqual(pipeline.permissions, {"contents": "read"})
+        checks = {
+            "lint",
+            "types",
+            "tests",
+            "sdk",
+            "coverage",
+            "mutations",
+            "security",
+            "oci",
+        }
+        self.assertEqual(set(pipeline.jobs), checks | {"publish", "release"})
+        for name, job in pipeline.jobs.items():
+            self.assertIn("github.ref == 'refs/heads/main'", job.guard)
+            self.assertIn("github.repository_id == '1509385407'", job.guard)
+            self.assertNotIn("||", job.guard)
+            if name in checks:
+                self.assertFalse(job.permissions)
+                self.assertEqual(job.environment, "plugin-ci")
+                continue
+            self.assertEqual(set(job.needs), checks)
+            self.assertEqual(job.permissions["packages"], "write")
+            self.assertEqual(job.permissions["id-token"], "write")
+            if name == "publish":
+                self.assertIn("github.event_name == 'push'", job.guard)
+                self.assertEqual(job.environment, "plugin-images")
+                self.assertEqual(job.permissions["contents"], "read")
+            else:
+                self.assertIn(
+                    "github.event_name == 'repository_dispatch'", job.guard
+                )
+                self.assertEqual(job.environment, "plugin-releases")
+        self.assertNotIn("secrets: inherit", source)
+        self.assertNotIn("continue-on-error", source)
+        self.assertNotIn("always() &&", source)
+
+
+if __name__ == "__main__":
+    main()
