@@ -6,6 +6,7 @@ _OFFLINE = ["manual", "block-network"]
 
 py_library(
     name = "runtime",
+    visibility = ["//qualification/calibration:__pkg__"],
     testonly = True,
     srcs = ["runtime.py"],
     imports = ["."],

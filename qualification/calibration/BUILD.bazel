@@ -1,0 +1,24 @@
+load("@rules_python//python:defs.bzl", "py_test")
+
+py_test(
+    name = "replay",
+    size = "large",
+    srcs = ["replay.py"],
+    args = [
+        "$(rootpath @julia_linux_x86_64//file)",
+        "$(rootpath :replay.jl)",
+        "$(rootpaths @julia_beforeit//:archives)",
+    ],
+    data = [
+        "allocation.jl",
+        "checks.jl",
+        "replay.jl",
+        "source.jl",
+        "source.tsv",
+        "@julia_beforeit//:archives",
+        "@julia_linux_x86_64//file",
+    ],
+    tags = ["manual", "block-network"],
+    target_compatible_with = ["@platforms//cpu:x86_64", "@platforms//os:linux"],
+    deps = ["//qualification/julia:runtime"],
+)

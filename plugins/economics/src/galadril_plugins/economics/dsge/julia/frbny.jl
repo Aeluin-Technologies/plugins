@@ -1,7 +1,7 @@
 # Offline DSGE.jl qualification in the pinned package directory only.
 import DSGE
 using SHA: sha256
-using LinearAlgebra: eigvals
+using LinearAlgebra: diag, eigvals
 
 """Compare each coefficient to the corresponding pinned reference layout."""
 function compare_fixture(file, digest, fields)
@@ -15,6 +15,45 @@ function compare_fixture(file, digest, fields)
             all(isapprox.(value, expected; atol=1e-8, rtol=1e-8)) || error("divergent $name")
             println("matrix\t", name, '\t', maximum(abs, value - expected))
         end
+    end
+end
+
+"""Emit measurement moments, requiring exact conditioning for the two observed rates."""
+function moments(quarter, center, covariance, obs, rates)
+    variance = diag(obs[:ZZ] * covariance * obs[:ZZ]' + obs[:EE])
+    if quarter <= length(rates)
+        abs(center[6] - rates[quarter]) <= 1e-8 || error("filtered rate mismatch")
+        abs(variance[6]) < 1e-12 || error("nonzero observed variance")
+        variance[6] = 0.0
+    end
+    all(isfinite, center) && all(isfinite, variance) && minimum(variance) >= 0 ||
+        error("invalid measurement distribution")
+    println("mean\t", quarter, '\t', join(center, '\t'))
+    println("sd\t", quarter, '\t', join(sqrt.(variance), '\t'))
+end
+
+"""Filter two rate observations, then propagate the conditional Gaussian law."""
+function predict(transition, impact, constant, obs)
+    rates = [1.15, 1.08]
+    data = fill(NaN, 19, 2)
+    data[6, :] = rates
+    likelihood, _, _, states, covariances, _, _, last_state, covariance =
+        DSGE.StateSpaceRoutines.kalman_filter(
+            data, transition, impact, constant, obs[:QQ], obs[:ZZ], obs[:DD], obs[:EE],
+            zeros(84), zeros(84, 84))
+    all(isfinite, likelihood) || error("invalid innovation score")
+    println("loglh\t", join(likelihood, '\t'))
+    for t in 1:2
+        center = obs[:DD] + obs[:ZZ] * states[:, t]
+        moments(t, center, covariances[:, :, t], obs, rates)
+    end
+
+    system = DSGE.System(DSGE.Transition(transition, impact, constant), obs)
+    _, forecast, _, _ = DSGE.forecast(system, last_state, zeros(24, 18))
+    innovation = impact * obs[:QQ] * impact'
+    for step in 1:18
+        covariance = transition * covariance * transition' + innovation
+        moments(step + 2, forecast[:, step], covariance, obs, rates)
     end
 end
 
@@ -34,6 +73,7 @@ function replicate()
                     (String(key) => obs[key] for key in (:ZZ, :QQ, :DD, :EE)))
     idx = model.exogenous_shocks[:rm_sh]
     idx == 7 && model.observables[:obs_nominalrate] == 6 || error("unexpected index")
+    predict(transition, impact, constant, obs)
     state = impact[:, idx] * sqrt(obs[:QQ][idx, idx])
     for quarter in 1:20
         println("ss10\t", quarter, '\t', join(obs[:ZZ] * state, '\t'))

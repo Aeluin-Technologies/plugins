@@ -313,7 +313,7 @@ the base and numerical wheel notices separately before any distribution.
 On the reviewed macOS arm64 installation (CPython 3.13),
 `build/release/scan.sh economics` with Trivy 0.76.2 produced a CycloneDX
 inventory of 19 components. The Economics wheel SHA-256 was
-`2559444c11b9bf8a0a224a98128eeea079d3c873716f143abb39ce88c1f63294`.
+`da28a579360fb53f9c22056d938630c23936a4650d3e261849821eb86dd008b7`.
 The scan reported zero vulnerability records and **failed** the release
 gate on four HIGH license matches. Each of the following files matched
 both GPL-3.0 and GPL-3.0-with-GCC-exception.

@@ -76,6 +76,12 @@ establish who acquired them, when they were first public or which uses are lawfu
 | [Energy](src/galadril_plugins/economics/energy/README.md) and [households](src/galadril_plugins/economics/heterogeneity/README.md) | The energy extension changes equilibrium equations. The synthetic fiscal provision has a reviewed interpretation and exclusions. Incompatible tax bases preclude a three-way comparison. |
 | [BeforeIT](src/galadril_plugins/economics/abm/README.md) and [production networks](src/galadril_plugins/economics/networks/README.md) | Report scale sensitivity, accounting failures and missed contractions. Keep fixed-coefficient propagation separate from longer-run stock and cohort simulations. |
 
+The [compiled production experiment](../../qualification/composition/README.md)
+checks 8,500 equations. The [French energy holdout](../../qualification/energy/README.md)
+rejects adoption. Read the [two-sector HANK study](src/galadril_plugins/economics/heterogeneity/sectors.md)
+for distributional sensitivity and the [national calibration review](../../qualification/calibration/README.md)
+for the scope of the source and imputation checks.
+
 ## Prospective rule for aggregate GDP
 
 Use only a complete quarterly chain-linked volume series for one territory from
