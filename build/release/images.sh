@@ -41,7 +41,7 @@ declare -A repositories=(
     [administrative_mcp]=galadril-plugin-contentieux-administratif-mcp
     [utils_proposal]=galadril-plugin-utils-proposal
     [utils_service]=galadril-plugin-utils
-    [tracker]=galadril-utils-email-tracker
+    [tracker]=galadril-plugin-utils-email-tracker
 )
 private=$(mktemp -d)
 trap 'rm -rf "$private"' EXIT

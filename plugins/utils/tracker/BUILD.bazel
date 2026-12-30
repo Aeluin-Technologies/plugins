@@ -57,7 +57,7 @@ oci_image_index(
 oci_push(
     name = "push",
     image = ":images",
-    repository = "ghcr.io/aeluin-technologies/galadril-utils-email-tracker",
+    repository = "ghcr.io/aeluin-technologies/galadril-plugin-utils-email-tracker",
     visibility = ["//visibility:public"],
 )
 
