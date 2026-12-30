@@ -785,26 +785,38 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
             await reviewed_pleading(self.store, preview, self.bindings)
 
     def test_scoped_print_references_and_dates(self) -> None:
-        from datetime import date
-
         from galadril_plugins.contentieux_administratif.pleadings.details import (
-            _sentence,
+            chronology,
             print_paragraphs,
         )
 
-        day = date(2025, 1, 4)
+        def dated(description: str) -> str:
+            entry = record(
+                40,
+                "TimelineEntry",
+                occurred_on="2025-01-04",
+                description=description,
+            )
+            body = InstanceBody(
+                fields=entry.body.fields, documents=(f"{11:032x}",)
+            )
+            return chronology(
+                (entry.model_copy(update={"body": body}),),
+                (record(11, "Exhibit", number="2"),),
+            )
+
         for sentence in (
             "Le 4 janvier, elle agit.",
             "Réunie le 4 janvier, elle vote.",
         ):
-            self.assertEqual(_sentence(sentence, day), sentence)
+            self.assertEqual(dated(sentence), "2|" + sentence)
         self.assertEqual(
-            _sentence("Le 4 janvier 2024, elle agit.", day),
-            "Le 4 janvier 2025, le 4 janvier 2024, elle agit.",
+            dated("Le 4 janvier 2024, elle agit."),
+            "2|Le 4 janvier 2025, le 4 janvier 2024, elle agit.",
         )
         self.assertEqual(
-            _sentence("Réunie en séance, elle vote.", day),
-            "Le 4 janvier 2025, réunie en séance, elle vote.",
+            dated("Réunie en séance, elle vote."),
+            "2|Le 4 janvier 2025, réunie en séance, elle vote.",
         )
         labels = {"art. R. 10 du CJA": "LEGIARTI000000000123"}
         text = print_paragraphs(
@@ -820,6 +832,17 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
             "||Q|(art. R. 10 du CJA)||",
         )
         self.assertIn("||N|LEGIARTI000000000123|art. R. 10 du CJA||", text)
+        long_quote = "Le rapport en atteste. " * 16
+        self.assertEqual(
+            print_paragraphs(f"« {long_quote} » [piece:2:4]", labels, {"2"}),
+            f"||C|2|4|{long_quote.strip()}||",
+        )
+        self.assertEqual(
+            print_paragraphs(f"« {long_quote} » [piece:2]", labels, {"2"}),
+            f"||C|2|-|{long_quote.strip()}||",
+        )
+        with self.assertRaises(ValueError):
+            print_paragraphs(f"« {long_quote} » [piece:3:4]", labels, {"2"})
         combined = print_paragraphs(
             "(art. R. 10 du CJA) (art. R. 11 du CJA)",
             {**labels, "art. R. 11 du CJA": "LEGIARTI000000000124"},

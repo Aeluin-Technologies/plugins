@@ -180,6 +180,49 @@ class RenderTest(unittest.TestCase):
             )
             self.assertNotIn("ra-piece-", objects)
 
+    def test_projection_calls_semantic_commands_and_scopes_compact_labels(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            result = _render(
+                root,
+                r"""
+\NatureActe{requete}
+\let\OldArret\Arret
+\let\OldNorme\Norme
+\let\OldCitation\CitationPiece
+\def\Arret{\textbf{GOLCASE}\OldArret}
+\def\Norme{\textbf{GOLNORM}\OldNorme}
+\def\CitationPiece{\textbf{GOLPROOF}\OldCitation}
+\begin{document}
+\ChargerPiecesGOL{1. Rapport du service}
+\EnteteDocument
+\Discussion
+\DiscussionGOL{Selon ||N|LEGIARTI000006449326|art. L. 521-1|| et ||N|LEGIARTI000006449326|art. L. 521-1 du CJA||.
+\par (||A|CETATEXT000008206147|CE, 6 février 2004, n° 240560||).
+\par ||C|1|4|Extrait reproduit sans modification.||}
+\end{document}""",
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            text = _text(root)
+            self.assertEqual(text.count("GOLNORM"), 2)
+            self.assertEqual(text.count("GOLCASE"), 1)
+            self.assertEqual(text.count("GOLPROOF"), 1)
+            self.assertIn(
+                "art. L. 521-1 et art. L. 521-1 du CJA",
+                text.replace("GOLNORM", ""),
+            )
+            self.assertEqual(text.count("6 février 2004"), 1)
+            self.assertIn("Rapport du service (p. 4)", text)
+            self.assertNotIn("||", text)
+            self.assertNotIn("CETATEXT", text)
+            self.assertNotIn("LEGIARTI", text)
+            objects = _read(
+                root, "qpdf", "--json", "--json-key=qpdf", "main.pdf"
+            )
+            self.assertNotIn("ra-piece-", objects)
+
     def test_dated_inventory_and_judgment_links_without_exhibit_links(
         self,
     ) -> None:
@@ -450,6 +493,18 @@ class RenderTest(unittest.TestCase):
             (r"\TitrePDF{\Requerant}", "Invalid identifier"),
             (r"\SujetPDF{\NumeroDossier}", "Invalid identifier"),
             (r"\DateProductionPiece{7}{12 juin 2026}", "Unknown exhibit"),
+            (
+                r"\DeclarerArret*{LEGIARTI000006449326}{CE}",
+                "Invalid identifier",
+            ),
+            (
+                r"\DeclarerNorme*{CETATEXT000008206147}{CJA}",
+                "Invalid identifier",
+            ),
+            (
+                r"\DeclarerNorme*{https://example.org}{CJA}",
+                "Invalid identifier",
+            ),
             (
                 r"\ChargerPiecesGOL{1|2025-02-29. Objet}",
                 "Invalid inventory date",

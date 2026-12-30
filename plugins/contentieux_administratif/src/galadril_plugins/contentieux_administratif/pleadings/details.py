@@ -448,7 +448,19 @@ def print_paragraphs(
         r"\(\|\|N\|(LEGIARTI[0-9]{12})\|art\. ([LRDA]\. [0-9-]+) du \3\|\|\)"
     )
 
+    block = re.compile(r"«([^«»|\n]+)» +" + _LOCATOR.pattern)
+
     def compose(paragraph: str) -> str:
+        # Only a self-contained literal followed by its own locator is
+        # attributed. Inline references never become block quotations.
+        if attributed := block.fullmatch(paragraph):
+            quote, number, page = attributed.groups()
+            inner = quote.strip()
+            if len(inner) > 320:
+                if number not in numbers or "[piece:" in inner:
+                    raise ValueError("Invalid quotation source")
+                return f"||C|{number}|{page or '-'}|{inner}||"
+
         if paragraph.startswith(("[moyen]", "[moyen-nouveau]")):
             if "[piece:" in paragraph or any(
                 key in paragraph for key in mapped

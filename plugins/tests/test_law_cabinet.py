@@ -42,6 +42,7 @@ class Registration(unittest.TestCase):
                     "Hauriou",
                     "Perreux",
                     "Danthony",
+                    "motivation en droit et en fait",
                 ):
                     self.assertIn(marker, corpus)
                 self.assertEqual(

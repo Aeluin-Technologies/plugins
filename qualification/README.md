@@ -79,3 +79,11 @@ wheel and its checksum. Rebuild as for version 4. A preview retains the
 literal filing separately from its printable projection. An incomplete
 initial party description prevents the reviewed vault request. Publication
 of the snapshot neither approves a legal filing nor releases an application.
+
+## Semantic court references
+
+Version 6 binds authorized display labels through local declarations in
+recoursadmin. Long exhibit quotations preserve the source locator. The
+reasoning skill separates formal reasons from substantive grounds.
+Only the administrative wheel and checksum change. Version 5 remains
+available for replaying earlier runs.

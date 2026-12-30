@@ -918,20 +918,20 @@
        {\RefPiece{#2}}
        {\ra@check{\A[1-9][0-9]{0,4}\Z}{#3}\RefPiece[p.~#3]{#2}}
     }
-    {N}{
-      \ra@check{\A LEGIARTI[0-9]{12}\Z}{#2}
-      {\color{LienJurisprudence}\exp_args:Nx \href
-        {https\c_colon_str //www.legifrance.gouv.fr/codes/article_lc/#2}{#3}}
-    }
-    {A}{
-      \ra@check{\A (CETATEXT|JURITEXT)[0-9]{12}\Z}{#2}
-      {\color{LienJurisprudence}
-       \regex_match:nnTF {\A CETATEXT} {#2}
-        {\exp_args:Nx \href{https\c_colon_str //www.legifrance.gouv.fr/ceta/id/#2}{#3}}
-        {\exp_args:Nx \href{https\c_colon_str //www.legifrance.gouv.fr/juri/id/#2}{#3}}}
-    }
+    {N}{\group_begin:\DeclarerNorme*{#2}{#3}\Norme{#2}\group_end:}
+    {A}{\group_begin:\DeclarerArret*{#2}{#3}\Arret{#2}\group_end:}
    }
    {\ClassError{recoursadmin}{Invalid~reference}{Check~the~projection.}}
+ }
+\cs_new_protected:Npn \ra_print_evidence_quote:w C|#1|#2|#3\q_stop
+ {
+  \ra@numeric{#1}
+  \str_if_eq:nnTF {#2}{-}
+    {\begin{citationjuridique}[{\CitationPiece{#1}}]#3\end{citationjuridique}}
+    {
+     \ra@check{\A[1-9][0-9]{0,4}\Z}{#2}
+     \begin{citationjuridique}[{\CitationPiece[p.~#2]{#1}}]#3\end{citationjuridique}
+    }
  }
 \cs_new_protected:Npn \ra_print_quote:w #1|#2\q_stop
  {
@@ -951,9 +951,13 @@
       \regex_match:nnTF {\A [QB]\| .+ \Z} {##2}
        {\ra_print_quote:w ##2\q_stop}
        {
-        \regex_match:nnTF {\A [PNA]\| [A-Z0-9]+ \| [^|]* \Z} {##2}
-         {\ra_print_ref:w ##2\q_stop}
-         {\ClassError{recoursadmin}{Invalid~reference}{Check~the~projection.}}
+        \regex_match:nnTF {\A C\| [0-9]+ \| ([0-9]+|-) \| [^|]+ \Z} {##2}
+         {\ra_print_evidence_quote:w ##2\q_stop}
+         {
+          \regex_match:nnTF {\A [PNA]\| [A-Z0-9]+ \| [^|]* \Z} {##2}
+           {\ra_print_ref:w ##2\q_stop}
+           {\ClassError{recoursadmin}{Invalid~reference}{Check~the~projection.}}
+         }
        }
      }
    }
@@ -1068,7 +1072,19 @@
 
 % Citations remain explicit. Catalogue identifiers build canonical links only.
 \prop_new:N \g_ra_normes_prop
-\NewDocumentCommand{\DeclarerNorme}{mmm O{}}
+% The starred declarations consume a verified identifier and an escaped
+% label. They are local so a coordinated citation may abbreviate its label.
+\NewDocumentCommand{\DeclarerNorme}{s}
+ {\IfBooleanTF{#1}{\ra_gol_norm:nn}{\ra_named_norm:}}
+\cs_new_protected:Npn \ra_gol_norm:nn #1#2
+ {
+  \ra@check{\A LEGIARTI[0-9]{12}\Z}{#1}\ra@required{#2}
+  \prop_if_in:NnT \g_ra_normes_prop {#1}
+    {\ClassError{recoursadmin}{Duplicate~norm}{Use~a~unique~key.}}
+  \prop_put:Nnn \g_ra_normes_prop {#1}
+    {{\color{LienJurisprudence}\exp_args:Nx \href{https\c_colon_str //www.legifrance.gouv.fr/codes/article_lc/#1}{#2}}}
+ }
+\NewDocumentCommand{\ra_named_norm:}{mmm O{}}
  {
   \ra@key{#1}\ra@required{#2}\ra@required{#3}
   \prop_if_in:NnT \g_ra_normes_prop {#1}
@@ -1119,9 +1135,16 @@
    fonds / ceta .code:n = {\tl_set:Nn \l_ra_arret_fonds_tl {ceta}},
    fonds / juri .code:n = {\tl_set:Nn \l_ra_arret_fonds_tl {juri}},
  }
+\prg_new_conditional:Npnn \ra_case_known:n #1 {T,TF}
+ {
+  \bool_lazy_or:nnTF
+   {\prop_if_in_p:Nn \g_ra_arrets_prop {#1/juridiction}}
+   {\prop_if_in_p:Nn \g_ra_arrets_prop {#1/label}}
+   {\prg_return_true:}{\prg_return_false:}
+ }
 \cs_new_protected:Npn \ra_arret_enregistrer:nnnnn #1#2#3#4#5
  {
-  \prop_if_in:NnTF \g_ra_arrets_prop {#1/juridiction}
+  \ra_case_known:nTF {#1}
    {\ClassError{recoursadmin}{Arret~`#1'~deja~declare}{Chaque~cle~doit~etre~unique.}}
    {
     \tl_clear:N \l_ra_arret_titre_tl
@@ -1196,11 +1219,29 @@
     \prop_gput:NnV \g_ra_arrets_prop {#1/url} \l_ra_arret_url_tl
    }
  }
-\NewDocumentCommand{\DeclarerArret}{mmmm O{}}
+\NewDocumentCommand{\DeclarerArret}{s}
+ {\IfBooleanTF{#1}{\ra_gol_case:nn}{\ra_named_case:}}
+\cs_new_protected:Npn \ra_gol_case:nn #1#2
+ {
+  \ra@check{\A (CETATEXT|JURITEXT)[0-9]{12}\Z}{#1}\ra@required{#2}
+  \ra_case_known:nT {#1}
+    {\ClassError{recoursadmin}{Duplicate~case}{Use~a~unique~key.}}
+  \prop_put:Nnn \g_ra_arrets_prop {#1/label}{#2}
+  \regex_match:nnTF {\A CETATEXT} {#1}
+   {\prop_put:Nnn \g_ra_arrets_prop {#1/url}{https\c_colon_str //www.legifrance.gouv.fr/ceta/id/#1}}
+   {\prop_put:Nnn \g_ra_arrets_prop {#1/url}{https\c_colon_str //www.legifrance.gouv.fr/juri/id/#1}}
+ }
+\NewDocumentCommand{\ra_named_case:}{mmmm O{}}
  {\ra_arret_enregistrer:nnnnn {#1}{#2}{#3}{#4}{#5}}
 \cs_new:Npn \ra_arret_valeur:nn #1#2
  {\prop_item:Nn \g_ra_arrets_prop {#1/#2}}
 \cs_new_protected:Npn \ra_arret_reference:nn #1#2
+ {
+  \prop_if_in:NnTF \g_ra_arrets_prop {#1/label}
+    {{\color{LienJurisprudence}\ra_arret_lien:nnn {#1}{\ra_arret_valeur:nn {#1}{label}}{#2}}}
+    {\ra_named_reference:nn {#1}{#2}}
+ }
+\cs_new_protected:Npn \ra_named_reference:nn #1#2
  {
   \ra_arret_valeur:nn {#1}{juridiction},~
   \ra_arret_valeur:nn {#1}{date},~
@@ -1224,7 +1265,7 @@
  }
 \cs_new_protected:Npn \ra_arret_afficher:nnnn #1#2#3#4
  {
-  \prop_if_in:NnTF \g_ra_arrets_prop {#1/juridiction}
+  \ra_case_known:nTF {#1}
    {
     \str_if_eq:nnT {#4}{parenthese} {\textup{(}}
     \ra_arret_reference:nn {#1}{#3}
