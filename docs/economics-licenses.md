@@ -307,3 +307,23 @@ uses unmodified C sources and includes the archive's zlib license at
 `/usr/share/licenses/zlib/LICENSE`. Preserve the source notice and identify
 any future alterations. This layer belongs only to the container. Review
 the base and numerical wheel notices separately before any distribution.
+
+### Local distribution scan
+
+On the reviewed macOS arm64 installation (CPython 3.13),
+`build/release/scan.sh economics` with Trivy 0.76.2 produced a CycloneDX
+inventory of 19 components. The Economics wheel SHA-256 was
+`2559444c11b9bf8a0a224a98128eeea079d3c873716f143abb39ce88c1f63294`.
+The scan reported zero vulnerability records and **failed** the release
+gate on four HIGH license matches. Each of the following files matched
+both GPL-3.0 and GPL-3.0-with-GCC-exception.
+
+* `numpy-2.5.4.dist-info/licenses/LICENSE.txt`
+* `scipy-1.18.1.dist-info/LICENSE.txt`
+
+Both notices include the GCC runtime section and exception text. The
+scanner classifies text in those files. That observation alone does not
+resolve the terms of a combined work. Keep the existing threshold, preserve
+the notices and obtain a binary-specific review before considering release.
+Repeat the scan for each Linux target and container. This result cannot
+qualify those distributions or the separate Julia research profiles.

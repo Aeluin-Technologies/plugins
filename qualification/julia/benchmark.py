@@ -3,11 +3,14 @@
 import math
 import os
 import resource
+import statistics
+import struct
 import subprocess
 import sys
 import tempfile
 import time
 from collections import defaultdict
+from hashlib import sha256
 from pathlib import Path
 
 from runtime import install
@@ -55,6 +58,14 @@ def _parse(output: str, metrics: Metrics) -> Results:
         )
         compare(revision + 1, float(fixed))
         results.append((float(fixed), float(posterior), float(terminal)))
+    for revision in (1, 2):
+        for kernel in ("solve", "estimate", "simulate", "total"):
+            label = f"warm{revision}.{kernel}_ns"
+            # Retain all twelve timed repetitions. Separately report each
+            # process's first-ten median for the aggregate economics protocol.
+            metrics[f"{label}.first10"].append(
+                statistics.median(metrics[label][-12:-2])
+            )
     print("runtime", version, "results", results[0], results[13], results[26])
     return results
 
@@ -94,15 +105,38 @@ def _measure(
     return _parse(result.stdout, metrics)
 
 
+def summarize(
+    series: list[float],
+) -> tuple[float, float, float, float, float, float]:
+    """Return conventional median, endpoints and nearest-rank p50, p95, p99."""
+    if not series or not all(math.isfinite(x) and x >= 0 for x in series):
+        raise ValueError("invalid cost")
+    values = sorted(series)
+    return (
+        statistics.median(values),
+        min(values),
+        max(values),
+        values[math.ceil(0.5 * len(values)) - 1],
+        values[math.ceil(0.95 * len(values)) - 1],
+        values[math.ceil(0.99 * len(values)) - 1],
+    )
+
+
+def _input_digest() -> str:
+    digest = sha256()
+    for i in range(1, 4097):
+        x = (i % 17) / 16
+        digest.update(struct.pack("<dd", x, 0.875 * x + (i % 7 - 3) / 32))
+    seed = 17
+    for _ in range(2048 * 64):
+        seed = seed * 16807 % 2147483647
+        digest.update(struct.pack("<d", seed / 2147483647 - 0.5))
+    return digest.hexdigest()
+
+
 def _report(language: str, metrics: Metrics) -> None:
     for label, series in sorted(metrics.items()):
-        if not all(math.isfinite(x) and x >= 0 for x in series):
-            raise ValueError("invalid cost")
-        values = sorted(series)
-        quantiles = [
-            values[math.ceil(q * len(values)) - 1] for q in (0.50, 0.95, 0.99)
-        ]
-        print(language, label, len(series), *quantiles)
+        print(language, label, len(series), *summarize(series))
 
 
 def benchmark(root: Path, archive: Path) -> None:
@@ -120,6 +154,23 @@ def benchmark(root: Path, archive: Path) -> None:
         archive.stat().st_size,
         unpacked,
     )
+    print("input sha256", _input_digest())
+    for name in ("workload.py", "workload.jl"):
+        print(
+            name,
+            "sha256",
+            sha256(Path(__file__).with_name(name).read_bytes()).hexdigest(),
+        )
+    prefix = Path(sys.base_prefix)
+    if "runfiles" in str(prefix) and "python_3_13" in str(prefix):
+        print(
+            "python toolchain regular-file bytes",
+            sum(
+                file.stat().st_size
+                for file in prefix.rglob("*")
+                if file.is_file() and not file.is_symlink()
+            ),
+        )
     cpu = Path("/proc/cpuinfo").read_text().splitlines()
     print(
         next(
@@ -134,7 +185,7 @@ def benchmark(root: Path, archive: Path) -> None:
     metrics: dict[str, Metrics] = {key: defaultdict(list) for key in commands}
     reference: Results = []
     largest = 0.0
-    for index in range(4):
+    for index in range(5):
         for key in list(commands)[:: 1 if index % 2 == 0 else -1]:
             results = _measure(commands[key], env, root, metrics[key])
             if not reference:
@@ -144,7 +195,7 @@ def benchmark(root: Path, archive: Path) -> None:
                     compare(left, right)
                     largest = max(largest, abs(left - right))
     print("largest absolute difference", largest)
-    print("engine metric count p50 p95 p99")
+    print("engine metric count median min max p50 p95 p99")
     for language, costs in metrics.items():
         _report(language, costs)
 

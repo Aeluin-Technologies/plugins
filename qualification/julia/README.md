@@ -23,7 +23,7 @@ data rights, artifact signatures, redistribution or service operation.
 
 Compare CPython 3.13 and Julia 1.10.14 in one Linux x86_64 test action, one
 thread, no third-party numerical library. Alternate launch order over four
-fresh process pairs. Cold means a new process with no user cache, while OS file
+fresh process pairs for the baseline and five for the follow-up. Cold means a new process with no user cache, while OS file
 pages may be hot. Time a no-op process separately. Include runtime startup,
 compilation, printed output and shutdown in end-to-end wall and CPU seconds.
 Record worker peak RSS, compressed Julia input and unpacked runtime sizes.
@@ -116,8 +116,7 @@ samples are the maximum. See [the full measurements](benchmark-results.txt).
 Julia's initial and revised calls included respectively 9.321 and 10.698 ms of
 JIT work. Both recompilation counters were zero. Explicit precompilation of two
 third-revision specializations took 11.159 ms. Python's separate bytecode file
-took 1.819 ms to create. The measured Julia runtime was 174,168,743 bytes in
-transit before any caching and 627,703,760 unpacked regular-file bytes. Python
+took 1.819 ms to create. The measured Julia runtime was 174,168,743 compressed bytes and 627,703,760 unpacked regular-file bytes. Python
 came from the existing test toolchain. Image and billing comparisons remain
 unmeasured. Python reduced startup and memory here, while Julia reduced warm
 scalar execution time. These measurements do not cover vectorized Python or
@@ -345,6 +344,10 @@ equations, 2.4923e-12 for the transition system and 8.3933e-14 for the
 measurement system. An independent Python check of the emitted 380 impulse
 values found a maximum absolute discrepancy of 1.3434e-14. This is
 fixed-parameter numerical agreement on the ss10 test specification.
+The [integrated comparator rerun](https://app.buildbuddy.io/invocation/3ae9d8e8-5c65-4357-be6e-971c86b3f12f)
+reproduced that maximum impulse error in 113.7 seconds and passed the
+separate comparator tests in 1.2 seconds.
+
 The initial broader profile [failed](https://app.buildbuddy.io/invocation/9efab05b-6757-4154-b760-83200d72fecc).
 It is excluded from reuse for the licensing reasons above.
 
@@ -360,3 +363,47 @@ zero input productivity led to infinite material inputs for two firms in
 Luxembourg and one in Malta at both scales. Initial nominal GDP was already
 nonfinite. The diagnostic passed by reproducing the fault. The simulations
 remain rejected.
+
+### Follow-up timing protocol
+
+The initial four-process sample did not satisfy the aggregate evaluation's
+minimum of five. For the follow-up, use five fresh process pairs and preserve
+the same kernels and all 12 warm iterations per revision. In addition report
+the median of the first ten warm calls within each process, then the median,
+minimum and maximum of those five process summaries. Retain the full pooled
+timings and nearest-rank percentiles. Record kernel SHA-256 values and the
+digest of 4,096 little-endian binary64 input pairs followed by 131,072
+little-endian binary64 centered innovations. Report the logical regular-file
+sizes of the available runtime trees. Archive bytes are not evidence of
+actual network traffic or physical storage charges.
+
+[BuildBuddy 191e3c23](https://app.buildbuddy.io/invocation/191e3c23-14a8-4737-a3ac-ddef0fda29df)
+ran this follow-up on an AMD EPYC 9754. All 135 paired evaluations agreed
+exactly on all three outputs. The [full measurements](benchmark-five-results.txt)
+include the Linux kernel, digests and pooled percentiles. The table shows
+medians [minimum, maximum] over five processes. The warm rows use the
+first-ten summary above. End-to-end totals include all 27 calls per worker.
+
+| Metric | CPython 3.13.13 | Julia 1.10.14 |
+|---|---:|---:|
+| Fresh no-op process, ms | 15.967 [15.822, 16.161] | 214.714 [164.213, 219.817] |
+| First call, ms | 18.813 [18.394, 20.304] | 43.636 [43.046, 45.313] |
+| First call after change, ms | 18.554 [18.089, 19.403] | 46.095 [44.960, 48.862] |
+| Warm solve, microseconds | 12.575 [12.489, 12.850] | 0.582 [0.556, 0.606] |
+| Warm estimation, microseconds | 501.165 [492.913, 505.165] | 10.396 [10.396, 10.396] |
+| Warm simulation, ms | 17.783 [17.610, 18.393] | 0.563 [0.561, 0.564] |
+| Warm total, ms | 18.305 [18.121, 18.911] | 0.574 [0.571, 0.575] |
+| Warm total after change, ms | 18.278 [18.186, 18.855] | 0.575 [0.574, 0.576] |
+| Bytecode or explicit method compilation, ms | 2.432 [1.191, 2.761] | 45.595 [44.225, 49.087] |
+| Worker wall time, ms | 538.553 [525.400, 556.897] | 538.459 [508.853, 545.578] |
+| Worker CPU time, s | 0.533 [0.522, 0.545] | 0.528 [0.500, 0.538] |
+| Peak RSS, MiB | 26.625 [26.625, 26.625] | 244.621 [244.461, 244.660] |
+
+Julia spent a median 43.027 ms in initial JIT compilation and 45.433 ms
+specializing after the change. All measured invalidation recompilation
+counters were zero. Python started faster and used less memory. Julia's
+shorter warm calls offset its startup and compilation costs for this run,
+with overlapping end-to-end ranges. The logical Python toolchain size was
+633,638,923 bytes and Julia's unpacked runtime was 627,703,760 bytes.
+These are different kinds of installation. Python's archive size, actual
+transfer, storage charges and image sizes remain unmeasured.

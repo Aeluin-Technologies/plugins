@@ -161,7 +161,10 @@ affect the last digits and therefore the exact bytes.
 * Institutional forecast matching, external solver parity, calibration
   identification and full systems performance remain outside this
   evidence. The [Julia workload](../julia/README.md) has its own protocol.
-  Its four process pairs do not satisfy the five-process minimum here.
+  Its [follow-up](../julia/README.md#follow-up-timing-protocol) met the
+  five-process minimum with ten warm calls per process summarized separately.
+  All 135 paired scalar evaluations agreed exactly. Actual transfer and
+  storage charges remain unmeasured.
 
 ## Prospective snapshot
 
