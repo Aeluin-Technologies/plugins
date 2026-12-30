@@ -54,6 +54,7 @@ case "$phase" in
     sdk)
         python .github/tests/workflow_policy.py
         bash .github/tests/image_policy.sh
+        bash .github/tests/platform_view.sh
         remote_bazel test //:test_public_boundary //:test_wire_schema //:test_ontologies \
             //:test_release_review //:test_utils_packaging //build/quality:test_distribution
         ;;
