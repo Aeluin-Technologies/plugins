@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "compose": [
+    "extension-law-provider.yaml"
+  ],
+  "credentials": {
+    "piste-oauth": {
+      "filename": "piste-oauth-key",
+      "variable": "LAW_PISTE_OAUTH_FILE",
+      "target": "/run/secrets/piste-oauth",
+      "fields": [
+        [
+          "CLIENT_ID",
+          "PISTE OAuth client ID"
+        ],
+        [
+          "SECRET_KEY",
+          "PISTE OAuth client secret"
+        ]
+      ]
+    },
+    "piste-api": {
+      "filename": "piste-key",
+      "variable": "LAW_PISTE_CREDENTIALS_FILE",
+      "target": "/run/secrets/piste-key",
+      "fields": [
+        [
+          "API_KEY",
+          "PISTE API key for Judilibre"
+        ]
+      ]
+    },
+    "librejustice": {
+      "filename": "librejustice-key",
+      "variable": "LIBREJUSTICE_API_KEY_FILE",
+      "target": "/run/secrets/librejustice-key",
+      "fields": [
+        [
+          "",
+          "LibreJustice API key"
+        ]
+      ]
+    }
+  }
+}

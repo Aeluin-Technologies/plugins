@@ -29,7 +29,7 @@ available on separate volumes for accounts awaiting qualification.
    the trusted host. Reserve a UUID for the mailbox. Installation alone grants
    neither account access nor permission to send mail.
 2. Enroll a password login through the owner's
-   [vault](../../docs/src/architecture/plugin-vault.md) using the
+   [vault](https://github.com/Aeluin-Technologies/Galadril/blob/main/docs/src/architecture/plugin-vault.md) using the
    `mailbox_credential` slot and the account UUID as resource. The UTF-8
    value is a JSON object with `username`, `password` and `auth` set to
    `password`. Use a private enrollment client such as
@@ -54,7 +54,7 @@ available on separate volumes for accounts awaiting qualification.
 The private file follows
 [MailboxDeployment](src/galadril_plugins/utils/accounts/deployment.py).
 Its `settings` field uses the public
-[InstanceSettings contract](../../platform/plugin_sdk/README.md). Include
+[InstanceSettings contract](https://github.com/Aeluin-Technologies/Galadril/blob/main/platform/plugin_sdk/README.md). Include
 the exact approved context, HTTPS GraphQL URL, authenticated tenant and
 actor, capability `utils.input.email`, version, durable installation ID,
 current activation revision and workspace ID. Set `account_id` to the
@@ -108,9 +108,31 @@ use the legacy deployment. Do not start both collectors on the same mailbox.
 
 ## Verification
 
-The BuildBuddy targets `//plugins/tests:utils_accounts_test` and
-`//plugins/tests:utils_e2e_test` cover an offline SQLite migration with a
+The BuildBuddy targets `//:test_utils_accounts` and
+`//:test_utils_e2e` cover an offline SQLite migration with a
 simulated Gateway, namespace and revision rejection, network denial before
 credential use and local TLS protocol fixtures. The fixture login adapter
 records operation and revision bindings. Full Gateway, credential workload
 and provider qualification requires a separate deployment.
+
+## Receipt and ingestion boundaries
+
+An enabled account is synchronized over read-only IMAP at its configured
+interval (120 seconds by default). A folder checkpoint records UIDVALIDITY
+and the last UID. The initial setting selects historical or new arrivals.
+A manual sync still requires live authorization. The deployed receiving
+service does not need SMTP to collect mail.
+
+Automatic collection and downstream ingestion are separate decisions. With
+ingestion enabled or a matching pipeline, the connector uploads attachments
+as secondary resources before submitting the primary JSON envelope through
+the delegated Gateway client. The path in the approval, source definition,
+manifest and deployment mounts is `schemas/avro/email.avsc`. The SDK archive
+directory is a build input only.
+
+A completion receipt binds the staged object to a tenant and destination.
+Intake processes storage notifications using its normal Camel Quarkus Bronze
+consumer and rechecks admission before delivery. A local ingested marker is
+insufficient evidence of Vision consumption. The separate HTTPS mail relay
+reader accepts a message snapshot and does not manage IMAP folders or UIDs.
+Do not start a second capture path for the same mailbox.

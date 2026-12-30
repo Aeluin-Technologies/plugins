@@ -1,13 +1,15 @@
 """Define the distribution inventory required by each host qualification."""
 
-_ALL = [":law", ":recours_contentieux_administratif", ":contentieux_judiciaire", ":utils"]
+_ALL = [":law", ":contentieux_administratif", ":contentieux_judiciaire", ":utils"]
 
 def distribution_deps(source):
     """Include cross-plugin resources only where a test exercises them."""
     name = source.split("/")[-1][:-3]
+    if name in ["test_utils_deployment", "test_mcp_deployment"]:
+        return ["@pip//pyyaml", ":utils" if name == "test_utils_deployment" else ":contentieux_administratif"]
     if name in ["test_law_mcp", "test_workspace", "test_multi_provider"]:
-        return [":mcp_test_host", ":recours_contentieux_administratif"]
-    if name in ["test_inventory", "test_ontologies", "test_release_review"]:
+        return [":mcp_test_host", ":contentieux_administratif"]
+    if name in ["test_law_generation", "test_inventory", "test_ontologies", "test_release_review", "test_public_boundary", "test_wire_schema"]:
         return _ALL
     if name == "test_utils_packaging":
         return [":utils", ":law"]
@@ -19,4 +21,4 @@ def distribution_deps(source):
         return [":law"]
     if name in ["test_connector_contract", "test_host_lifecycle"]:
         return []
-    return [":recours_contentieux_administratif"]
+    return [":contentieux_administratif"]

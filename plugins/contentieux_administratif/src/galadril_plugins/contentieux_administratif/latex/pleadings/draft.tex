@@ -1,0 +1,18 @@
+\ifblank{<<galadril:facts>>}{}{%
+  \Faits
+  \ChronologieGOL{<<galadril:facts>>}
+  \Discussion}
+\DiscussionGOL{<<galadril:body>>}
+
+\ifblank{<<galadril:references>>}{}{%
+  \subsection*{Sources citées}
+  <<galadril:references>>\par}
+\ifblank{<<galadril:relief>>}{%
+  \ifstrequal{<<galadril:nature>>}{note-delibere}{}{%
+    \ClassError{recoursadmin}{Missing relief}{Check the GOL projection.}}%
+}{%
+  \ParCesMotifs*
+  \ConclusionsGOL{<<galadril:relief>>}}
+\SignatureActe
+
+\ifnum\DernierePiece>0\relax\BordereauPieces\fi

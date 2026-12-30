@@ -9,13 +9,13 @@ from pathlib import Path
 from unittest.mock import patch
 
 import httpx
-from galadril_plugins.recours_contentieux_administratif.research.piste_api import (
+from galadril_plugins.contentieux_administratif.research.piste_api import (
     PisteClient,
     PisteCredentials,
     PisteUnavailable,
     read_private_credential,
 )
-from galadril_plugins.recours_contentieux_administratif.research.piste_references import (
+from galadril_plugins.contentieux_administratif.research.piste_references import (
     Citation,
     verify_reference,
 )
@@ -26,7 +26,7 @@ _REQUEST_BODY = TypeAdapter(dict[str, JsonValue])
 
 class PisteTest(unittest.IsolatedAsyncioTestCase):
     def test_only_canonical_leads_trigger_consultation(self) -> None:
-        from galadril_plugins.recours_contentieux_administratif.research.piste_references import (
+        from galadril_plugins.contentieux_administratif.research.piste_references import (
             lead_ids,
         )
 
@@ -92,7 +92,7 @@ class PisteTest(unittest.IsolatedAsyncioTestCase):
             await client.search("judilibre", "question")
             self.assertEqual(requested, 2)
             with patch(
-                "galadril_plugins.recours_contentieux_administratif.research.piste_api.time",
+                "galadril_plugins.contentieux_administratif.research.piste_api.time",
                 monotonic=lambda: 1e15,
             ):
                 await client.search("legifrance", "question")

@@ -3,7 +3,7 @@
 import unittest
 from datetime import date
 
-from galadril_plugins.recours_contentieux_administratif.research.legal import (
+from galadril_plugins.contentieux_administratif.research.legal import (
     DecisionSearch,
     NormRead,
 )

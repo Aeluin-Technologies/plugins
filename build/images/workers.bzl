@@ -5,7 +5,7 @@ load("@rules_oci//oci:defs.bzl", "oci_image", "oci_image_index", "oci_push")
 load("@rules_python//python:defs.bzl", "py_test")
 load("//:build/images/layer.bzl", "worker_layer")
 
-_ADMIN = "recours_contentieux_administratif"
+_ADMIN = "contentieux_administratif"
 _PIP = ["croniter", "jsonschema", "opentelemetry_api", "pydantic", "pyyaml", "structlog"]
 _TELEMETRY = ["opentelemetry_exporter_otlp_proto_grpc", "opentelemetry_sdk", "httpx", "cryptography"]
 _PACKAGES = ["galadril_plugin_sdk", "galadril_plugin_runtime", "galadril_pipeline"]

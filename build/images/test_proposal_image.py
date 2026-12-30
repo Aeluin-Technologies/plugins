@@ -57,7 +57,9 @@ class VerifiedImage:
 
 
 def _blob(layout: Path, descriptor: Descriptor) -> Path:
-    path = layout / "blobs" / "sha256" / descriptor.digest.removeprefix("sha256:")
+    path = (
+        layout / "blobs" / "sha256" / descriptor.digest.removeprefix("sha256:")
+    )
     if path.stat().st_size != descriptor.size:
         raise ValueError("OCI blob size differs from the descriptor")
     with path.open("rb") as source:
@@ -67,8 +69,12 @@ def _blob(layout: Path, descriptor: Descriptor) -> Path:
     return path
 
 
-def _verify(layout: Path, expected: str) -> tuple[VerifiedImage, Configuration]:
-    (entry,) = Index.model_validate_json((layout / "index.json").read_bytes()).manifests
+def verify_layout(
+    layout: Path, expected: str
+) -> tuple[VerifiedImage, Configuration]:
+    (entry,) = Index.model_validate_json(
+        (layout / "index.json").read_bytes()
+    ).manifests
     if entry.digest != expected:
         raise ValueError("OCI manifest differs from the approved digest")
     manifest = Manifest.model_validate_json(_blob(layout, entry).read_bytes())
@@ -82,7 +88,9 @@ def _verify(layout: Path, expected: str) -> tuple[VerifiedImage, Configuration]:
     ), configuration
 
 
-def _run(*command: str, stdin: str | None = None, timeout: float = 25.0) -> str:
+def run_checked(
+    *command: str, stdin: str | None = None, timeout: float = 25.0
+) -> str:
     return subprocess.run(
         command,
         input=stdin,
@@ -101,15 +109,17 @@ def image() -> VerifiedImage:
         (layout / "index.json").read_bytes()
     ).manifests
     with pytest.raises(ValueError, match="approved digest"):
-        _verify(layout, "sha256:" + "0" * 64)
-    verified, config = _verify(layout, expected.digest)
+        verify_layout(layout, "sha256:" + "0" * 64)
+    verified, config = verify_layout(layout, expected.digest)
 
-    _run("/bin/bash", str(root / "load_proposal_linux.sh"), timeout=120)
+    run_checked("/bin/bash", str(root / "load_proposal_linux.sh"), timeout=120)
     assert (
-        _run("docker", "image", "inspect", "--format", "{{.Id}}", _IMAGE_TAG).strip()
+        run_checked(
+            "docker", "image", "inspect", "--format", "{{.Id}}", _IMAGE_TAG
+        ).strip()
         == verified.config
     )
-    layers = _run(
+    layers = run_checked(
         "docker",
         "image",
         "inspect",
@@ -140,10 +150,10 @@ def _container(
     *,
     entrypoint: str = "/app",
     name: str,
-    allowlist: str = "law,recours_contentieux_administratif",
+    allowlist: str = "law,contentieux_administratif",
 ) -> str:
     """Create a confined container and retain its stable cleanup identity."""
-    identifier = _run(
+    identifier = run_checked(
         "docker",
         "create",
         "--pull=never",
@@ -181,7 +191,7 @@ def _container(
 
 
 def _remove(identifier: str) -> None:
-    _run("docker", "container", "rm", "--force", identifier)
+    run_checked("docker", "container", "rm", "--force", identifier)
     removed = subprocess.run(
         ("docker", "container", "inspect", identifier),
         capture_output=True,
@@ -197,7 +207,7 @@ class Isolated(Protocol):
         arguments: tuple[str, ...],
         *,
         entrypoint: str = "/app",
-        allowlist: str = "law,recours_contentieux_administratif",
+        allowlist: str = "law,contentieux_administratif",
     ) -> str: ...
 
 
@@ -209,7 +219,7 @@ def isolated(image: VerifiedImage) -> Iterator[Isolated]:
         arguments: tuple[str, ...],
         *,
         entrypoint: str = "/app",
-        allowlist: str = "law,recours_contentieux_administratif",
+        allowlist: str = "law,contentieux_administratif",
     ) -> str:
         identifier = _container(
             image,
@@ -220,7 +230,7 @@ def isolated(image: VerifiedImage) -> Iterator[Isolated]:
         )
         identifiers.append(identifier)
         assert (
-            _run(
+            run_checked(
                 "docker",
                 "container",
                 "inspect",
@@ -230,7 +240,7 @@ def isolated(image: VerifiedImage) -> Iterator[Isolated]:
             ).strip()
             == f"none/true/0/{image.config}"
         )
-        environment = _run(
+        environment = run_checked(
             "docker",
             "container",
             "inspect",
@@ -243,11 +253,15 @@ def isolated(image: VerifiedImage) -> Iterator[Isolated]:
             f"GALADRIL_PLUGIN_ALLOWLIST={allowlist}",
         }
         try:
-            same_environment = set(_STRINGS.validate_json(environment)) == expected
+            same_environment = (
+                set(_STRINGS.validate_json(environment)) == expected
+            )
         except ValueError:
             same_environment = False
         if not same_environment:
-            pytest.fail("Unexpected proposal container environment", pytrace=False)
+            pytest.fail(
+                "Unexpected proposal container environment", pytrace=False
+            )
         return identifier
 
     try:
@@ -258,7 +272,7 @@ def isolated(image: VerifiedImage) -> Iterator[Isolated]:
 
 
 def _run_peer(identifier: str, *, stdin: str | None = None) -> str:
-    output = _run(
+    output = run_checked(
         "docker",
         "container",
         "start",
@@ -267,12 +281,14 @@ def _run_peer(identifier: str, *, stdin: str | None = None) -> str:
         identifier,
         stdin=stdin,
     )
-    assert _run("docker", "container", "wait", identifier).strip() == "0"
+    assert run_checked("docker", "container", "wait", identifier).strip() == "0"
     return output
 
 
 def _frame(index: int, operation: dict[str, JsonValue]) -> str:
-    return json.dumps({"version": 1, "id": index, "operation": operation}) + "\n"
+    return (
+        json.dumps({"version": 1, "id": index, "operation": operation}) + "\n"
+    )
 
 
 _PROBE = """
@@ -310,9 +326,9 @@ for base, dirs, _ in Path('/').walk():
         dirs[:] = [name for name in dirs if name not in {'proc', 'sys', 'dev'}]
     if 'galadril_plugins' in dirs:
         packages.append(base / 'galadril_plugins')
-assert any((package / 'recours_contentieux_administratif/litigation/dossier.py').is_file() for package in packages)
+assert any((package / 'contentieux_administratif/litigation/dossier.py').is_file() for package in packages)
 assert any((package / 'law/plugin.json').is_file() for package in packages)
-private = ('utils', 'contentieux_judiciaire', 'law/research', 'law/mcp_provider.py', 'recours_contentieux_administratif/research', 'recours_contentieux_administratif/mcp_provider.py')
+private = ('utils', 'contentieux_judiciaire', 'law/research', 'law/mcp_provider.py', 'contentieux_administratif/research', 'contentieux_administratif/mcp_provider.py')
 assert not any((package / module).exists() for package in packages for module in private)
 print(json.dumps({'confined': True}))
 """
@@ -321,7 +337,9 @@ print(json.dumps({'confined': True}))
 def test_proposal_image_refuses_egress_writes_and_infrastructure(
     isolated: Isolated,
 ) -> None:
-    identifier = isolated(("-I", "-c", _PROBE), entrypoint="/usr/bin/python3.13")
+    identifier = isolated(
+        ("-I", "-c", _PROBE), entrypoint="/usr/bin/python3.13"
+    )
     try:
         output = _run_peer(identifier)
     except subprocess.CalledProcessError as error:
@@ -336,9 +354,12 @@ def test_timed_out_container_is_reaped_exactly(isolated: Isolated) -> None:
         ("-I", "-c", "import time; time.sleep(120)"),
         entrypoint="/usr/bin/python3.13",
     )
-    assert _run("docker", "container", "start", identifier).strip() == identifier
     assert (
-        _run(
+        run_checked("docker", "container", "start", identifier).strip()
+        == identifier
+    )
+    assert (
+        run_checked(
             "docker",
             "container",
             "inspect",
@@ -349,14 +370,14 @@ def test_timed_out_container_is_reaped_exactly(isolated: Isolated) -> None:
         == "true"
     )
     with pytest.raises(subprocess.TimeoutExpired):
-        _run("docker", "container", "wait", identifier, timeout=2)
+        run_checked("docker", "container", "wait", identifier, timeout=2)
 
 
 def test_packaged_proposal_requires_exact_binding_and_returns_domain_result(
     image: VerifiedImage, isolated: Isolated
 ) -> None:
-    capability = "recours_contentieux_administratif.algorithm.normalize_dossier"
-    version = "0.4.0"
+    capability = "contentieux_administratif.algorithm.normalize_dossier"
+    version = "0.5.0"
     publish_digest = "a" * 64
     artifact_digest = image.manifest.removeprefix("sha256:")
     binding: dict[str, JsonValue] = {
@@ -400,7 +421,7 @@ def test_packaged_proposal_requires_exact_binding_and_returns_domain_result(
             "--artifact-sha256",
             artifact_digest,
         ),
-        allowlist="law,recours_contentieux_administratif",
+        allowlist="law,contentieux_administratif",
     )
     invocation: dict[str, JsonValue] = {
         "plugin_binding": binding,
@@ -434,7 +455,9 @@ def test_packaged_proposal_requires_exact_binding_and_returns_domain_result(
         identifier,
         stdin="".join(_frame(index, op) for index, op in enumerate(operations)),
     )
-    matches = [_JSON.validate_json(line)["outcome"] for line in output.splitlines()]
+    matches = [
+        _JSON.validate_json(line)["outcome"] for line in output.splitlines()
+    ]
     assert matches[0] == {"type": "ack"}
     assert matches[1] == {"type": "error", "code": "invalid_request"}
     assert matches[3] == {"type": "ack"}

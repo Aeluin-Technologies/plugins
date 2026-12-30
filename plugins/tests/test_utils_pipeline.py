@@ -491,7 +491,9 @@ class ReplyTemplates(unittest.TestCase):
 class AuthoredLayout(unittest.TestCase):
     def test_operator_source_matches_the_installed_capability(self) -> None:
         source = Source.model_validate_json(
-            mailbox_source("a" * 32, "message").model_dump_json(exclude_none=True)
+            mailbox_source("a" * 32, "message").model_dump_json(
+                exclude_none=True
+            )
         )
         self.assertEqual(source.capability_id, "utils.input.email")
         PluginRegistry.discover().validate_input("utils.input.email", source)

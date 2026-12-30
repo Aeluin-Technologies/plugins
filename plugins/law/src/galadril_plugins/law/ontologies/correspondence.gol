@@ -1,9 +1,9 @@
 // Case evidence may point to a protected message without copying its contents.
 
-ontology law.correspondence version "1.1.0" {
-    import law.socle version "0.7.0" as Cases;
-    import law.preuves version "0.5.0" as Evidence;
-    import law.moyens version "0.5.0" as Arguments;
+ontology law.correspondence version "1.2.0" {
+    import law.core version "0.8.0" as Cases;
+    import law.evidence version "0.8.0" as Evidence;
+    import law.arguments version "0.8.0" as Arguments;
     import communication.delivery version "1.0.0" as Mailbox;
     import documents.attachments version "1.0.0" as Attachments;
     import type gal.time::Instant version "1.0.0";
@@ -14,11 +14,11 @@ ontology law.correspondence version "1.1.0" {
     }
 
     entity CommunicationEvidence {
-        field case_record: Ref<law.socle.Case> @label(CaseCorrespondence);
+        field case_record: Ref<law.core.Case> @label(CaseCorrespondence);
         field occurrence: Ref<communication.delivery.MessageOccurrence> @label(CaseCorrespondence);
         field attachment: Option<Ref<documents.attachments.Attachment>> @label(CaseCorrespondence);
-        field allegation: Option<Ref<law.preuves.Allegation>> @label(CaseCorrespondence);
-        field argument: Option<Ref<law.moyens.Argument>> @label(CaseCorrespondence);
+        field allegation: Option<Ref<law.evidence.Allegation>> @label(CaseCorrespondence);
+        field argument: Option<Ref<law.arguments.Argument>> @label(CaseCorrespondence);
         field linked_at: gal.time.Instant @label(CaseCorrespondence);
         field rationale: String @label(CaseCorrespondence);
     }

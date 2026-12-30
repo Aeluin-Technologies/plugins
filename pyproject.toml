@@ -4,12 +4,12 @@ version = "0.0.0"
 requires-python = ">=3.13,<3.14"
 dependencies = [
   "galadril-pipeline==0.1.0",
-  "galadril-plugin-runtime==0.2.0",
-  "galadril-proposal-worker==0.1.0",
-  "galadril-mcp-core==0.1.0",
+  "galadril-plugin-runtime==0.2.1",
+  "galadril-proposal-worker==0.1.1",
+  "galadril-mcp-core==0.1.1",
   "galadril-plugin-contentieux-judiciaire",
   "galadril-plugin-law",
-  "galadril-plugin-recours-contentieux-administratif",
+  "galadril-plugin-contentieux-administratif",
   "galadril-plugin-utils",
 ]
 
@@ -18,21 +18,57 @@ members = ["plugins/*"]
 exclude = ["plugins/tests"]
 
 [dependency-groups]
-dev = ["galadril-mcp-service==0.2.0", "pytest>=9.0.2,<10"]
+dev = [
+    "galadril-mcp-service==0.2.1",
+    "pytest>=9.0.2,<10",
+    "coverage==7.17.0",
+    "tree-sitter==0.26.0",
+    "tree-sitter-python==0.25.0",
+    "tree-sitter-rust==0.24.2",
+    "tree-sitter-typescript==0.23.2",
+]
+quality = ["ruff==0.17.3", "basedpyright==1.40.2"]
 
 [tool.uv.sources]
-galadril-mcp-service = { path = "sdk/galadril_mcp_service-0.2.0-py3-none-any.whl" }
+galadril-mcp-service = { path = "sdk/galadril_mcp_service-0.2.1-py3-none-any.whl" }
 galadril-plugin-contentieux-judiciaire = { workspace = true }
 galadril-plugin-law = { workspace = true }
-galadril-plugin-recours-contentieux-administratif = { workspace = true }
+galadril-plugin-contentieux-administratif = { workspace = true }
 galadril-plugin-utils = { workspace = true }
-galadril-mcp-core = { path = "sdk/galadril_mcp_core-0.1.0-py3-none-any.whl" }
+galadril-mcp-core = { path = "sdk/galadril_mcp_core-0.1.1-py3-none-any.whl" }
 galadril-pipeline = { path = "sdk/galadril_pipeline-0.1.0-py3-none-any.whl" }
-galadril-plugin-clients = { path = "sdk/galadril_plugin_clients-0.1.0-py3-none-any.whl" }
-galadril-proposal-worker = { path = "sdk/galadril_proposal_worker-0.1.0-py3-none-any.whl" }
-galadril-plugin-runtime = { path = "sdk/galadril_plugin_runtime-0.2.0-py3-none-any.whl" }
-galadril-plugin-sdk = { path = "sdk/galadril_plugin_sdk-0.2.0-py3-none-any.whl" }
+galadril-plugin-clients = { path = "sdk/galadril_plugin_clients-0.1.2-py3-none-any.whl" }
+galadril-proposal-worker = { path = "sdk/galadril_proposal_worker-0.1.1-py3-none-any.whl" }
+galadril-plugin-runtime = { path = "sdk/galadril_plugin_runtime-0.2.1-py3-none-any.whl" }
+galadril-plugin-sdk = { path = "sdk/galadril_plugin_sdk-0.2.1-py3-none-any.whl" }
 
 [tool.uv]
 # The worker logging adapter needs LoggingHandler from the 1.45 SDK.
 constraint-dependencies = ["opentelemetry-sdk==1.45.2", "opentelemetry-exporter-otlp-proto-grpc==1.45.2"]
+
+[tool.ruff]
+target-version = "py313"
+line-length = 80
+force-exclude = true
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501"]
+
+[tool.basedpyright]
+pythonVersion = "3.13"
+typeCheckingMode = "strict"
+reportAny = "error"
+reportExplicitAny = "error"
+reportInvalidCast = "error"
+reportMissingModuleSource = "error"
+enableTypeIgnoreComments = false
+extraPaths = [
+    ".venv/crapper-src",
+    "build/quality",
+    "build/images",
+    "plugins/law/src",
+    "plugins/utils/src",
+    "plugins/contentieux_judiciaire/src",
+    "plugins/contentieux_administratif/src",
+]

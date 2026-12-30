@@ -1,0 +1,437 @@
+"""Exercise the merged public API from the exact distributed template bytes."""
+
+import re
+import shutil
+import subprocess
+import tempfile
+import unicodedata
+import unittest
+from pathlib import Path
+
+import galadril_plugins.contentieux_administratif as plugin
+from pydantic import BaseModel
+
+_ROOT = Path(plugin.__file__).parent
+_OFFLINE = all(
+    shutil.which(name) for name in ("tectonic", "pdftotext", "pdfinfo", "qpdf")
+)
+
+
+class _Asset(BaseModel):
+    path: str
+    data: str
+
+
+class _Catalog(BaseModel):
+    assets: tuple[_Asset, ...]
+
+
+def _assets(name: str) -> dict[str, str]:
+    catalog = _Catalog.model_validate_json((_ROOT / name).read_bytes())
+    return {asset.path: asset.data for asset in catalog.assets}
+
+
+class CatalogTest(unittest.TestCase):
+    def test_all_catalogs_are_generated_from_current_sources(self) -> None:
+        source = _ROOT / "latex"
+        for name, folder in (
+            ("recoursadmin.json", source),
+            ("pleadings.json", source / "pleadings"),
+            ("dossier.json", source / "dossier"),
+        ):
+            with self.subTest(name=name):
+                paths = list(folder.glob("*.tex"))
+                if name != "dossier.json":
+                    paths.append(source / "recoursadmin.cls")
+                self.assertEqual(
+                    _assets(name),
+                    {
+                        path.name: path.read_text(encoding="utf-8")
+                        for path in paths
+                    },
+                )
+
+    def test_class_commands_are_available_in_the_distributed_guide(
+        self,
+    ) -> None:
+        guide = (
+            _ROOT / "skills/administratif/writing/recoursadmin.md"
+        ).read_text(encoding="utf-8")
+        commands = set(re.findall(r"\\[A-Z][A-Za-z]+", guide))
+        self.assertIn(r"\ConclusionsGOL", commands)
+        self.assertIn(r"\MoyenNouveau", commands)
+        declarations = set(
+            re.findall(
+                r"\\(?:newcommand|NewDocumentCommand|NewExpandableDocumentCommand|NewCommandCopy)\{(\\[A-Z][A-Za-z]+)\}",
+                _assets("recoursadmin.json")["recoursadmin.cls"],
+            )
+        )
+        self.assertEqual(commands - declarations, set())
+
+    def test_v3_semantic_headings_are_used_in_the_packaged_drafts(self) -> None:
+        filing = _assets("recoursadmin.json")
+        self.assertIn("2026/12/29 v3.0", filing["recoursadmin.cls"])
+        for draft in (
+            filing["requete.tex"],
+            filing["memoire.tex"],
+            _assets("pleadings.json")["draft.tex"],
+        ):
+            self.assertLess(draft.index(r"\Faits"), draft.index(r"\Discussion"))
+            self.assertLess(
+                draft.index(r"\Discussion"), draft.index(r"\ParCesMotifs")
+            )
+        self.assertLess(
+            filing["requete.tex"].index(r"\Discussion"),
+            filing["requete.tex"].index(r"\Recevabilite"),
+        )
+
+
+_PREAMBLE = r"""
+\documentclass{recoursadmin}
+\GaladrilEnableSignatureFields
+\DefinirJuridiction{Tribunal administratif de test}{TA test}{Greffe}
+\DeclarerDossier{cas}{DOSSIER742}{rep}
+\ChoisirDossier{cas}
+\DefinirRequerant{NOM382}{}{ADRESSE947}{}{requérante}
+\DefinirDefendeur{VILLE196}{}{}{représentée par la maire}
+\ObjetActe{SUJET158}
+\Signataire{COFFRE342}
+\DateDepot{12 juin 2026}
+"""
+
+
+def _render(root: Path, source: str) -> subprocess.CompletedProcess[str]:
+    (root / "recoursadmin.cls").write_text(
+        _assets("recoursadmin.json")["recoursadmin.cls"], encoding="utf-8"
+    )
+    (root / "main.tex").write_text(
+        _PREAMBLE + source + "\n\\end{document}\n", encoding="utf-8"
+    )
+    return subprocess.run(
+        [
+            "tectonic",
+            "--only-cached",
+            "--untrusted",
+            "--reruns",
+            "2",
+            "main.tex",
+        ],
+        cwd=root,
+        text=True,
+        capture_output=True,
+        timeout=60,
+        check=False,
+    )
+
+
+def _read(root: Path, *command: str) -> str:
+    return subprocess.check_output(command, cwd=root, text=True, timeout=30)
+
+
+def _text(root: Path) -> str:
+    return " ".join(
+        unicodedata.normalize(
+            "NFKC", _read(root, "pdftotext", "-layout", "main.pdf", "-")
+        ).split()
+    )
+
+
+@unittest.skipUnless(_OFFLINE, "Requires cached Tectonic, Poppler and qpdf")
+class RenderTest(unittest.TestCase):
+    def test_dated_inventory_and_judgment_links_without_exhibit_links(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            result = _render(
+                root,
+                r"""
+\NatureActe{memoire}\TypeMemoire{complementaire}\NumeroMemoire{4}
+\DeclarerNorme{urgence}{L.~521-1}{code de justice administrative}[LEGIARTI000006449326]
+\begin{document}
+\ChargerPiecesGOL{1|2026-03-26. Acte\par 2|2026-03-26. Notification\par 3. Plan}
+\AjouterPiece{Annexe}[30/03/2026]
+\EnteteDocument
+\Sommaire
+\Faits
+\ChronologieGOL{1|Faits relatés.}
+\Discussion
+\DiscussionGOL{[recevabilite]\par Argument.\par [interne]\par [moyen]Sur la preuve}
+\DiscussionGOL{[competence]\par [moyen-nouveau]Sur la compétence}
+\TitreAlinea{Sur les pièces}
+\RefPiece[p.~2]{2}. \Norme{urgence}.
+\DiscussionGOL{[instruction]\par Expertise.\par [injonctions]\par Exécution.\par [frais]\par Frais.}
+\ParCesMotifs
+\ConclusionsGOL{Annuler la décision.\par Réexaminer la demande.}
+\SignatureActe
+\BordereauPieces""",
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            text = _text(root)
+            self.assertRegex(
+                text,
+                r"Mémoire complémentaire n. 4 dans l['’]affaire n. DOSSIER742",
+            )
+            self.assertEqual(text.count("Il est demandé"), 1)
+            for marker in (
+                "[competence]",
+                "[moyen-nouveau]",
+                "[instruction]",
+                "[injonctions]",
+                "[frais]",
+            ):
+                self.assertNotIn(marker, text)
+            for label in (
+                "Sur la compétence de la juridiction",
+                "Moyen nouveau",
+                "Sur les mesures",
+                "Sur les conclusions",
+                "Sur les frais",
+            ):
+                self.assertIn(label.casefold(), text.casefold())
+            self.assertEqual(text.count("Produit le 26/03/2026"), 1)
+            self.assertEqual(text.count("Produit le 30/03/2026"), 1)
+            self.assertIn("Date de production non renseignée", text)
+            self.assertNotIn("??", text)
+            self.assertEqual(text.lower().count("bordereau des pièces"), 1)
+            info = _read(root, "pdfinfo", "main.pdf")
+            self.assertIn("Mémoire complémentaire", info)
+            self.assertIn("Recours pour excès de pouvoir", info)
+            for private in (
+                "COFFRE342",
+                "NOM382",
+                "VILLE196",
+                "ADRESSE947",
+                "SUJET158",
+                "DOSSIER742",
+            ):
+                self.assertNotIn(private, info)
+            objects = _read(
+                root, "qpdf", "--json", "--json-key=qpdf", "main.pdf"
+            )
+            self.assertIn(
+                "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000006449326",
+                objects,
+            )
+            self.assertNotIn("ra-piece-", objects)
+            self.assertNotIn("ra:piece:", objects)
+            outlines = _read(
+                root, "qpdf", "--json", "--json-key=outlines", "main.pdf"
+            )
+            self.assertIn("Discussion", outlines)
+            self.assertNotIn("Bordereau", outlines)
+
+    def test_manual_legacy_and_automatic_addresses_are_exclusive(self) -> None:
+        cases = (
+            (
+                r"\ParCesMotifs*\ConclusionsGOL{de rejeter la requête.}",
+                "au tribunal administratif de test",
+                1,
+            ),
+            (
+                r"\ParCesMotifs\ConclusionsGOL{de rejeter la requête.}",
+                "au tribunal administratif de test",
+                1,
+            ),
+            (
+                r"\ParCesMotifs[La ville sollicite]\ConclusionsGOL{le rejet.}",
+                "La ville sollicite",
+                0,
+            ),
+            (
+                r"\ParCesMotifs* La ville sollicite le rejet.",
+                "La ville sollicite",
+                0,
+            ),
+            (
+                r"\ParCesMotifs\begin{conclusions}\item Rejeter la requête.\end{conclusions}",
+                "au tribunal administratif de test de",
+                1,
+            ),
+        )
+        for body, address, count in cases:
+            with self.subTest(body=body), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                result = _render(
+                    root,
+                    r"\NatureActe{memoire}\TypeMemoire{duplique}\begin{document}\EnteteDocument"
+                    + body
+                    + r"\SignatureActe",
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                text = _text(root)
+                self.assertIn(address, text)
+                self.assertEqual(text.count("Il est demandé"), count)
+                self.assertNotRegex(text, r"de\s*:\s*1.\s*\) de rejeter")
+                fields = _read(
+                    root, "qpdf", "--json", "--json-key=acroform", "main.pdf"
+                )
+                self.assertIn("galadril:respondent", fields)
+                self.assertRegex(fields, re.compile(r'"value":\s*null'))
+
+    def test_public_metadata_and_express_production_dates(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            result = _render(
+                root,
+                r"""
+\NatureActe{note-delibere}
+\TitrePDF{Note publique}\SujetPDF{Procédure}\MotsClesPDF{Droit, administration}
+\DateProductionPieces{13 juin 2026}
+\DeclarerPiece{4}{Photographie}
+\AjouterPiece{Attestation}
+\DateProductionPiece{5}{15 juin 2026}
+\begin{document}
+\EnteteDocument
+\ParagrapheNumerote Premier passage.
+\NumeroterParagraphes\ParagrapheNumerote Second passage.
+\SignatureActe
+\BordereauPieces""",
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            text = _text(root)
+            self.assertIn("NOTE EN DÉLIBÉRÉ", text)
+            self.assertNotIn("1. Premier passage", text)
+            self.assertIn("1. Second passage", text)
+            self.assertIn("Produit le 13 juin 2026", text)
+            self.assertIn("Produit le 15 juin 2026", text)
+            info = _read(root, "pdfinfo", "main.pdf")
+            for marker in (
+                "Note publique",
+                "Procédure",
+                "Droit, administration",
+            ):
+                self.assertIn(marker, info)
+
+    def test_graphical_helpers_and_extended_case_links(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            result = _render(
+                root,
+                r"""
+\DeclarerArret{ta}{TA}{26 mars 2026}{1234}[opendata=TA00/ORTA_1234_20260326.xml]
+\DeclarerArret{ue}{CJUE}{26 mars 2026}{C-1/26}[type=ue,ecli=ECLI:EU:C:2026:1]
+\AjouterParties{pour}{PREMIER\par DEUXIEME}
+\AjouterParties{contre}{TIERS\par QUATRIEME}
+\begin{document}
+\EnteteDocument
+\Faits
+\Asterisme
+\Discussion
+\ArretParenthese[pt~1]{ta} et \FicheArret{ue}.
+\Fleuron
+\FigureSource{Données synthétiques}
+\Injonctions
+\FraisInstance
+\ParCesMotifs[Le requérant demande]
+\begin{conclusions}
+\item Annuler la décision.
+\end{conclusions}
+\SignatureActe""",
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            text = _text(root)
+            for marker in (
+                "PREMIER",
+                "DEUXIEME",
+                "TIERS",
+                "QUATRIEME",
+                "Données synthétiques",
+            ):
+                self.assertIn(marker, text)
+            objects = _read(
+                root, "qpdf", "--json", "--json-key=qpdf", "main.pdf"
+            )
+            self.assertIn(
+                "https://opendata.justice-administrative.fr/recherche/shareFile/TA00/ORTA_1234_20260326.xml",
+                objects,
+            )
+            self.assertIn(
+                "https://eur-lex.europa.eu/legal-content/FR/TXT/?uri=ecli:ECLI:EU:C:2026:1",
+                objects,
+            )
+
+    def test_procedure_selects_the_addressee_and_basis(self) -> None:
+        for mode, court, basis, address in (
+            (
+                "appel",
+                "Cour administrative d'appel de test",
+                "Appel",
+                "à la cour administrative",
+            ),
+            ("cassation", "Conseil d'État", "Cassation", "au Conseil"),
+            ("liberte", "Tribunal de test", "L. 521-2", "au juge des référés"),
+            (
+                "mesures-utiles",
+                "Tribunal de test",
+                "L. 521-3",
+                "au juge des référés",
+            ),
+            ("constat", "Tribunal de test", "R. 531-1", "au juge des référés"),
+            (
+                "expertise",
+                "Tribunal de test",
+                "R. 532-1",
+                "au juge des référés",
+            ),
+            (
+                "provision",
+                "Tribunal de test",
+                "R. 541-1",
+                "au juge des référés",
+            ),
+        ):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                result = _render(
+                    root,
+                    rf"""
+\DefinirJuridiction{{{court}}}{{}}{{}}
+\DeclarerDossier{{nouveau}}{{}}{{{mode}}}
+\ChoisirDossier{{nouveau}}
+\begin{{document}}
+\EnteteDocument
+\ParCesMotifs
+\begin{{conclusions}}\item Ordonner une mesure.\end{{conclusions}}
+\SignatureActe""",
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                text = _text(root)
+                self.assertIn(basis, text)
+                self.assertIn("Il est demandé " + address, text)
+                self.assertNotIn("DOSSIER742", text)
+
+    def test_rejects_private_expansion_malformed_dates_and_unsafe_links(
+        self,
+    ) -> None:
+        for declaration, expected in (
+            (r"\TitrePDF{\Requerant}", "Invalid identifier"),
+            (r"\SujetPDF{\NumeroDossier}", "Invalid identifier"),
+            (r"\DateProductionPiece{7}{12 juin 2026}", "Unknown exhibit"),
+            (
+                r"\ChargerPiecesGOL{1|2025-02-29. Objet}",
+                "Invalid inventory date",
+            ),
+            (
+                r"\ChargerPiecesGOL{1|2026-15-28. Objet}",
+                "Invalid inventory row",
+            ),
+            (
+                r"\DeclarerArret{a}{TA}{date}{1}[opendata=file:local]",
+                "Invalid identifier",
+            ),
+        ):
+            with (
+                self.subTest(declaration=declaration),
+                tempfile.TemporaryDirectory() as tmp,
+            ):
+                root = Path(tmp)
+                result = _render(
+                    root, declaration + r"\begin{document}Document."
+                )
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(expected, result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

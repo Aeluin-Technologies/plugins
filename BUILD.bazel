@@ -1,3 +1,4 @@
+load("@aspect_rules_js//js:defs.bzl", "js_test")
 load("@rules_python//python:defs.bzl", "py_binary", "py_library", "py_test")
 load("@rules_oci//oci:defs.bzl", "oci_load")
 load("//:build/images/workers.bzl", "worker")
@@ -8,6 +9,7 @@ exports_files(["requirements.txt"])
 # Pure Python distributions are zip-importable without installing host services.
 py_library(
     name = "sdk",
+    visibility = ["//migration:__pkg__"],
     data = glob(["sdk/*.whl"], exclude = ["sdk/galadril_mcp_service-*.whl"]),
     imports = glob(["sdk/*.whl"], exclude = ["sdk/galadril_mcp_service-*.whl"]),
     deps = [
@@ -38,6 +40,7 @@ py_library(
 [
     py_library(
         name = plugin,
+        visibility = ["//evaluation:__pkg__"] if plugin == "contentieux_administratif" else ["//visibility:private"],
         srcs = glob(["plugins/" + plugin + "/src/**/*.py"]),
         data = glob(["plugins/" + plugin + "/src/**/*"], exclude = ["**/*.py", "**/__pycache__/**"]),
         imports = ["plugins/" + plugin + "/src"],
@@ -46,7 +49,7 @@ py_library(
     for plugin, deps in {
         "law": [],
         "contentieux_judiciaire": [":law"],
-        "recours_contentieux_administratif": [":law", "@pip//pydantic_ai_slim", "@pip//httpx", "@pip//mcp", "@pip//structlog", "@pip//opentelemetry_api"],
+        "contentieux_administratif": [":law", "@pip//pydantic_ai_slim", "@pip//httpx", "@pip//mcp", "@pip//structlog", "@pip//opentelemetry_api"],
         "utils": ["@pip//httpx", "@pip//dnspython", "@pip//fastapi", "@pip//cryptography", "@pip//markdown_it_py", "@pip//structlog", "@pip//uvicorn", "@pip//opentelemetry_api"],
     }.items()
 ]
@@ -57,8 +60,8 @@ py_library(
         srcs = [src, "plugins/tests/json_assertions.py", "plugins/tests/mail_fixture.py"],
         main = src,
         legacy_create_init = False,
-        data = glob(["plugins/*/deploy/*.py", "sdk/avro/*.avsc"]) if src.split("/")[-1] in ["test_law_evidence.py", "test_law_foundation.py", "test_utils_pipeline.py", "test_release_review.py"] else [],
-        deps = [":sdk"] + distribution_deps(src),
+        data = ["sdk/manifest-v1.schema.json"] if src.endswith("test_wire_schema.py") else glob(["plugins/*/deploy/**/*.yaml"]) if src.endswith("_deployment.py") else glob(["sdk/avro/*.avsc"]) if src.split("/")[-1] in ["test_law_evidence.py", "test_law_foundation.py", "test_utils_pipeline.py", "test_release_review.py"] else [],
+        deps = [":sdk"] + distribution_deps(src) + ([":deployment_programs"] if src.split("/")[-1] in ["test_law_evidence.py", "test_law_foundation.py", "test_utils_pipeline.py", "test_release_review.py", "test_utils_deployment.py", "test_public_boundary.py"] else []),
     )
     for src in glob(["plugins/tests/test_*.py"])
 ]
@@ -75,9 +78,9 @@ py_binary(
 )
 
 worker("law_proposal", "law", "proposal", "galadril-plugin-law-proposal")
-worker("administrative_proposal", "recours_contentieux_administratif", "proposal", "galadril-plugin-recours-contentieux-administratif-proposal")
+worker("administrative_proposal", "contentieux_administratif", "proposal", "galadril-plugin-contentieux-administratif-proposal")
 worker("utils_proposal", "utils", "proposal", "galadril-plugin-utils-proposal")
-worker("administrative_mcp", "recours_contentieux_administratif", "mcp", "galadril-plugin-recours-contentieux-administratif-mcp")
+worker("administrative_mcp", "contentieux_administratif", "mcp", "galadril-plugin-contentieux-administratif-mcp")
 worker("utils_service", "utils", "service", "galadril-plugin-utils")
 
 oci_load(
@@ -128,3 +131,48 @@ py_test(
     timeout = "long",
     deps = ["@pip//pytest", "@pip//pydantic"],
 )
+
+exports_files(["rustfmt.toml", "build/patches/rules_python_coverage_identity.patch"])
+
+py_library(
+    name = "deployment_programs",
+    srcs = glob(["plugins/*/deploy/*.py"]),
+    deps = [":sdk", "@pip//pydantic"],
+)
+
+js_test(
+    name = "email_test",
+    copy_data_to_bin = False,
+    data = [
+        "plugins/tests/fixtures/email-thread.ts",
+        "plugins/tests/fixtures/email.ts",
+    ],
+    entry_point = "plugins/tests/email.test.ts",
+)
+
+# Operator tools emit candidates. Only Registry can admit and activate them.
+[
+    py_binary(
+        name = name,
+        srcs = [main],
+        main = main,
+        legacy_create_init = False,
+        data = glob(["sdk/avro/*.avsc"]) if name == "utils_approval" else [],
+        deps = [":" + project],
+    )
+    for name, project, main in [
+        ("law_approval", "law", "plugins/law/deploy/approval.py"),
+        ("administrative_approval", "contentieux_administratif", "plugins/contentieux_administratif/deploy/approval.py"),
+        ("utils_approval", "utils", "plugins/utils/deploy/approval.py"),
+        ("utils_ingestion", "utils", "plugins/utils/deploy/ingestion.py"),
+        ("utils_init", "utils", "plugins/utils/src/galadril_plugins/utils/provision.py"),
+    ]
+]
+
+filegroup(
+    name = "wire_contracts",
+    srcs = ["sdk/manifest-v1.schema.json"] + glob(["sdk/avro/*.avsc"]),
+    visibility = ["//qualification/jvm:__pkg__"],
+)
+
+exports_files(["sdk/SHA256SUMS"], visibility = ["//qualification/jvm:__pkg__"])

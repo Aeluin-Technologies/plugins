@@ -11,7 +11,7 @@ from galadril_plugin_sdk.ontologies import (
     GolSource,
     OntologyPackage,
 )
-from galadril_plugins.recours_contentieux_administratif.migrations.legacy_codes import (
+from galadril_plugins.contentieux_administratif.migrations.legacy_codes import (
     translate_codes,
 )
 from pydantic import ValidationError
@@ -39,7 +39,7 @@ class Packages(unittest.TestCase):
                 for source in publication.files:
                     self.assertTrue(source.path.endswith(".gol"))
                     self.assertIn("ontology ", source.text)
-                    if publication.id != "law.contentieux":
+                    if publication.id != "law.litigation":
                         self.assertIn('resource: "gol_resource";', source.text)
 
     def test_mail_contracts_and_mapping_metadata_remain_explicit(self) -> None:
@@ -81,7 +81,7 @@ class Packages(unittest.TestCase):
         self,
     ) -> None:
         packages = PluginRegistry.discover().ontology_packages()
-        socle = next(item for item in packages if item["id"] == "law.socle")
+        socle = next(item for item in packages if item["id"] == "law.core")
         self.assertIn(
             "classification: Restricted;",
             json_at(socle["files"], 0, "text", expected=str),
@@ -94,7 +94,7 @@ class Packages(unittest.TestCase):
             item for item in packages if item["id"] == "law.administratif"
         )
         self.assertEqual(socle["plugin_id"], "law")
-        self.assertEqual(socle["version"], "0.7.0")
+        self.assertEqual(socle["version"], "0.8.0")
         source = json_at(socle["files"], 0, "text", expected=str)
         self.assertIn(
             "enum PartyKind { natural_person, legal_person, other }", source
@@ -103,9 +103,7 @@ class Packages(unittest.TestCase):
             "field party_kind: Option<PartyKind> @label(LegalData);", source
         )
         self.assertIn("access PartyKind {", source)
-        self.assertEqual(
-            admin["plugin_id"], "recours_contentieux_administratif"
-        )
+        self.assertEqual(admin["plugin_id"], "contentieux_administratif")
         self.assertEqual(
             {
                 json_at(item, "id", expected=str)
@@ -114,13 +112,13 @@ class Packages(unittest.TestCase):
             },
             {"law.judiciaire", "law.penal"},
         )
-        self.assertEqual(admin["version"], "0.6.0")
+        self.assertEqual(admin["version"], "0.8.0")
         self.assertIn(
             "@label(LegalData)",
             json_at(admin["files"], 0, "text", expected=str),
         )
         self.assertIn(
-            'import law.contentieux version "0.5.0" as LawContentieux;',
+            'import law.litigation version "0.8.0" as LawLitigation;',
             json_at(admin["files"], 0, "text", expected=str),
         )
         self.assertNotIn(
@@ -141,11 +139,11 @@ class Packages(unittest.TestCase):
                 for item in registry.ontology_packages()
             },
             {
-                "law.socle",
-                "law.ecritures",
-                "law.moyens",
-                "law.preuves",
-                "law.contentieux",
+                "law.core",
+                "law.filings",
+                "law.arguments",
+                "law.evidence",
+                "law.litigation",
             },
         )
         self.assertFalse(manifest.document_templates)
@@ -161,17 +159,15 @@ class Packages(unittest.TestCase):
     def test_litigation_workspace_uses_the_reviewed_proposal_contract(
         self,
     ) -> None:
-        package = files("galadril_plugins.recours_contentieux_administratif")
+        package = files("galadril_plugins.contentieux_administratif")
         manifest = PluginManifest.model_validate_json(
             package.joinpath("plugin.json").read_bytes()
         )
-        capability = (
-            "recours_contentieux_administratif.algorithm.propose_evidence"
-        )
+        capability = "contentieux_administratif.algorithm.propose_evidence"
         descriptor = manifest.frontend[capability]
         context = descriptor.business_context
         assert context is not None
-        self.assertEqual(context.ontology_id, "law.socle")
+        self.assertEqual(context.ontology_id, "law.core")
         self.assertTrue(context.documents)
         self.assertTrue(
             {"Case", "Proceeding", "Exhibit", "EvidenceCandidate"}
@@ -197,8 +193,8 @@ class Packages(unittest.TestCase):
         self,
     ) -> None:
         proposal = PluginRegistry.discover().proposal_contract(
-            "recours_contentieux_administratif.algorithm.propose_evidence",
-            "0.4.0",
+            "contentieux_administratif.algorithm.propose_evidence",
+            "0.5.0",
         )
         with self.assertRaises(ValueError):
             proposal.validate_output(

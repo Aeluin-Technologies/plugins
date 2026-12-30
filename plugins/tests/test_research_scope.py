@@ -1,0 +1,281 @@
+"""Qualify administrative workflow evidence and research against SDK ports."""
+
+import hashlib
+import json
+import os
+import unittest
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from datetime import date
+from unittest.mock import patch
+
+import httpx
+from galadril_plugin_sdk.scribe import (
+    Dependencies,
+    Question,
+    TaskGraph,
+    TaskResult,
+    TaskSpec,
+)
+from galadril_plugins.contentieux_administratif.litigation.instruction import (
+    Decomposition,
+    Ground,
+    instruct,
+)
+from galadril_plugins.contentieux_administratif.research import (
+    piste_tools,
+)
+from galadril_plugins.contentieux_administratif.research.piste_references import (
+    official_version,
+)
+from pydantic import JsonValue, TypeAdapter
+from pydantic_ai import RunContext
+from pydantic_ai.models.test import TestModel
+from pydantic_ai.usage import RunUsage
+
+
+class Workflow:
+    """Record host-visible task scopes without sharing any service implementation."""
+
+    def __init__(self) -> None:
+        self.results: dict[str, TaskResult] = {}
+        self.waiting: dict[str, float] = {}
+        self.specs: list[TaskSpec] = []
+
+    async def run(self, spec: TaskSpec) -> TaskResult:
+        """Provide deterministic task receipts for the decomposition and review."""
+        self.specs.append(spec)
+        if spec.id.endswith("-decomposition"):
+            ground = Ground(
+                id="m0",
+                question="Question",
+                cause="legalite_externe",
+                branches=("procedure",),
+                passages=("Original",),
+            )
+            content = Decomposition(grounds=(ground,)).model_dump_json()
+        elif spec.role in {"normes", "jurisprudence", "preuves", "objections"}:
+            content = json.dumps(
+                {
+                    "question_id": "m0",
+                    "revision": "initial",
+                    "analysis": "Verified exhibit"
+                    if spec.evidence
+                    else "Unresolved",
+                    "conditions": [{"id": "c1", "proposition": "procedure"}],
+                    "requested_evidence": [] if spec.evidence else [0],
+                    "access_reason": "Check date",
+                }
+            )
+        elif spec.role == "relecture":
+            content = json.dumps(
+                {
+                    "draft_id": spec.input_ids[0],
+                    "observations": [],
+                    "pdf": "unavailable",
+                    "relief_complete": True,
+                    "relief": [],
+                    "checks": [
+                        "sources",
+                        "evidence",
+                        "procedure",
+                        "reasoning",
+                        "relief",
+                        "privacy",
+                    ],
+                }
+            )
+        else:
+            content = "Independent draft"
+        result = TaskResult(
+            id=spec.id, content=content, output_kind=spec.output_kind
+        )
+        self.results[spec.id] = result
+        return result
+
+    async def run_many(
+        self, specs: tuple[TaskSpec, ...]
+    ) -> tuple[TaskResult, ...]:
+        return tuple([await self.run(spec) for spec in specs])
+
+    async def investigate(
+        self,
+        questions: tuple[Question, ...],
+        workers: dict[str, tuple[str, ...]],
+        *,
+        coordinator_calls: int = 0,
+    ) -> tuple[TaskResult, ...]:
+        raise AssertionError("Unexpected investigation")
+
+
+@dataclass
+class Session:
+    client: httpx.AsyncClient
+    progress: Callable[[str], Awaitable[None]] | None
+    tools_url: str = "https://gateway.example/tools"
+    capability: str = "fixture"
+    provider_delay: int | None = None
+    tasks: TaskGraph | None = None
+
+
+def consultation(
+    key: str, fields: dict[str, JsonValue]
+) -> dict[str, JsonValue]:
+    """Bind the simulated authority's bytes to the requested document."""
+    data: dict[str, JsonValue] = {
+        "article" if key.startswith("LEGIARTI") else "text": {
+            "id": key,
+            **fields,
+        }
+    }
+    return {
+        "provider": "legifrance",
+        "operation": "consult",
+        "id": key,
+        "data": data,
+        "sha256": hashlib.sha256(
+            json.dumps(data, sort_keys=True, ensure_ascii=False).encode()
+        ).hexdigest(),
+    }
+
+
+class ResearchScope(unittest.IsolatedAsyncioTestCase):
+    async def test_refinements_and_independent_review_preserve_source_scope(
+        self,
+    ) -> None:
+        graph = Workflow()
+        for source, review in (("", ()), ("Original", (1,))):
+            with self.assertRaises(ValueError):
+                await instruct(graph, source, (), review)
+        self.assertFalse(graph.specs)
+        with self.assertRaisesRegex(ValueError, "Unauthorized exhibit request"):
+            await instruct(graph, "Original", (), ())
+        self.assertFalse(any(spec.evidence for spec in graph.specs))
+        authorized = Workflow()
+        result = await instruct(authorized, "Original", (0,), ())
+        self.assertEqual(result["status"], "human_validation_required")
+        reviewers = [s for s in authorized.specs if s.sealed]
+        self.assertEqual([s.evidence for s in reviewers], [()] * 3)
+        self.assertEqual(len({s.input_ids for s in reviewers}), 1)
+        research = [
+            s
+            for s in authorized.specs
+            if s.role in {"normes", "jurisprudence", "preuves", "objections"}
+        ]
+        self.assertCountEqual(
+            [s.evidence for s in research], [()] * 4 + [(0,)] * 4
+        )
+
+    def test_digest_alone_cannot_validate_an_incomplete_version(self) -> None:
+        article = "LEGIARTI000000000123"
+        base: dict[str, JsonValue] = {
+            "num": "R101",
+            "texte": "Example text",
+            "dateDebut": "2020-01-01",
+            "etat": "VIGUEUR",
+        }
+        self.assertIsNotNone(official_version(consultation(article, base)))
+        variants: tuple[dict[str, JsonValue], ...] = (
+            {"num": ""},
+            {"texte": ""},
+            {"dateDebut": "unknown"},
+            {"dateFin": "2019-01-01"},
+            {"dateFin": "unknown"},
+            {"etat": "EXPIRED"},
+        )
+        for change in variants:
+            self.assertIsNone(
+                official_version(consultation(article, base | change))
+            )
+        key = "CETATEXT000000000321"
+        decision = base | {"dateTexte": "2021-01-01"}
+        self.assertIsNone(official_version(consultation(key, decision)))
+        self.assertIsNotNone(
+            official_version(
+                consultation(key, decision | {"juridiction": "Court"})
+            )
+        )
+
+    async def test_search_requires_an_exact_consultation_and_records_throttling(
+        self,
+    ) -> None:
+        events: list[str] = []
+
+        async def progress(event: str) -> None:
+            events.append(event)
+
+        key = "LEGIARTI000000000123"
+        version = consultation(
+            key,
+            {
+                "num": "R101",
+                "texte": "Example text",
+                "dateDebut": "2020-01-01",
+                "etat": "VIGUEUR",
+            },
+        )
+        responses: list[dict[str, JsonValue]] = [
+            {"data": {"results": [{"id": key}]}},
+            version,
+            {"status": "rate_limited", "retry_after": 15},
+        ]
+        async with httpx.AsyncClient() as client:
+            session = Session(client, progress)
+            ctx = RunContext[Dependencies](
+                deps=session, model=TestModel(), usage=RunUsage()
+            )
+            tools = piste_tools.research_tools()
+            available = await tools.get_tools(ctx)
+            name = "search_official_law"
+            with patch.object(
+                piste_tools, "delegated_call", side_effect=responses
+            ):
+                result = TypeAdapter(dict[str, JsonValue]).validate_python(
+                    await tools.call_tool(
+                        name,
+                        {"query": "public", "at_date": date(2021, 1, 1)},
+                        ctx,
+                        available[name],
+                    )
+                )
+                self.assertIn(
+                    "official_version",
+                    result,
+                )
+                await tools.call_tool(
+                    name, {"query": "next"}, ctx, available[name]
+                )
+            self.assertEqual(session.provider_delay, 15)
+            self.assertEqual(events, ["mcp"] * 3)
+
+            session.progress = None
+            leads: dict[str, JsonValue] = {"data": {"results": [{"id": key}]}}
+            with (
+                patch.dict(os.environ, GALADRIL_E2E_QUALIFICATION="draft"),
+                patch.object(piste_tools, "_retain_public_version") as retain,
+                patch.object(
+                    piste_tools,
+                    "delegated_call",
+                    side_effect=[
+                        leads.copy(),
+                        version,
+                        {},
+                        leads.copy(),
+                        {"status": "unavailable"},
+                    ],
+                ),
+            ):
+                for excerpt in ("Example text", None, None):
+                    answer = TypeAdapter(dict[str, JsonValue]).validate_python(
+                        await tools.call_tool(
+                            name, {"query": "next"}, ctx, available[name]
+                        )
+                    )
+                    self.assertEqual(answer.get("official_excerpt"), excerpt)
+                retain.assert_called_once()
+            self.assertEqual(events, ["mcp"] * 3)
+            self.assertEqual(session.provider_delay, 60)
+
+
+if __name__ == "__main__":
+    unittest.main()

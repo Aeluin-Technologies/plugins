@@ -11,13 +11,13 @@ from galadril_pipeline.routing import PipelineRouteTable, RouteCompilationError
 from galadril_plugin_runtime import PluginRegistry
 from galadril_plugin_runtime.registry import PluginExecutionError
 from galadril_plugin_sdk.instances import Assertion, InstanceProposal
-from galadril_plugins.recours_contentieux_administratif.pipelines.triage import (
+from galadril_plugins.contentieux_administratif.pipelines.triage import (
     review_pipeline,
 )
 from galadril_proposal_worker import ProposalBinding, ProposalWorker
 from pydantic import JsonValue, TypeAdapter, ValidationError
 
-from plugins.recours_contentieux_administratif.deploy.approval import approval
+from plugins.contentieux_administratif.deploy.approval import approval
 
 _OBJECT = TypeAdapter(dict[str, JsonValue])
 _DOCUMENT = "a" * 32
@@ -52,8 +52,8 @@ class EvidenceTest(unittest.TestCase):
         self, operation: str, data: dict[str, JsonValue]
     ) -> dict[str, JsonValue]:
         binding = ProposalBinding(
-            capability_id=f"recours_contentieux_administratif.algorithm.{operation}_evidence",
-            capability_version="0.4.0",
+            capability_id=f"contentieux_administratif.algorithm.{operation}_evidence",
+            capability_version="0.5.0",
             publication_sha256="b" * 64,
             artifact_sha256="c" * 64,
         )
@@ -86,12 +86,10 @@ class EvidenceTest(unittest.TestCase):
     ) -> None:
         catalog = TypeAdapter(
             dict[str, list[dict[str, JsonValue]]]
-        ).validate_json(
-            approval("sha256:" + "c" * 64, None)
-        )
+        ).validate_json(approval("sha256:" + "c" * 64, None))
         expected = {
-            "recours_contentieux_administratif.algorithm.propose_evidence": "evidence",
-            "recours_contentieux_administratif.algorithm.review_evidence": "review",
+            "contentieux_administratif.algorithm.propose_evidence": "evidence",
+            "contentieux_administratif.algorithm.review_evidence": "review",
         }
         self.assertEqual(len(catalog["capabilities"]), len(expected))
         for release in catalog["capabilities"]:
@@ -160,11 +158,11 @@ class EvidenceTest(unittest.TestCase):
         ground, classifier, propose, hold = graph.pipeline
         self.assertEqual(
             ground.capability_id,
-            "recours_contentieux_administratif.algorithm.review_evidence",
+            "contentieux_administratif.algorithm.review_evidence",
         )
         self.assertEqual(
             propose.capability_id,
-            "recours_contentieux_administratif.algorithm.propose_evidence",
+            "contentieux_administratif.algorithm.propose_evidence",
         )
         self.assertIsNone(hold.capability_id)
         self.assertEqual(classifier.model, "approved-local")
@@ -178,7 +176,7 @@ class EvidenceTest(unittest.TestCase):
             ["record.raw_payload.review.candidate.kind"],
         )
         self.assertEqual(
-            params["gol_transfer_symbol_key"], "law.socle::EvidenceCandidate"
+            params["gol_transfer_symbol_key"], "law.core::EvidenceCandidate"
         )
         data: dict[str, JsonValue] = {
             "source": _source("remise"),

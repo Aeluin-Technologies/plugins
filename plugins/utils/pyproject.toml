@@ -7,7 +7,7 @@ dependencies = [
     "opentelemetry-api>=1.45.2,<2",
     "structlog>=25.5.0",
     "galadril-plugin-sdk>=0.2,<0.3",
-    "galadril-plugin-clients[credentials]==0.1.0",
+    "galadril-plugin-clients[credentials]==0.1.2",
     "httpx>=0.28.1",
     "dnspython>=2.9.2,<3",
     "cryptography>=46.0.7",

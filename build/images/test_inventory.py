@@ -19,7 +19,10 @@ class Descriptor(BaseModel):
         path = layout / "blobs" / "sha256" / self.digest.removeprefix("sha256:")
         assert path.stat().st_size == self.size
         with path.open("rb") as stream:
-            assert hashlib.file_digest(stream, "sha256").hexdigest() == self.digest[7:]
+            assert (
+                hashlib.file_digest(stream, "sha256").hexdigest()
+                == self.digest[7:]
+            )
         return path
 
 
@@ -42,7 +45,7 @@ class Runtime(BaseModel):
     config: Settings
 
 
-_ADMIN = "recours_contentieux_administratif"
+_ADMIN = "contentieux_administratif"
 _PROPOSALS = {
     _ADMIN: {
         "litigation/__init__.py",
@@ -67,12 +70,18 @@ _FORBIDDEN = {
 
 def inspect_image(layout: Path, plugin: str, kind: str, machine: str) -> None:
     """Prove the inventory of one executable and each of its dependencies."""
-    (entry,) = Index.model_validate_json((layout / "index.json").read_bytes()).manifests
+    (entry,) = Index.model_validate_json(
+        (layout / "index.json").read_bytes()
+    ).manifests
     manifest = Manifest.model_validate_json(entry.verify(layout).read_bytes())
-    runtime = Runtime.model_validate_json(manifest.config.verify(layout).read_bytes())
+    runtime = Runtime.model_validate_json(
+        manifest.config.verify(layout).read_bytes()
+    )
     assert runtime.architecture == machine
     assert runtime.config.command == ("/app",)
-    assert runtime.config.user == ("1000:1000" if kind == "service" else "65532:65532")
+    assert runtime.config.user == (
+        "1000:1000" if kind == "service" else "65532:65532"
+    )
     inventory: dict[str, set[str]] = {}
     required = {"app", "usr/bin/python3.13"}
     for layer in manifest.layers:
@@ -106,17 +115,20 @@ def inspect_image(layout: Path, plugin: str, kind: str, machine: str) -> None:
         if plugin == _ADMIN:
             assert inventory["law"] == minimal
         files = minimal | {"pipelines/__init__.py"} | _PROPOSALS[plugin]
-        assert inventory[plugin] == files, files.symmetric_difference(inventory[plugin])
+        assert inventory[plugin] == files, files.symmetric_difference(
+            inventory[plugin]
+        )
     else:
         if plugin == _ADMIN:
-            assert {"plugin.json", "ontologies/socle.gol"} <= inventory["law"]
+            assert {"plugin.json", "ontologies/core.gol"} <= inventory["law"]
             assert not any(
-                name.startswith(("latex/", "research/")) for name in inventory["law"]
+                name.startswith(("latex/", "research/"))
+                for name in inventory["law"]
             )
         assert "plugin.json" in inventory[plugin]
-        assert ("mcp_provider.py" if kind == "mcp" else "service.py") in inventory[
-            plugin
-        ]
+        assert (
+            "mcp_provider.py" if kind == "mcp" else "service.py"
+        ) in inventory[plugin]
 
 
 if __name__ == "__main__":

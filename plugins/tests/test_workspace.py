@@ -101,7 +101,7 @@ class WorkspaceTest(unittest.IsolatedAsyncioTestCase):
                 {
                     "MCP_PUBLIC_ORIGIN": "https://mcp.example:8443/",
                     "MCP_NAMESPACES": (
-                        '[{"provider":"workspace+recours_contentieux_administratif.mcp.research@0.4.0","path":"/",'
+                        '[{"provider":"workspace+contentieux_administratif.mcp.research@0.5.0","path":"/",'
                         '"capability_id":"fixture.workspace","scopes":["workspace:use"]},'
                         '{"provider":"workspace","path":"/workspace/mcp",'
                         '"capability_id":"fixture.workspace","scopes":["workspace:use"]}]'
@@ -785,7 +785,7 @@ class WorkspaceTest(unittest.IsolatedAsyncioTestCase):
                     scopes=("workspace:use",),
                 ),
                 http,
-                provider="workspace+recours_contentieux_administratif.mcp.research@0.4.0"
+                provider="workspace+contentieux_administratif.mcp.research@0.5.0"
                 if root
                 else "workspace",
                 verifier=verifier,

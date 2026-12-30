@@ -1,0 +1,96 @@
+"""Compose installed missions with one legal foundation and one procedural regime."""
+
+from typing import Literal
+
+type Route = Literal[
+    "rep",
+    "plein_contentieux",
+    "appel",
+    "cassation",
+    "refere_suspension",
+    "refere_liberte",
+    "refere_mesures_utiles",
+    "refere_constat",
+    "refere_expertise",
+    "refere_provision",
+]
+ROUTES: dict[Route, str] = {
+    "rep": "fond",
+    "plein_contentieux": "fond",
+    "appel": "fond",
+    "cassation": "fond",
+    "refere_suspension": "refere-suspension",
+    "refere_liberte": "refere-liberte",
+    "refere_mesures_utiles": "refere-mesures-utiles",
+    "refere_constat": "referes-probatoires",
+    "refere_expertise": "referes-probatoires",
+    "refere_provision": "referes-probatoires",
+}
+PREFIX = "contentieux_administratif.skill."
+RESEARCHERS = ("normes", "jurisprudence", "preuves", "objections")
+SPECIALISTS = ("procedure", "statistique", "donnees", "injonctions", "veille")
+MISSIONS = {
+    "normes": "normes",
+    "jurisprudence": "jurisprudence",
+    "preuves": "faits",
+    "objections": "objections",
+    "procedure": "procedure",
+    "statistique": "faits",
+    "donnees": "normes",
+    "injonctions": "procedure",
+    "veille": "veille",
+}
+TASKS = {
+    "jurisprudence": "Recherche les décisions favorables ET contraires, contrôle motifs, portée, dates et distinctions.",
+    "statistique": "Examine le dénominateur, les biais, les comparateurs et les incertitudes sans extrapolation individuelle.",
+    "donnees": "Examine base légale, minimisation, accès, conservation et régime spécial des données, sans révéler d'identité.",
+    "injonctions": "Distingue mesure d’instruction, effet nécessaire et réexamen selon la marge d’appréciation résiduelle.",
+    "defense-procedure": "Oppose les fins de non-recevoir et limites procédurales pertinentes.",
+    "defense-sources": "Conteste les faits, les pièces et la portée des sources communiquées.",
+    "defense-rejet": "Construis la meilleure défense au fond et examine l’incidence effective des vices.",
+}
+SKILLS = tuple(
+    PREFIX + name
+    for name in dict.fromkeys(
+        (
+            "raisonnement",
+            "collaboration",
+            "synthese",
+            "partie-adverse",
+            "redaction",
+            "recoursadmin",
+            "relecture",
+            *MISSIONS.values(),
+            *ROUTES.values(),
+        )
+    )
+)
+
+
+def skills(
+    route: Route, mission: str, *, latex: bool = False
+) -> tuple[str, ...]:
+    """The isolated reviewer receives neither internal coordination nor the directory."""
+    names = ["raisonnement", ROUTES[route], mission]
+    if mission not in ("partie-adverse", "relecture"):
+        names.append("collaboration")
+    if latex and mission in ("redaction", "relecture"):
+        names.append("recoursadmin")
+    return tuple(PREFIX + name for name in names)
+
+
+def workers() -> dict[str, tuple[str, ...]]:
+    """Bind the SDK's short research path to explicit, installed role and route pairs."""
+    roles = {
+        "facts": "faits",
+        "admissibility": "procedure",
+        "authorities": "jurisprudence",
+        "objections": "objections",
+        "normes": "normes",
+    }
+    return {
+        role + suffix: skills(route, mission)
+        for route in ROUTES
+        for suffix in (("",) if route == "rep" else ("_" + route,))
+        for role, mission in roles.items()
+    }

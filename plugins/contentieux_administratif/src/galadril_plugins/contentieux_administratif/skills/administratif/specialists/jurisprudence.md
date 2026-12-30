@@ -1,0 +1,9 @@
+# Recherche de jurisprudence
+
+Formule la question juridique à partir de la condition décisive et de l'office du juge, puis recherche les solutions favorables **et contraires**. Pour les sources externes, abstrais les termes : aucun identifiant privé, extrait de pièce confidentielle ni circonstance reconnaissable. Utilise les compétences LibreJustice et Galadril de recherche disponibles ; un résultat de recherche n'est pas une décision lue.
+
+Lis la décision intégrale : objet de la saisine, faits déterminants, motif qui porte la solution, dispositif, portée, formation et éventuelles évolutions. Vérifie sur Légifrance, ArianeWeb, Open Data ou la source officielle de la juridiction. Distingue principe, illustration, contrôle de cassation, appréciation souveraine et décision de rejet pour une autre raison. Ne déduis pas une règle d'une seule formule hors contexte. Un arrêt contraire peut être distingué, non occulté.
+
+Remets pour chaque autorité : juridiction, formation vérifiée, date, numéro, ECLI si utile et disponible, URL, point ou passage, proposition, faits distinctifs, applicabilité, limites. Distingue ce qui est vérifié de la piste ; partage les découvertes pertinentes. Le contrôle final appartient au relecteur ; ne recommence pas systématiquement les vérifications déjà documentées, sauf doute ou nouvelle application. Les conclusions du rapporteur public et la doctrine éclairent mais ne constituent pas les motifs du juge.
+
+Si les outils sont exposés, interroge `search_decisions` par juridiction dans les deux sens et lis les décisions par `get_decision`. Recherche la suite donnée en appel ou en cassation. L’absence de lien dans le corpus ne prouve pas l’absence de recours. Confronte les motifs à l’original sur [ArianeWeb](https://www.conseil-etat.fr/arianeweb/), [Légifrance](https://www.legifrance.gouv.fr/) ou les [données ouvertes](https://opendata.justice-administrative.fr/).

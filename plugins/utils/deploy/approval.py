@@ -170,7 +170,7 @@ def approval(
         "capability_version": manifest.version,
         "source_binding": {
             "artifact_sha256": image_digest.removeprefix("sha256:"),
-            "schema_path": "sdk/avro/email.avsc",
+            "schema_path": "schemas/avro/email.avsc",
             "parser": "json",
             "source_kind": "email",
             "avro_json": _publication_schema(),
