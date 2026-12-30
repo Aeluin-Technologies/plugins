@@ -132,8 +132,14 @@ tag and the manifest version, checks the SHA image signatures against the
 push workflow and commit, and compares their digests with fresh qualification.
 It only adds a version tag to the selected existing digests. A missing image,
 a different digest or an unverified signature blocks promotion. The court
-distribution has no images. High and critical vulnerability or license findings
-block publication.
+distribution has no images. Every high or critical vulnerability blocks publication.
+The only license exception covers the three HIGH LGPL-2.1-or-later OS findings
+for glibc-2.44, glibc-2.44-locale-posix and ld-linux-2.44 from the pinned
+Chainguard glibc-dynamic base. Every architecture must match all five base
+layer identities in `build/release/runtime.json`. Changes require fresh review.
+The signed inventory includes the full HIGH and CRITICAL audit and CycloneDX
+report for each image and architecture. All other HIGH or CRITICAL license
+findings block publication.
 
 Configure tag protection (ruleset 30854001 for `*/v*`), required reviewers for the `plugin-releases`
 environment, immutable GitHub releases and a narrowly scoped administration

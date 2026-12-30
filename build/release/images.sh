@@ -62,7 +62,11 @@ scan() {
     trivy image --platform "linux/$arch" --input "$view" --format cyclonedx --output "$report.cdx.json"
     jq -e '.components | length > 0' "$report.cdx.json" >/dev/null
     trivy image --platform "linux/$arch" --input "$view" --scanners vuln,license \
-        --license-full --severity HIGH,CRITICAL --exit-code 1
+        --license-full --severity HIGH,CRITICAL --format json --output "$report.audit.json"
+    jq -c '.Results[] | (.Vulnerabilities[]? | [.PkgName,.Severity,.VulnerabilityID]),
+        (.Licenses[]? | [.PkgName,.Severity,.Name,.FilePath])' "$report.audit.json"
+    jq -e --arg arch "$arch" --slurpfile pins build/release/runtime.json \
+        -f build/release/image-policy.jq "$report.audit.json"
 }
 
 tag_exact() {
@@ -110,7 +114,7 @@ for role in "${roles[@]}"; do
             [[ $(crane digest "$repository:$sha") == "$digest" ]]
             verify_signature
             if [[ $mode == collect ]]; then
-                cp "$audit/$role-"{amd64,arm64}.cdx.json dist/release/
+                cp "$audit/$role-"{amd64,arm64}.{cdx,audit}.json dist/release/
             else
                 grep -Fxq "$(printf '%s\t%s' "$role" "$reference")" dist/release/images.tsv
                 tag_exact "v$VERSION"
