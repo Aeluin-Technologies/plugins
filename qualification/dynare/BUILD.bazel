@@ -1,0 +1,18 @@
+load("@rules_python//python:defs.bzl", "py_test")
+
+py_test(
+    name = "replication",
+    srcs = ["replication.py"],
+    args = [
+        "$(rootpath @dynare_linux//:bin/dynare-preprocessor)",
+        "$(rootpath @sw2007_model//file)",
+    ],
+    data = [
+        "@dynare_linux//:bin/dynare-preprocessor",
+        "@sw2007_model//file",
+    ],
+    env = {"OPENBLAS_NUM_THREADS": "1"},
+    tags = ["manual", "block-network"],
+    target_compatible_with = ["@platforms//cpu:x86_64", "@platforms//os:linux"],
+    deps = ["//:economics"],
+)

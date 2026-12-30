@@ -54,3 +54,12 @@ marker so downstream checkers read its inline types. For Utils the only
 changes from version 1 are this marker, the already updated client dependency
 (0.1.2 in METADATA) and the wheel RECORD.
 The earlier signed fixtures and any published distributions stay untouched.
+
+## Economics
+
+The [independent replay](economics/README.md) and
+[package guide](../plugins/economics/README.md) distinguish measured results
+from experimental and rejected models. Use the [Linux Dynare replay](dynare/README.md)
+for the native linear conversion and [Julia profiles](julia/README.md) for
+native reference checks. Review the [license inventory](../docs/economics-licenses.md)
+before any use beyond controlled qualification.

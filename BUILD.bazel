@@ -46,6 +46,7 @@ py_library(
             "//qualification/abm:__pkg__",
             "//qualification/composition:__pkg__",
             "//qualification/dsge:__pkg__",
+            "//qualification/dynare:__pkg__",
             "//qualification/economics:__pkg__",
             "//qualification/energy:__pkg__",
             "//qualification/households:__pkg__",
