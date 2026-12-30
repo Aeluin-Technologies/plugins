@@ -1,5 +1,6 @@
 """Verify the Actions trust boundary without invoking Actions or any build."""
 
+import re
 from pathlib import Path
 from unittest import TestCase, main
 
@@ -21,6 +22,19 @@ class Pipeline(BaseModel):
 
 
 class WorkflowPolicy(TestCase):
+    def test_all_images_use_the_plugin_namespace(self) -> None:
+        script = Path("build/release/images.sh").read_text()
+        names = re.findall(r"^    \[\w+\]=(galadril-[\w-]+)$", script, re.M)
+        self.assertEqual(len(names), 6)
+        self.assertEqual(len(set(names)), len(names))
+        definitions = (
+            Path("BUILD.bazel").read_text()
+            + Path("plugins/utils/tracker/BUILD.bazel").read_text()
+        )
+        for name in names:
+            self.assertTrue(name.startswith("galadril-plugin-"), name)
+            self.assertIn(name + '"', definitions)
+
     def test_only_main_can_qualify_or_publish(self) -> None:
         directory = Path(".github/workflows")
         paths = sorted(directory.glob("*.y*ml"))

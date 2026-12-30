@@ -44,6 +44,9 @@ Do not replace an installed release or enable any tenant from this checkout.
 
 ## Utils opening tracker
 
+The tracker is published at `ghcr.io/aeluin-technologies/galadril-plugin-utils-email-tracker`.
+Use the signed digest for this plugin-owned package in operator configuration.
+
 The Rust tracker has a dedicated Cargo manifest, lock and Linux OCI image
 index. Run `bazel test --config=ci //plugins/utils/tracker:tracker_test` and
 `bazel build --config=ci //plugins/utils/tracker:images`. These targets neither
