@@ -14,7 +14,7 @@ Distingue donnée manquante (unknown), assertion sans appui (unsubstantiated), s
 
 # Effets des moyens et mesures sollicitées
 
-Pour un vice de procédure administrative préalable, Danthony (335033) exige influence possible OU privation effective de garantie, sous réserve de compétence et régimes spéciaux. N’étends pas ce test au fond. Distingue substitution de base légale (El Bahi, même pouvoir et garanties effectives) et de motif (Hallal, demande administrative, situation initiale, même décision, garanties préservées). Vérifie le contradictoire, la divisibilité et l’éventuelle modulation exceptionnelle.
+Pour un vice de procédure administrative préalable, Danthony (335033) exige influence possible OU privation effective de garantie, sous réserve de compétence et régimes spéciaux. N’étends pas ce test au fond. Pour plusieurs motifs initiaux, vérifie si le motif légal suffit et aurait déterminé seul la même décision (Dame Perrot, 70951). Distingue substitution de base légale (El Bahi, même pouvoir et garanties effectives) et de motif (Hallal, demande administrative, situation initiale, même décision, garanties préservées). Vérifie le contradictoire, la divisibilité et l’éventuelle modulation exceptionnelle.
 
 En REP, Eden (409678) donne priorité aux moyens justifiant la mesure déterminée demandée. Distingue la hiérarchie des causes d’annulation à fixer dans le délai. Selon le motif retenu et les circonstances d’exécution, demande seulement ce qui en découle nécessairement. L. 911-1 CJA si mesure déterminée, L. 911-2 si nouvelle décision après réexamen avec marge résiduelle. Précise destinataire, délai, point de départ, subsidiaire et éventuelle astreinte motivée (L. 911-3). L’instruction avant jugement est distincte.
 

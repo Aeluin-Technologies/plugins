@@ -189,6 +189,54 @@ def lead_ids(result: dict[str, JsonValue]) -> tuple[str, ...]:
     return tuple(found)
 
 
+_CODES = {
+    "LEGITEXT000006070933": "CJA",
+    "LEGITEXT000006070633": "CGCT",
+    "LEGITEXT000006070299": "CG3P",
+}
+_TITLES = {
+    "code de justice administrative": "CJA",
+    "code général des collectivités territoriales": "CGCT",
+    "code général de la propriété des personnes publiques": "CG3P",
+}
+_MONTHS = (
+    "janvier février mars avril mai juin juillet août septembre octobre novembre décembre"
+).split()
+
+
+def _statute_label(article: dict[str, JsonValue], number: str) -> str:
+    """Resolve the code from official metadata only, never from an article number."""
+    title = article.get("titreTexte") or article.get("texteTitre")
+    cid = article.get("cidTexte") or article.get("texteCid")
+    context = article.get("context")
+    if isinstance(context, dict):
+        title = title or context.get("titre")
+        cid = cid or context.get("cid")
+    name = " ".join(title.split()) if isinstance(title, str) else ""
+    short = _CODES.get(cid, "") if isinstance(cid, str) else ""
+    if name:
+        listed = _TITLES.get(name.casefold())
+        if short and listed != short:
+            raise ValueError("Inconsistent official code")
+        short = listed or name
+    article_number = re.sub(r"^([LRDA])\.?\s*(?=\d)", r"\1. ", number.strip())
+    suffix = f" du {short}" if short else ""
+    return f"art. {article_number}{suffix}"
+
+
+def _case_label(court: str, day: date, number: str) -> str:
+    """Keep the supplied court and docket, with no inferred formation or nickname."""
+    normalized = court.strip().replace("’", "'").casefold()
+    if normalized in {"conseil d'etat", "conseil d'état"}:
+        court = "CE"
+    elif normalized.startswith("caa de "):
+        court = "CAA " + court[7:].title()
+    ordinal = "1er" if day.day == 1 else str(day.day)
+    return (
+        f"{court}, {ordinal} {_MONTHS[day.month - 1]} {day.year}, n° {number}"
+    )
+
+
 def official_version(record: dict[str, JsonValue]) -> OfficialVersion | None:
     """Derive a citation only from a full, digest-matched official consultation."""
     data = record.get("data")
@@ -225,15 +273,15 @@ def official_version(record: dict[str, JsonValue]) -> OfficialVersion | None:
             return None
         if end is None and raw.get("etat") != "VIGUEUR":
             return None
-        code = raw.get("titreTexte")
-        label = f"Article {number}" + (
-            f" du {code}" if isinstance(code, str) and code else ""
-        )
+        try:
+            label = _statute_label(raw, number)
+        except ValueError:
+            return None
     else:
         court = raw.get("juridiction")
         if not isinstance(court, str) or not court.strip():
             return None
-        label = f"{court}, {start:%d/%m/%Y}, n° {number}"
+        label = _case_label(court, start, number)
     try:
         return OfficialVersion(
             identifier=key, label=" ".join(label.split()), start=start, end=end

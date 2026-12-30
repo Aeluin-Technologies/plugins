@@ -17,6 +17,7 @@ from galadril_plugins.contentieux_administratif.pleadings.details import (
     chronology,
     inventory,
     parties,
+    print_paragraphs,
     references,
     subject_line,
 )
@@ -59,6 +60,8 @@ class Pleading:
     actor_id: str
     variables: dict[str, str]
     sources: tuple[Source, ...]
+    literal_body: str
+    review_issues: tuple[str, ...] = ()
 
 
 async def prepare_pleading(
@@ -90,8 +93,9 @@ async def prepare_pleading(
     filing = await evidence.entity(filing_id, "Filing")
     venue = one(await evidence.links("ProceedingCourt", source=proceeding_id))
     court = await evidence.entity(role(venue, "target"), "Court")
+    issues: set[str] = set()
     details = await parties(
-        evidence, proceeding_id, selection.author_id, filing
+        evidence, proceeding_id, selection.author_id, filing, issues
     )
     acts = await evidence.targets(
         "ProceedingContestedActs", "ContestedAct", source=proceeding_id
@@ -110,6 +114,15 @@ async def prepare_pleading(
     relief = dict.fromkeys(text(position, "relief") for position in positions)
     contested = challenged(acts, details["procedure"])
     subject = subject_line(text(filing, "title"), acts, details["procedure"])
+    labels: dict[str, str] = {}
+    audit = await references(
+        evidence,
+        positions,
+        case.instance_id,
+        proceeding_id,
+        selection.signed_on,
+        labels,
+    )
     variables = {
         **details,
         "court": text(court, "name"),
@@ -118,7 +131,11 @@ async def prepare_pleading(
         "document_date": selection.signed_on.strftime("%d/%m/%Y"),
         "contested": contested,
         "subject": subject,
-        "body": text(filing, "body"),
+        "body": print_paragraphs(
+            text(filing, "body"),
+            labels,
+            {text(item, "number") for item in exhibits},
+        ),
         "facts": chronology(
             await evidence.targets("CaseTimeline", "TimelineEntry", **scope),
             exhibits,
@@ -128,16 +145,12 @@ async def prepare_pleading(
             initial=details["nature"] == "requete",
             signed_on=selection.signed_on,
         ),
-        "references": await references(
-            evidence,
-            positions,
-            case.instance_id,
-            proceeding_id,
-            selection.signed_on,
-        ),
+        "references": audit,
         "relief": "\n\n".join(relief),
     }
     check_pleading_text(variables)
+    if "||P|" in variables["body"]:
+        issues.add("exhibits.check_locators_against_originals")
     return Pleading(
         selection,
         case.workspace_id,
@@ -146,6 +159,8 @@ async def prepare_pleading(
         case.actor_id,
         variables,
         evidence.sources(),
+        text(filing, "body"),
+        tuple(sorted(issues)),
     )
 
 
@@ -160,6 +175,13 @@ async def reviewed_pleading(
     fresh = await prepare_pleading(store, reviewed.selection)
     if reviewed != fresh:
         raise ValueError("Review updated pleading sources before compilation")
+    identity = [
+        issue
+        for issue in fresh.review_issues
+        if not issue.startswith("exhibits.")
+    ]
+    if identity and fresh.variables["nature"] == "requete":
+        raise ValueError("Incomplete filing identity: " + ", ".join(identity))
     return await document_request(
         fresh.selection.case_id,
         fresh.sources,

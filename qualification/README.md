@@ -71,3 +71,11 @@ reads. Rebuild as for version 3 and compare against qualification/v4.
 The administrative wheel and checksum are the only changed artifacts.
 Every source pin is preserved. The separate vault submission limit still
 applies after fresh authorization and review.
+
+## Structured references in administrative pleadings
+
+Version 5 preserves the wire contracts and replaces only the administrative
+wheel and its checksum. Rebuild as for version 4. A preview retains the
+literal filing separately from its printable projection. An incomplete
+initial party description prevents the reviewed vault request. Publication
+of the snapshot neither approves a legal filing nor releases an application.

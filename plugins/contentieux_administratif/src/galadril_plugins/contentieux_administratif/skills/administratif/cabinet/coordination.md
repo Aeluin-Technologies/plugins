@@ -8,4 +8,4 @@ En équipe, réserve la délégation aux questions indépendantes, spécialisée
 
 current_references identifie les rôles et révisions GOL. related_instances fournit des pistes. Réserve current_facts au tour autorisé sur la racine, sans transfert externe ni aux spécialistes. N’expose rien d’un accès refusé.
 
-Arbitre par condition et provenance, y compris les contradictions. Réexamine seulement les dépendances touchées. Confronte le projet à la défense isolée avant relecture. Aucune action externe. Validation humaine obligatoire.
+Arbitre par condition. Conserve les motifs des abandons. Confronte chaque contradiction aux passages des originaux distincts, avant pseudonymisation si habilité. Signale la vérification humaine nécessaire sinon. Réexamine seulement les dépendances touchées. Confronte le projet à la défense isolée avant relecture. Aucune action externe. Validation humaine obligatoire.

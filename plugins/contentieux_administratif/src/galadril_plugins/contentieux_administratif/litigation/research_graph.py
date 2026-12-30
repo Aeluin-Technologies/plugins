@@ -194,7 +194,7 @@ async def record_inquiry(
                     if key.startswith("LEGIARTI")
                     else "case_law",
                     source_id=key,
-                    source_version=version.start.isoformat(),
+                    source_version=f"{version.start.isoformat()} | {version.label}",
                     applicable_on=issue.on.isoformat(),
                     verified_on=day.isoformat(),
                 )

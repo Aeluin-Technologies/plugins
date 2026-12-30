@@ -584,7 +584,7 @@
 \providecommand{\Titre}[1]{\TitrePartie{#1}}
 % Commandes semantiques : aucune section obligatoire ou generee d'office.
 \newcommand{\Faits}{\TitrePartie{Faits et procédure}}
-\newcommand{\Discussion}{\TitrePartie{Discussion}}
+\newcommand{\Discussion}{\par\Needspace{10\baselineskip}\TitrePartie{Discussion}}
 \newcommand{\Recevabilite}{\SousTitre{Sur la recevabilité}}
 \newcommand{\Competence}{\SousTitre{Sur la compétence de la juridiction}}
 \newcommand{\LegaliteExterne}{\SousTitre{Sur la légalité externe}}
@@ -905,6 +905,59 @@
  {\ra@required{#1}\Moyen*{#1}}
 \cs_new_protected:Npn \ra_load_new_ground:w [moyen-nouveau]#1\q_stop
  {\ra@required{#1}\MoyenNouveau*{#1}}
+% Only the trusted class builds URLs. The input has already been escaped
+% as text by the document renderer. Never retokenize a GOL value.
+\seq_new:N \l_ra_inline_seq
+\cs_new_protected:Npn \ra_print_ref:w #1|#2|#3\q_stop
+ {
+  \str_case:nnF {#1}
+   {
+    {P}{
+      \ra@check{\A[1-9][0-9]{0,3}\Z}{#2}
+      \tl_if_blank:nTF {#3}
+       {\RefPiece{#2}}
+       {\ra@check{\A[1-9][0-9]{0,4}\Z}{#3}\RefPiece[p.~#3]{#2}}
+    }
+    {N}{
+      \ra@check{\A LEGIARTI[0-9]{12}\Z}{#2}
+      {\color{LienJurisprudence}\exp_args:Nx \href
+        {https\c_colon_str //www.legifrance.gouv.fr/codes/article_lc/#2}{#3}}
+    }
+    {A}{
+      \ra@check{\A (CETATEXT|JURITEXT)[0-9]{12}\Z}{#2}
+      {\color{LienJurisprudence}
+       \regex_match:nnTF {\A CETATEXT} {#2}
+        {\exp_args:Nx \href{https\c_colon_str //www.legifrance.gouv.fr/ceta/id/#2}{#3}}
+        {\exp_args:Nx \href{https\c_colon_str //www.legifrance.gouv.fr/juri/id/#2}{#3}}}
+    }
+   }
+   {\ClassError{recoursadmin}{Invalid~reference}{Check~the~projection.}}
+ }
+\cs_new_protected:Npn \ra_print_quote:w #1|#2\q_stop
+ {
+  \str_if_eq:nnTF {#1}{Q}
+   {\enquote{#2}}
+   {\begin{citationjuridique}#2\end{citationjuridique}}
+ }
+\cs_new_protected:Npn \ra_print_inline:n #1
+ {
+  \seq_set_split_keep_spaces:Nnn \l_ra_inline_seq {||} {#1}
+  \int_if_even:nT {\seq_count:N \l_ra_inline_seq}
+    {\ClassError{recoursadmin}{Incomplete~reference}{Check~the~projection.}}
+  \seq_map_indexed_inline:Nn \l_ra_inline_seq
+   {
+    \int_if_odd:nTF {##1} {##2}
+     {
+      \regex_match:nnTF {\A [QB]\| .+ \Z} {##2}
+       {\ra_print_quote:w ##2\q_stop}
+       {
+        \regex_match:nnTF {\A [PNA]\| [A-Z0-9]+ \| [^|]* \Z} {##2}
+         {\ra_print_ref:w ##2\q_stop}
+         {\ClassError{recoursadmin}{Invalid~reference}{Check~the~projection.}}
+       }
+     }
+   }
+ }
 \NewDocumentCommand{\DiscussionGOL}{+m}
  {
   \seq_set_split:Nnn \l_ra_rows_seq {\par} {#1}
@@ -927,7 +980,7 @@
        {
         \regex_match:nnTF {\A\[moyen-nouveau\]} {##1}
          {\ra_load_new_ground:w ##1\q_stop}
-         {##1\par}
+         {\ra_print_inline:n{##1}\par}
        }
      }
    }
@@ -1003,7 +1056,12 @@
     \dim_compare:nNnT {\box_wd:N \l_tmpa_box} > {\l_ra_bord_label_dim}
       {\dim_set:Nn \l_ra_bord_label_dim {\box_wd:N \l_tmpa_box}}
     \dim_set:Nn \l_ra_bord_retrait_dim {\l_ra_bord_label_dim+.25cm}
-    \seq_map_function:NN \g_ra_pieces_seq \ra_piece_ligne:n
+    \seq_map_indexed_inline:Nn \g_ra_pieces_seq
+     {
+      \int_compare:nNnT {##1} = {\seq_count:N \g_ra_pieces_seq - 2}
+       {\par\Needspace{7\baselineskip}}
+      \ra_piece_ligne:n {##2}
+     }
     \group_end:
    }
  }

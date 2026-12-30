@@ -307,3 +307,21 @@ Les révisions antérieures restent liées à leur schéma d’origine. La publi
 ne convertit aucune donnée automatiquement. Le module facultatif
 `law.correspondence` exige Utils 1.1.0. Les autres modules fonctionnent sans
 cette dépendance.
+
+### Contrôle des écritures projetées
+
+Le corps de Filing reste littéral. Les notes anciennes restent lisibles. Dans
+les nouvelles notes officielles, source_version contient la date de version
+ISO suivie de « | » et du libellé attesté. La projection ne reconnaît que les
+libellés des notes reliées aux positions et relues pour cette écriture. Un
+libellé ambigu bloque le rendu. Le contrôle de la portée de l’autorité reste
+à la charge du relecteur. Les numéros entre crochets de la forme
+`[piece:3:2]` identifient la pièce produite 3, page 2. Sans page établie,
+utiliser `[piece:3]`. Une revue des originaux reste nécessaire. Le banc
+contrôle en outre l’existence de la page dans les unités d’extraction.
+
+Les variables de composition sont du texte échappé. La classe décode une
+liste fermée de références, construit les liens officiels et conserve les
+renvois aux pièces en texte simple. Le champ historique references reste
+réservé au contrôle interne. Le relecteur vérifie review_issues avant le
+visa, notamment les adresses manquantes et la correspondance des pièces.

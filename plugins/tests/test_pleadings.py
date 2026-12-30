@@ -775,9 +775,114 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(draft.variables["relief"], "Annuler l’arrêté.")
             self.assertNotIn("Tribunal", repr(draft))
 
+    async def test_incomplete_party_addresses_block_only_final_submission(
+        self,
+    ) -> None:
+        preview = await prepare_pleading(self.store, self.selection)
+        self.assertIn("opponents.postal_address", preview.review_issues)
+        self.assertNotIn("postal_address", preview.variables["opponents"])
+        with self.assertRaisesRegex(ValueError, "postal_address"):
+            await reviewed_pleading(self.store, preview, self.bindings)
+
+    def test_scoped_print_references_and_dates(self) -> None:
+        from datetime import date
+
+        from galadril_plugins.contentieux_administratif.pleadings.details import (
+            _sentence,
+            print_paragraphs,
+        )
+
+        day = date(2025, 1, 4)
+        for sentence in (
+            "Le 4 janvier, elle agit.",
+            "Réunie le 4 janvier, elle vote.",
+        ):
+            self.assertEqual(_sentence(sentence, day), sentence)
+        self.assertEqual(
+            _sentence("Le 4 janvier 2024, elle agit.", day),
+            "Le 4 janvier 2025, le 4 janvier 2024, elle agit.",
+        )
+        self.assertEqual(
+            _sentence("Réunie en séance, elle vote.", day),
+            "Le 4 janvier 2025, réunie en séance, elle vote.",
+        )
+        labels = {"art. R. 10 du CJA": "LEGIARTI000000000123"}
+        text = print_paragraphs(
+            "Le plan [piece:2:4] (art. R. 10 du CJA).", labels, {"2"}
+        )
+        self.assertIn("||P|2|4||", text)
+        self.assertEqual(
+            print_paragraphs("[moyen]Sur « le plan »", labels, set()),
+            "[moyen]Sur « le plan »",
+        )
+        self.assertEqual(
+            print_paragraphs("« (art. R. 10 du CJA) »", labels, set()),
+            "||Q|(art. R. 10 du CJA)||",
+        )
+        self.assertIn("||N|LEGIARTI000000000123|art. R. 10 du CJA||", text)
+        combined = print_paragraphs(
+            "(art. R. 10 du CJA) (art. R. 11 du CJA)",
+            {**labels, "art. R. 11 du CJA": "LEGIARTI000000000124"},
+            set(),
+        )
+        self.assertEqual(
+            combined,
+            "(||N|LEGIARTI000000000123|art. R. 10|| et ||N|LEGIARTI000000000124|R. 11 du CJA||)",
+        )
+        for bad in (
+            "||P|2|4||",
+            "[piece:3:4]",
+            "[piece:2:0]",
+            "[piece:D08]",
+            "[piece:2:NaN]",
+        ):
+            with self.assertRaises(ValueError):
+                print_paragraphs(bad, labels, {"2"})
+
+    def _complete_public_addresses(self) -> None:
+        for number in (6, 15):
+            self.store.rows[uid(number)] = record(
+                number,
+                "Party",
+                name="Partie",
+                public_postal_address="1 rue du Test",
+            )
+
+    async def test_legal_label_requires_the_current_case_link(self) -> None:
+        self.store.rows[uid(14)] = record(
+            14,
+            "ResearchNote",
+            question="Q",
+            analysis="Internal",
+            source_kind="legislation",
+            source_id="LEGIARTI000000000123",
+            source_version="2020-01-01 | art. R. 10 du CJA",
+            applicable_on="2026-01-03",
+            verified_on="2026-01-07",
+        )
+        self.store.rows[uid(3)] = record(
+            3,
+            "Filing",
+            title="Annulation",
+            kind="requete",
+            revision_number="1",
+            body="Voir « un constat » [piece:2:4] (art. R. 10 du CJA).",
+        )
+        preview = await prepare_pleading(self.store, self.selection)
+        body = preview.variables["body"]
+        self.assertIn("||N|LEGIARTI000000000123|art. R. 10 du CJA||", body)
+        self.assertIn("||P|2|4||", body)
+        self.assertIn("||Q|un constat||", body)
+        del self.store.rows[uid(30)]
+        refreshed = await prepare_pleading(self.store, self.selection)
+        self.assertNotIn("LEGIARTI", refreshed.variables["body"])
+        with self.assertRaisesRegex(ValueError, "Review updated"):
+            await reviewed_pleading(self.store, preview, self.bindings)
+
     async def test_compiler_accepts_only_text_and_vault_references(
         self,
     ) -> None:
+        self._complete_public_addresses()
         draft = await prepare_pleading(self.store, self.selection)
         request = await reviewed_pleading(self.store, draft, self.bindings)
         doc = request["document"]
@@ -994,6 +1099,14 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(evidence.sources()), 256)
 
     async def test_preview_keeps_all_pins_across_context_pages(self) -> None:
+        for number in (6, 15):
+            self.store.rows[uid(number)] = record(
+                number,
+                "Party",
+                name="Partie",
+                public_postal_address="1 rue du Test",
+            )
+        self._complete_public_addresses()
         for index in range(4, 55):
             self.store.rows[uid(100 + index)] = record(
                 100 + index,

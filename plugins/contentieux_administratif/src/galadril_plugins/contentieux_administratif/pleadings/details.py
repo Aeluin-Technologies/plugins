@@ -111,7 +111,11 @@ async def _capacity(
 
 
 async def parties(
-    evidence: Evidence, proceeding: str, author: str, filing: Instance
+    evidence: Evidence,
+    proceeding: str,
+    author: str,
+    filing: Instance,
+    issues: set[str],
 ) -> dict[str, str]:
     """Resolve the signing side and keep the signatory's identity out of plain variables."""
     claimants = await evidence.targets(
@@ -151,14 +155,23 @@ async def parties(
                 raise ValueError("Cannot publish signatory as representative")
             value = text(party, "party_kind", optional=True)
             kind = PartyKind(value) if value else None
+            address = (
+                ""
+                if party.instance_id == author
+                else text(party, "public_postal_address", optional=True)
+            )
+            if party.instance_id != author and not address:
+                issues.add(f"{side}.postal_address")
+            if kind is PartyKind.LEGAL and not appearance.body.roles.get(
+                "representative"
+            ):
+                issues.add(f"{side}.representation")
             quality = await _capacity(
                 evidence,
                 appearance,
                 opponent=side == "opponents",
                 kind=kind,
-                address=""
-                if party.instance_id == author
-                else text(party, "public_postal_address", optional=True),
+                address=address,
             )
             if party.instance_id == author:
                 details["quality"] = quality
@@ -295,12 +308,18 @@ def _has_date(value: str, day: date) -> bool:
 def _sentence(description: str, day: date) -> str:
     if _has_date(description, day):
         return description
-    article = re.match(
-        "^(?:Les?|La|Une?|Des|Ce|Cette|Ces|Au|Du|En|Il|Elle)\\b|^[LD][’']",
+    month = _MONTHS[day.month - 1]
+    ordinal = "(?:1er|1)" if day.day == 1 else str(day.day)
+    short = rf"(?<!\w)0?{ordinal}\s+{month}\b"
+    if re.search(
+        short + rf"(?!\s+(?!{day.year}\b)\d{{4}}\b)", description, re.I
+    ):
+        return description
+    if re.match(
+        r"^(?:(?:Les?|La|Une?|Des|Ce|Cette|Ces|Au|Du|En|Il|Elle|Réuni(?:e)?s?|Par|Après|Avant|À|Sur|Saisi(?:e)?s?)\b|[LD][’'])",
         description,
-    )
-    if article:
-        description = description[0].lower() + description[1:]
+    ):
+        description = description[:1].lower() + description[1:]
     return f"Le {_written_date(day)}, {description}"
 
 
@@ -365,8 +384,9 @@ async def references(
     case: str,
     proceeding: str,
     signed_on: date,
+    labels: dict[str, str],
 ) -> str:
-    """Print verified source identifiers for the selected positions, never the analyst's notes."""
+    """Collect verified source identifiers for the selected positions, never the analyst's notes."""
     citations: set[str] = set()
     for position in positions:
         notes = await evidence.targets(
@@ -378,4 +398,86 @@ async def references(
         )
         for note in notes:
             citations.update(await _citations(evidence, note, signed_on))
+            version, separator, label = text(note, "source_version").partition(
+                " | "
+            )
+            if separator:
+                _date(version)
+                key = text(note, "source_id")
+                if not label or labels.setdefault(label, key) != key:
+                    raise ValueError("Ambiguous authority label")
     return "\n\n".join(sorted(citations))
+
+
+_AUTHORITY = re.compile(r"(?:LEGIARTI|CETATEXT|JURITEXT)[0-9]{12}")
+_LOCATOR = re.compile(r"\[piece:([1-9][0-9]{0,3})(?::([1-9][0-9]{0,4}))?\]")
+
+
+def print_paragraphs(
+    value: str, labels: dict[str, str], numbers: set[str]
+) -> str:
+    """Emit bounded display tokens for the trusted class, never executable TeX.
+
+    Only dated labels from authorized research links can produce URLs.
+    Legacy plain paragraphs remain plain. Never guess exhibit numbers or pages.
+    """
+    if "||" in value or _AUTHORITY.search(value):
+        raise ValueError("Reserved print control in filing")
+
+    def locator(match: re.Match[str]) -> str:
+        number, page = match.groups()
+        if number not in numbers:
+            raise ValueError("Unfiled evidence")
+        return f"||P|{number}|{page or ''}||"
+
+    mapped: dict[str, str] = {}
+    for label, key in labels.items():
+        if not _AUTHORITY.fullmatch(key) or not re.fullmatch(
+            r"[^|\[\]«»\r\n]{1,200}", label
+        ):
+            raise ValueError("Invalid authority identity")
+        kind = "N" if key.startswith("LEGIARTI") else "A"
+        mapped[f"({label})"] = f"(||{kind}|{key}|{label}||)"
+
+    def paired(match: re.Match[str]) -> str:
+        first_key, first, code, second_key, second = match.groups()
+        return f"(||N|{first_key}|art. {first}|| et ||N|{second_key}|{second} du {code}||)"
+
+    pair = re.compile(
+        r"\(\|\|N\|(LEGIARTI[0-9]{12})\|art\. ([LRDA]\. [0-9-]+) du ([A-Z0-9]+)\|\|\) "
+        r"\(\|\|N\|(LEGIARTI[0-9]{12})\|art\. ([LRDA]\. [0-9-]+) du \3\|\|\)"
+    )
+
+    def compose(paragraph: str) -> str:
+        if paragraph.startswith(("[moyen]", "[moyen-nouveau]")):
+            if "[piece:" in paragraph or any(
+                key in paragraph for key in mapped
+            ):
+                raise ValueError("Move references out of headings")
+            return paragraph
+
+        def token(match: re.Match[str]) -> str:
+            original = match.group()
+            if original.startswith("«"):
+                inner = original[1:-1].strip()
+                if not inner or "[piece:" in inner:
+                    raise ValueError("Invalid quotation")
+                kind = (
+                    "B" if original == paragraph and len(inner) > 320 else "Q"
+                )
+                return f"||{kind}|{inner}||"
+            if original.startswith("["):
+                return locator(match)
+            return mapped[original]
+
+        result = tokens.sub(token, paragraph)
+        if "[piece:" in result:
+            raise ValueError("Invalid evidence locator")
+        return result
+
+    tokens = re.compile(
+        "|".join([_LOCATOR.pattern, r"«[^«»|\n]+»", *map(re.escape, mapped)])
+    )
+    return "\n\n".join(
+        pair.sub(paired, compose(row)) for row in value.split("\n\n")
+    )

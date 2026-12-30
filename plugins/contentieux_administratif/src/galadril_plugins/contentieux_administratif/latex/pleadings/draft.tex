@@ -4,9 +4,8 @@
   \Discussion}
 \DiscussionGOL{<<galadril:body>>}
 
-\ifblank{<<galadril:references>>}{}{%
-  \subsection*{Sources citées}
-  <<galadril:references>>\par}
+% The legacy audit slot is consumed without typesetting it.
+\ifblank{<<galadril:references>>}{}{}
 \ifblank{<<galadril:relief>>}{%
   \ifstrequal{<<galadril:nature>>}{note-delibere}{}{%
     \ClassError{recoursadmin}{Missing relief}{Check the GOL projection.}}%

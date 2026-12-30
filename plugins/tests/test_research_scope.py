@@ -175,6 +175,26 @@ class ResearchScope(unittest.IsolatedAsyncioTestCase):
             "etat": "VIGUEUR",
         }
         self.assertIsNotNone(official_version(consultation(article, base)))
+        version = official_version(
+            consultation(
+                article, base | {"texteTitre": "Code de justice administrative"}
+            )
+        )
+        assert version is not None
+        self.assertEqual(version.label, "art. R. 101 du CJA")
+        judgment = official_version(
+            consultation(
+                "CETATEXT000000000321",
+                base
+                | {
+                    "juridiction": "Conseil d’Etat",
+                    "dateTexte": "2021-01-01",
+                    "num": "987654",
+                },
+            )
+        )
+        assert judgment is not None
+        self.assertEqual(judgment.label, "CE, 1er janvier 2021, n° 987654")
         variants: tuple[dict[str, JsonValue], ...] = (
             {"num": ""},
             {"texte": ""},

@@ -142,6 +142,44 @@ def _text(root: Path) -> str:
 
 @unittest.skipUnless(_OFFLINE, "Requires cached Tectonic, Poppler and qpdf")
 class RenderTest(unittest.TestCase):
+    def test_structured_links_keep_ids_and_working_codes_out_of_the_pdf(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            result = _render(
+                root,
+                r"""
+\NatureActe{requete}
+\begin{document}
+\ChargerPiecesGOL{1. Rapport}
+\EnteteDocument
+\Discussion
+\DiscussionGOL{[interne]\par Selon ||Q|le rapport|| (||P|1|3||), le point est établi (||N|LEGIARTI000006449326|art. L. 521-1 du CJA||).\par Le juge statue (||A|CETATEXT000008206147|CE, 6 février 2004, n° 240560||).\par ||B|Une citation longue pour ce contrôle de composition.||}
+\ParCesMotifs
+\ConclusionsGOL{Annuler la décision.}
+\SignatureActe
+\BordereauPieces""",
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            text = _text(root)
+            for hidden in ("Sources citées", "CETATEXT", "LEGIARTI", "||"):
+                self.assertNotIn(hidden, text)
+            self.assertIn("6 février 2004", text)
+            self.assertIn("p. 3", text)
+            objects = _read(
+                root, "qpdf", "--json", "--json-key=qpdf", "main.pdf"
+            )
+            self.assertIn(
+                "https://www.legifrance.gouv.fr/ceta/id/CETATEXT000008206147",
+                objects,
+            )
+            self.assertIn(
+                "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000006449326",
+                objects,
+            )
+            self.assertNotIn("ra-piece-", objects)
+
     def test_dated_inventory_and_judgment_links_without_exhibit_links(
         self,
     ) -> None:
