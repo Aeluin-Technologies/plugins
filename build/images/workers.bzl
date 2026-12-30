@@ -58,7 +58,8 @@ def worker(name, plugin, profile, repository):
     )
     oci_image(
         name = name + "_linux",
-        base = "@distroless_cc",
+        base = "@glibc_dynamic",
+        labels = {"org.opencontainers.image.source": "https://github.com/Aeluin-Technologies/plugins"},
         entrypoint = ["/app"],
         tars = [":" + name + "_layer"],
         user = "1000:1000" if profile == "service" else "65532:65532",

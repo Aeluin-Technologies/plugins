@@ -27,7 +27,9 @@ pkg_tar(
 
 oci_image(
     name = "linux",
-    base = "@distroless_cc",
+    base = "@glibc_dynamic",
+    labels = {"org.opencontainers.image.source": "https://github.com/Aeluin-Technologies/plugins"},
+    user = "65532:65532",
     entrypoint = ["/tracker"],
     tars = [":layer"],
 )

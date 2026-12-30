@@ -54,15 +54,15 @@ bazel_dep(name = "rules_oci", version = "2.3.0")
 
 oci = use_extension("@rules_oci//oci:extensions.bzl", "oci")
 oci.pull(
-    name = "distroless_cc",
-    digest = "sha256:159783207c2cd44c2aa5715961d13c8612368ac9bd450f887e3f08fc8ea461e3",
-    image = "gcr.io/distroless/cc-debian13",
+    name = "glibc_dynamic",
+    digest = "sha256:2f24fad7f0c4ebec78c018db762824c9ba744d6f60f64b52915d323ed66253df",
+    image = "cgr.dev/chainguard/glibc-dynamic",
     platforms = [
         "linux/amd64",
-        "linux/arm64/v8",
+        "linux/arm64",
     ],
 )
-use_repo(oci, "distroless_cc", "distroless_cc_linux_amd64", "distroless_cc_linux_arm64_v8")
+use_repo(oci, "glibc_dynamic", "glibc_dynamic_linux_amd64", "glibc_dynamic_linux_arm64")
 
 bazel_dep(name = "bazel_lib", version = "3.3.1")
 bazel_dep(name = "rules_pkg", version = "1.2.0")
