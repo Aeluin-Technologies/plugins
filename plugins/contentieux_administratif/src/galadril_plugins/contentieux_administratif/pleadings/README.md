@@ -15,9 +15,9 @@ seule publication active de `law.core` en version `0.8.0`.
 | Nature de la partie | Dans `Party.party_kind`, choisir `natural_person` (personne physique), `legal_person` (personne morale) ou `other`. Sans information, omettre le champ. Pour le signataire, le coffre fournit l’adresse seule, sans formule introductive. |
 | Représentation | Choisir `self_represented` uniquement si la partie agit elle-même. Pour `counsel`, `agent` ou `statutory_representative`, relier le représentant à cette comparution. L’absence de lien ne signifie pas que la partie agit sans avocat. |
 | Parties | Relier les deux camps via `ProceedingClaimants` et `ProceedingDefendants`. Pour chaque partie, créer une `Appearance` avec sa qualité dans `Participation` et, le cas échéant, son représentant dans le rôle `representative`. Pour une personne morale, renseigner son siège public dans `Party.public_postal_address`, puis sa représentation statutaire dans `Participation.representation` avec `statutory_representative`. Vérifier le mandat et la qualité avant signature. |
-| Objet | `Filing.title` énonce la demande. Reprendre la désignation exacte de l’acte et sa date une seule fois. La date de l’acte peut être écrite en toutes lettres. Ne pas répéter les parties dans l’objet. |
-| Faits et procédure | Chaque `CaseTimeline` doit désigner l’affaire, l’instance et l’écriture. Chaque `TimelineEntry` indique la date ISO, une phrase et les documents qui l’étayent. Si la date manque dans la phrase, le client l’intègre au début. Qualifier les faits sans transformer une allégation en fait acquis. |
-| Discussion | Avec une chronologie liée, `Filing.body` contient la discussion. Séparer les paragraphes par une ligne vide. Pour un REP, le client peut insérer les repères autonomes `[recevabilite]`, `[externe]`, `[interne]` et `[accessoires]` selon les questions effectivement traitées. Un paragraphe `[moyen]Sur …` ouvre un moyen numéroté. Le modèle prend en charge les niveaux du plan. En l’absence de chronologie, les anciennes écritures conservent leur corps complet. |
+| Objet | Énoncer dans `Submission.subject` la finalité propre de l’écriture. Cette valeur devient `Filing.title`. La nature vient de `Filing.kind`, le litige de l’affaire et de `ContestedAct`. Éviter de recopier le titre, le dispositif ou le nom des parties. L’alerte `filing.specific_purpose` signale notamment un objet générique. |
+| Faits et procédure | Relier les événements utiles à cette écriture par `CaseTimeline`. Chaque `TimelineEntry` conserve sa date ISO et ses documents. Dans `Narrative`, le rédacteur agence les événements et les renvois aux pages. Le compilateur respecte cet ordre et n’ajoute aucune date. |
+| Discussion | Chaque `Ground` a un titre et des paragraphes `Passage` ordonnés. Rattacher la référence à la proposition qui en dépend. Signaler un moyen nouveau après examen de sa recevabilité. |
 | Acte | `Filing.kind` accepte `requete`, `complementaire`, `replique`, `defense`, `duplique`, `recapitulatif`, `observations` ou `note_delibere`. Vérifier le camp de l’auteur. |
 | Numéro du mémoire | Fournir `Filing.brief_number` uniquement lorsque le mémoire est numéroté. Sur le fil GOL, employer une chaîne décimale de 1 à 9999 sans zéro initial. Le numéro de l’instance et le numéro de révision de l’écriture restent indépendants. |
 | Conclusions | Lier les `Position` de l’auteur à cette écriture par `CasePositions`. Chaque texte distinct de `relief` est repris une fois. Si l’ordre compte, réunir les demandes hiérarchisées dans un seul texte. Séparer les demandes à l’infinitif par une ligne vide. La classe adresse les demandes à la juridiction et les numérote dans l’ordre. Seule la note en délibéré peut se limiter à des observations sans demande liée. Vérifier expressément l’absence de conclusions dans ce cas. |
@@ -25,6 +25,31 @@ seule publication active de `law.core` en version `0.8.0`.
 | Pièces | `CaseExhibits` doit préciser affaire, instance et écriture. Chaque `Exhibit` doit comporter au moins un document Library accessible dans `body.documents`. `Exhibit.number` va de 1 à 9999, sans zéro initial, doublon ni trou. Le premier numéro est 1 pour la requête. Vérifier la continuité avec les dépôts antérieurs pour chaque mémoire. |
 | Production | Renseigner `Exhibit.produced_on` uniquement si la date de production de cette pièce dans l’instance est établie, au format `AAAA-MM-JJ` et au plus tard le jour de la signature. Si un original est produit dans plusieurs instances à des dates distinctes, créer les pièces correspondantes dans chacune avec leur propre date. En l’absence de date attestée, omettre le champ. |
 
+## Arbitrer avant de rédiger
+
+Le client appelle `record_draft(writer, submission, dossier, served=...)`.
+Dans `SelectionReview`, justifier le sort de chaque position antérieure à sa
+révision connue. Localiser une réponse par écriture communiquée et page.
+Le titulaire fournit séparément les demandes autorisées, les initiatives
+approuvées et les abandons confirmés. Lors d’une récapitulation, le client
+reprend aussi les moyens maintenus. Les alternatives et les motifs des choix
+restent dans des positions privées sans lien à l’écriture publique.
+
+Le corps public est le JSON canonique `law.prose/1` produit par
+`FilingText.encode()` et conservé dans `Filing.body`. Un paragraphe narratif
+peut réunir plusieurs événements. Les repères locaux `[p1]` et `[a1]`
+désignent les premières entrées de `pages` et `authorities` du paragraphe.
+Ce sont des indices de liaison, jamais des numéros à imprimer. Le compilateur
+contrôle les correspondances et échappe le texte littéral.
+
+### Compatibilité des anciens aperçus
+
+Un ancien corps reste lisible. Lorsqu’une chronologie est liée, elle sert à
+un aperçu ordonné par date. Le visa reste bloqué par
+`facts.require_public_narrative` tant que les faits ne sont pas rédigés.
+Une ligne vide sépare les paragraphes de discussion. Le repère `[moyen]Sur …`
+introduit un moyen. Les repères `[recevabilite]`, `[externe]`, `[interne]`
+et `[accessoires]` structurent un recours pour excès de pouvoir.
 Les repères autonomes `[competence]`, `[instruction]`, `[injonctions]` et `[frais]`
 ouvrent respectivement les développements sur la compétence, l’instruction,
 les injonctions d’exécution et les frais. Distinguer une mesure d’instruction
@@ -45,10 +70,17 @@ le rendu. Reprendre la rédaction à la source sans modifier le PDF.
 ## Produire les renvois
 
 Le compilateur remplit `pieces.tex` avec les intitulés échappés du bordereau.
-Le fichier principal le charge avant la discussion. Pour chaque événement,
-placer le document décisif en premier dans `body.documents`. Le premier original
-commun avec une pièce de cette écriture déclenche un renvoi gris en italique,
-aligné à droite sans lien interne vers le bordereau.
+Le fichier principal le charge avant la discussion. Dans
+`Selection.exhibit_checks`, renseigner l’empreinte et le nombre de pages
+vérifiés sur chaque original cité. Pour une production antérieure, préciser
+aussi sa partie et la date de communication, puis renseigner l’écriture
+d’origine dans `Page.filing`. La pièce conserve son ancien numéro sans
+reparaître au bordereau. Chaque événement invoqué doit être étayé par un
+original cité dans le paragraphe et réciproquement. Un repère de décision
+dans `Passage.locators` exige une citation vérifiée pour la même autorité.
+
+Dans le seul aperçu hérité, le premier original commun à l’événement et au
+bordereau détermine le renvoi.
 Le client refuse un original associé à plusieurs numéros. Le bordereau commence
 sur une nouvelle page et conserve le pied de page et la pagination de l’acte.
 
@@ -76,9 +108,11 @@ L’aperçu ne confère aucun droit d’accès aux pièces ni au coffre.
    `author_id` (identifiant de la partie signataire) et `signed_on` (date).
 2. Présenter les variables et les sources au titulaire. Vérifier notamment
    les qualités, le mandat, la liste des parties et l’exhaustivité des pièces.
-   Le résultat porte sur les enregistrements accessibles. Le plafond de
-   64 sources inclut les relations. Une page de relations saturée bloque
-   la préparation. Le modèle accepte un seul signataire privé par acte.
+   Le résultat porte sur les enregistrements accessibles. L’aperçu accepte
+   jusqu’à 256 sources, relations comprises. Une recherche qui sature la page
+   de 64 relations bloque la préparation. La requête au coffre garde ses
+   propres limites. Toute alerte de `review_issues` bloque le visa.
+   Le modèle accepte un seul signataire privé par acte.
    Son nom et son adresse proviennent du coffre de l’affaire. Les autres
    parties et représentants doivent être publics ou pseudonymisés. Ne
    jamais recopier une identité protégée dans le corps ou les intitulés.
