@@ -240,7 +240,7 @@ Autre extrait.
             [worker.capability.id.rsplit(".", 1)[-1] for worker in workers],
             (
                 "appel cassation collaboration faits fond jurisprudence normes "
-                "objections partie-adverse plein-contentieux procedure recoursadmin "
+                "objections partie-adverse plein-contentieux procedure suivi-instance recoursadmin "
                 "redaction refere-constat refere-expertise refere-liberte "
                 "refere-mesures-utiles refere-provision refere-suspension "
                 "referes-probatoires relecture synthese veille"
@@ -341,6 +341,7 @@ Autre extrait.
                 "contentieux_administratif.skill.raisonnement",
                 "contentieux_administratif.skill.faits",
                 "contentieux_administratif.skill.procedure",
+                "contentieux_administratif.skill.suivi-instance",
                 "contentieux_administratif.skill.jurisprudence",
                 "contentieux_administratif.skill.veille",
                 "contentieux_administratif.skill.partie-adverse",

@@ -206,6 +206,31 @@
       }
     },
     {
+      "id": "contentieux_administratif.skill.suivi-instance",
+      "plugin_id": "contentieux_administratif",
+      "plugin_version": "0.5.0",
+      "kind": "skill",
+      "targets": [
+        "scribe"
+      ],
+      "name": "Suivi de l’instance",
+      "description": "Contrôle les actes reçus, les délais et la régularité du jugement pour la partie représentée.",
+      "parameters_schema": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "execution_profile": {
+        "requires_context": "contentieux_administratif.administratif",
+        "isolation": "standard"
+      },
+      "compatibility": {
+        "requires": [
+          "contentieux_administratif.algorithm.dossier",
+          "contentieux_administratif.mcp.research"
+        ]
+      }
+    },
+    {
       "id": "contentieux_administratif.skill.normes",
       "plugin_id": "contentieux_administratif",
       "plugin_version": "0.5.0",
@@ -1039,6 +1064,12 @@
     },
     "contentieux_administratif.skill.refere-provision": {
       "skill": "skills/administratif/instances/refere-provision.md"
+    },
+    "contentieux_administratif.skill.suivi-instance": {
+      "skill": "skills/administratif/specialists/suivi-instance.md",
+      "skill_references": [
+        "skills/administratif/references/instruction.md"
+      ]
     }
   },
   "document_templates": [

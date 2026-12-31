@@ -95,3 +95,16 @@ The writing instructions and internal review workflow change together. Rebuild
 the administrative fixture as above. The template, host contracts and other
 distributions remain identical to version 6. Preserve earlier fixtures for
 pre-change comparisons.
+
+## Instance monitoring and scoped prose
+
+The two test wheels in `instance/v1` preserve the law.core 0.8.0 ontology.
+They add receipt-bound prose and an event-driven review separate from drafting.
+Use the workspace build backend with `uv build --wheel --no-build-isolation`
+for law and contentieux_administratif, then check SHA256SUMS. The authenticated
+owner calls `Cabinet.accept` for each serialized delivery, including judgments.
+Only the owner can select the visible history, the original documents, the
+released text and the verified authorities. A receipt is not a public draft.
+Use a new delivery reference for a correction and link the prior assessment.
+Previous GOL events can be reviewed using `on_receipt` with the same checks.
+A host without delivery integration receives no automatic monitoring.

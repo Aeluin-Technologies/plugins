@@ -1,0 +1,151 @@
+"""Owner-visible events must not silently change the scope of instruction."""
+
+import unittest
+from datetime import UTC, datetime, timedelta
+from uuid import UUID
+
+from galadril_plugins.contentieux_administratif.litigation.calendar import (
+    Act,
+    Kind,
+    detect,
+)
+
+BASE = datetime(2026, 1, 1, 10, tzinfo=UTC)
+
+
+def act(kind: Kind, day: int, *, due: int | None = None) -> Act:
+    return Act(
+        event=str(UUID(int=day)),
+        kind=kind,
+        at=BASE + timedelta(days=day),
+        available=BASE + timedelta(days=day),
+        digest="e" * 64,
+        due=BASE + timedelta(days=due) if due else None,
+    )
+
+
+class ProceduralTests(unittest.TestCase):
+    def test_scoped_submission_is_not_automatically_late(self) -> None:
+        scope = act(Kind.LIMITED, 3).model_copy(update={"items": ("statuts",)})
+        for requested in (True, False):
+            piece = act(Kind.FILING, 4).model_copy(
+                update={"items": ("statuts" if requested else "PV",)}
+            )
+            state = detect((act(Kind.CLOSE, 2), scope, piece), piece.at)
+            self.assertEqual("late_materiality" in state.checks, not requested)
+
+    def test_ordinary_summons_only_suggests_a_deadline(self) -> None:
+        summons = act(Kind.SUMMONS, 2).model_copy(
+            update={
+                "ordinary_notice": True,
+                "hearing": BASE + timedelta(days=12),
+            }
+        )
+        result = detect((summons,), summons.at)
+        self.assertEqual(
+            result.candidate_closure, datetime(2026, 1, 10, tzinfo=UTC)
+        )
+        later = act(Kind.POSTPONE, 11)
+        result = detect((summons, later), later.at)
+        self.assertIsNone(result.candidate_closure)
+        self.assertEqual(result.scope, "open")
+
+    def test_expiry_report_and_recapitulation_are_not_orders(self) -> None:
+        chronology = (act(Kind.DEMAND, 1, due=3), act(Kind.REMINDER, 4, due=6))
+        self.assertEqual(
+            detect(chronology, BASE + timedelta(days=45)).scope, "open"
+        )
+        closed = (*chronology, act(Kind.CLOSE, 47))
+        for kind in (
+            Kind.POSTPONE,
+            Kind.RECAP,
+            Kind.FILING,
+            Kind.OFFICIAL_GROUND,
+        ):
+            self.assertEqual(
+                detect(
+                    (*closed, act(kind, 48)), BASE + timedelta(days=49)
+                ).scope,
+                "closed",
+            )
+        result = detect(closed, BASE + timedelta(days=48))
+        self.assertIn("defence_trace_needed", result.checks)
+        self.assertNotIn("acquiescence", result.checks)
+
+    def test_reopening_is_limited_to_the_attested_request(self) -> None:
+        request = act(Kind.LIMITED, 3).model_copy(
+            update={"items": ("statuts",)}
+        )
+        chronology = (act(Kind.CLOSE, 2), request)
+        result = detect(chronology, BASE + timedelta(days=4))
+        self.assertEqual(
+            (result.scope, result.items), ("limited", ("statuts",))
+        )
+        self.assertEqual(
+            detect(
+                (*chronology, act(Kind.REOPEN, 5)), BASE + timedelta(days=5)
+            ).scope,
+            "open",
+        )
+        with self.assertRaises(ValueError):
+            detect(chronology, BASE + timedelta(days=2))
+
+    def test_renewed_information_and_strict_month_boundary(self) -> None:
+        warning = act(Kind.REMINDER, 1, due=3).model_copy(
+            update={"hearing": BASE + timedelta(days=65), "reproduced": True}
+        )
+        for day in (34, 35):
+            ordered = act(Kind.IMMEDIATE, day)
+            observed = detect((warning, ordered), ordered.at)
+            self.assertEqual(
+                "check_immediate_closure" in observed.checks, day == 34
+            )
+        forecast = act(Kind.FORECAST, 1, due=2).model_copy(
+            update={"informed": True, "hearing": BASE + timedelta(days=60)}
+        )
+        prior = (forecast, act(Kind.IMMEDIATE, 3), act(Kind.REOPEN, 4))
+        closure = act(Kind.IMMEDIATE, 7)
+        self.assertIn(
+            "check_immediate_closure",
+            detect((*prior, closure), closure.at).checks,
+        )
+        fresh = forecast.model_copy(
+            update={
+                "event": str(UUID(int=5)),
+                "at": BASE + timedelta(days=5),
+                "available": BASE + timedelta(days=5),
+                "due": BASE + timedelta(days=6),
+            }
+        )
+        self.assertNotIn(
+            "check_immediate_closure",
+            detect((*prior, fresh, closure), closure.at).checks,
+        )
+
+    def test_effective_defence_and_pending_terminal_evidence(self) -> None:
+        warning = act(Kind.REMINDER, 1, due=3)
+        closed = act(Kind.CLOSE, 10)
+        state = detect((warning, act(Kind.DEFENCE, 9), closed), closed.at)
+        self.assertNotIn("defence_trace_needed", state.checks)
+        self.assertIn(
+            "late_materiality",
+            detect(
+                (closed, act(Kind.FILING, 11)), BASE + timedelta(days=12)
+            ).checks,
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class SignalTests(unittest.TestCase):
+    def test_past_anomalies_are_not_reported_as_new_after_reopening(
+        self,
+    ) -> None:
+        history = (act(Kind.IMMEDIATE, 1), act(Kind.FILING, 2))
+        self.assertIn(
+            "late_materiality", detect(history, history[-1].at).checks
+        )
+        fresh = act(Kind.REOPEN, 3)
+        self.assertFalse(detect((*history, fresh), fresh.at).checks)

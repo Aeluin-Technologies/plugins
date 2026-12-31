@@ -210,3 +210,36 @@ class ReviewTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CompositionTests(unittest.TestCase):
+    def test_scoped_anchors_and_paragraph_boundaries(self) -> None:
+        from uuid import UUID
+
+        from galadril_plugins.law.composition import Binder
+        from galadril_plugins.law.writing import Page
+
+        page = Page(exhibit=str(UUID(int=4)), page=2)
+        event = str(UUID(int=9))
+        law = "LEGIARTI000000000001"
+        binder = Binder({("D03", 2): page}, {page.exhibit: (event,)})
+        facts = binder.narrate("Un refus est intervenu [p3:2].")
+        self.assertEqual(facts[0].events, (event,))
+        point = binder.ground(
+            "Le refus",
+            "Selon le texte [a1].\n\nLa pièce le confirme [p3:2].",
+            (law,),
+        )
+        self.assertEqual(len(point.paragraphs), 2)
+        self.assertEqual(point.paragraphs[1].pages, (page,))
+        self.assertEqual(point.paragraphs[0].authorities, (law,))
+        for text in (
+            "Sans source.",
+            "Autre page [p3:1].",
+            "Sans page [p3].",
+            "Autre pli [p2:2].",
+        ):
+            with self.assertRaises(ValueError):
+                binder.narrate(text)
+        with self.assertRaises(ValueError):
+            binder.ground("Le refus", "Sans autorité.", (law,))

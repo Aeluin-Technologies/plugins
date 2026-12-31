@@ -4,10 +4,11 @@ from dataclasses import dataclass
 from typing import Literal, Protocol
 
 from galadril_plugin_sdk.instances import Instance, InstanceContext
-from galadril_plugins.contentieux_administratif.pleadings.graph import text
 from galadril_plugins.law.strategy import Prior, SelectionReview
 from galadril_plugins.law.writing import Page, Record, literal
 from pydantic import JsonValue, field_validator
+
+from .consultations import Omission, ResearchReview
 
 
 class Writer(Protocol):
@@ -40,6 +41,7 @@ class Submission(Record):
     ]
     subject: str
     review: SelectionReview
+    omitted_authorities: tuple[Omission, ...] = ()
 
     @field_validator("subject")
     @classmethod
@@ -62,6 +64,7 @@ class Dossier:
     approved_support: frozenset[str] = frozenset()
     confirmed_withdrawals: frozenset[str] = frozenset()
     recapitulate: bool = False
+    research: ResearchReview | None = None
     consulted_pages: frozenset[Page] = frozenset()
 
 
@@ -118,8 +121,12 @@ async def record_draft(
     keys = {
         k for g in public.grounds for p in g.paragraphs for k in p.authorities
     }
-    if keys != {text(row, "source_id") for row in dossier.authorities}:
-        raise ValueError("Mismatch between cited and selected research")
+    if dossier.research is not None:
+        dossier.research.verify(
+            dossier.authorities, keys, submission.omitted_authorities
+        )
+    elif keys or dossier.authorities or submission.omitted_authorities:
+        raise ValueError("Missing legal consultation register")
     if not {key for f in public.narrative for key in f.events} <= {
         e.instance_id for e in dossier.events
     }:
@@ -137,6 +144,22 @@ async def record_draft(
             for fields in submission.review.private_positions()
         ]
     )
+    if dossier.research is not None:
+        for omitted in submission.omitted_authorities:
+            version = next(
+                v
+                for v in dossier.research.versions
+                if v.identifier == omitted.identifier
+            )
+            private += (
+                await writer.entity(
+                    "Position",
+                    relief="Analyse interne",
+                    grounds="Autorité écartée",
+                    argument=omitted.identifier + " " + version.fingerprint(),
+                    counterargument=omitted.reason,
+                ),
+            )
     await writer.link(
         "CasePositions", **common, party=dossier.author, target=private
     )

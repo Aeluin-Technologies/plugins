@@ -182,7 +182,13 @@ class Records:
             row
             for row in self.rows.values()
             if row.definition.symbol == query.symbol
-            and any(query.related_to in ids for ids in row.body.roles.values())
+            and query.fields.items() <= row.body.fields.items()
+            and (
+                query.related_to is None
+                or any(
+                    query.related_to in ids for ids in row.body.roles.values()
+                )
+            )
         )[: query.limit]
 
 
@@ -1644,6 +1650,177 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
                 store.rows[key] = row.model_copy(update={"revision": 2})
                 with self.assertRaises(ValueError):
                     await reviewed_pleading(store, draft, self.bindings)
+
+
+class MonitoringTest(unittest.IsolatedAsyncioTestCase):
+    async def test_receipt_not_drafting_triggers_private_review_and_reuse(
+        self,
+    ) -> None:
+        from datetime import UTC, datetime
+        from hashlib import sha256
+
+        from galadril_plugin_sdk.scribe import (
+            Question,
+            TaskGraph,
+            TaskResult,
+            TaskSpec,
+        )
+        from galadril_plugins.contentieux_administratif.litigation.calendar import (
+            Act,
+            Kind,
+        )
+        from galadril_plugins.contentieux_administratif.litigation.incidents import (
+            Acknowledgment,
+            Alert,
+            Decision,
+            Finding,
+        )
+        from galadril_plugins.contentieux_administratif.litigation.monitor import (
+            CabinetScope,
+            Receipt,
+        )
+
+        store = Records()
+        writer = MemoryWriter(store)
+        at = datetime(2026, 1, 1, tzinfo=UTC)
+        scope = CabinetScope(
+            case=uid(1), proceeding=uid(2), party=uid(5), side="claimant"
+        )
+        act = Act(
+            event=uid(71),
+            at=at,
+            available=at,
+            kind=Kind.REGULARIZE,
+            digest=sha256(b"Invitation").hexdigest(),
+        )
+        store.rows[uid(71)] = record(
+            71,
+            "TimelineEntry",
+            kind="notification",
+            description="Invitation",
+            occurred_on="2026-01-01",
+            receipt_on="2026-01-01",
+        )
+        store.rows[uid(72)] = edge(
+            72, "CaseTimeline", source=1, target=71, recipient=5, proceeding=2
+        )
+        receipt = Receipt(act=act, projection="Invitation")
+        calls: list[TaskSpec] = []
+        finding = Finding(
+            status="potential",
+            rule="À vérifier",
+            conditions="Notification",
+            facts="Acte reçu",
+            uncertainty="Annexe inconnue",
+            benefit="Compléter",
+            risk="Rejet",
+            action="Vérifier le mandat",
+        )
+        decision = Decision(
+            strategy="Obtenir le mandat",
+            alerts=(Alert(role="faits", message="Localiser le mandat"),),
+        )
+
+        async def run(spec: TaskSpec) -> TaskResult:
+            calls.append(spec)
+            value = (
+                finding
+                if spec.role == "suivi-instance"
+                else decision
+                if spec.role == "coordination"
+                else Acknowledgment(impact="Vérifier")
+            )
+            return TaskResult(id=spec.id, content=value.model_dump_json())
+
+        class Graph:
+            @property
+            def results(self) -> dict[str, TaskResult]:
+                return {}
+
+            @property
+            def waiting(self) -> dict[str, float]:
+                return {}
+
+            async def run(self, spec: TaskSpec) -> TaskResult:
+                return await run(spec)
+
+            async def run_many(
+                self, specs: tuple[TaskSpec, ...]
+            ) -> tuple[TaskResult, ...]:
+                raise AssertionError
+
+            async def investigate(
+                self,
+                questions: tuple[Question, ...],
+                workers: dict[str, tuple[str, ...]],
+                *,
+                coordinator_calls: int = 0,
+            ) -> tuple[TaskResult, ...]:
+                raise AssertionError
+
+        from galadril_plugins.contentieux_administratif.litigation.tools import (
+            tools,
+        )
+
+        cabinet = tools()
+        graph: TaskGraph = Graph()
+
+        async def follow(r: Receipt = receipt) -> Instance:
+            return await cabinet.on_receipt(graph, store, writer, scope, r, at)
+
+        with self.assertRaises(ValueError):
+            await follow(replace(receipt, projection="Analyse adverse"))
+        self.assertFalse(calls)
+        result = await follow()
+        self.assertEqual(result.definition.symbol, "Position")
+        self.assertEqual(await follow(), result)
+        self.assertEqual(
+            [s.role for s in calls], ["suivi-instance", "coordination", "faits"]
+        )
+        self.assertNotIn("Secret title", calls[0].prompt)
+        self.assertNotIn("Secret analysis", calls[0].prompt)
+        self.assertEqual(
+            calls[0].skill_ids.count(
+                "contentieux_administratif.skill.suivi-instance"
+            ),
+            1,
+        )
+        store.rows[uid(71)] = store.rows[uid(71)].model_copy(
+            update={"state": "revoked"}
+        )
+        with self.assertRaises((ValueError, PermissionError)):
+            await follow()
+        self.assertEqual(len(calls), 3)
+        from galadril_plugins.contentieux_administratif.litigation.calendar import (
+            Notice,
+        )
+        from galadril_plugins.contentieux_administratif.litigation.monitor import (
+            Incoming,
+        )
+
+        packet = Incoming(
+            notice=Notice(kind=Kind.INQUIRY, at=at, available=at),
+            projection="Demande de précision",
+            reference="ref-1",
+        )
+
+        async def deliver(item: Incoming) -> Instance:
+            return await cabinet.accept(graph, store, writer, scope, item, at)
+
+        with self.assertRaises(ValueError):
+            await deliver(
+                replace(
+                    packet,
+                    notice=Notice(
+                        kind=Kind.INQUIRY, at=at, available=at.replace(day=2)
+                    ),
+                )
+            )
+        initial = await deliver(packet)
+        self.assertEqual(initial, await deliver(packet))
+        with self.assertRaises(ValueError):
+            await deliver(replace(packet, projection="Altération"))
+        self.assertEqual(len(calls), 6)
 
 
 if __name__ == "__main__":

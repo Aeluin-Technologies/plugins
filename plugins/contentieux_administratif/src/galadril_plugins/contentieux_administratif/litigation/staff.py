@@ -54,6 +54,7 @@ SKILLS = tuple(
     for name in dict.fromkeys(
         (
             "raisonnement",
+            "suivi-instance",
             "coordination",
             "collaboration",
             "synthese",
@@ -77,7 +78,7 @@ def skills(
         names.append("collaboration")
     if latex and mission in ("redaction", "relecture"):
         names.append("recoursadmin")
-    return tuple(PREFIX + name for name in names)
+    return tuple(PREFIX + name for name in dict.fromkeys(names))
 
 
 def workers() -> dict[str, tuple[str, ...]]:

@@ -1,5 +1,8 @@
 """Expose legal workflows while Scribe retains execution and source authority."""
 
+from datetime import datetime
+
+from galadril_plugin_sdk.instances import Instance
 from galadril_plugin_sdk.scribe import Dependencies, TaskGraph, WorkflowToolset
 from galadril_plugins.contentieux_administratif.litigation.dossier import (
     Dossier,
@@ -16,12 +19,41 @@ from galadril_plugins.contentieux_administratif.litigation.writings import (
 from pydantic import JsonValue, TypeAdapter
 from pydantic_ai import RunContext
 
+from ..pleadings.authoring import Writer
+from ..pleadings.graph import PleadingRecords
+from .monitor import CabinetScope, Incoming, Receipt, admit, receive
+
 
 class Cabinet(WorkflowToolset):
     """Offer the host a separate, explicitly selected, always provisional text path."""
 
     defer_skill_references = True
     text_workflow_skill = "contentieux_administratif.skill.collaboration"
+
+    async def accept(
+        self,
+        graph: TaskGraph,
+        store: PleadingRecords,
+        writer: Writer,
+        scope: CabinetScope,
+        item: Incoming,
+        now: datetime,
+    ) -> Instance:
+        """Persist a released notice and trigger review in the same authenticated workflow."""
+        receipt = await admit(store, writer, scope, item, now)
+        return await self.on_receipt(graph, store, writer, scope, receipt, now)
+
+    async def on_receipt(
+        self,
+        graph: TaskGraph,
+        store: PleadingRecords,
+        writer: Writer,
+        scope: CabinetScope,
+        receipt: Receipt,
+        now: datetime,
+    ) -> Instance:
+        """Handle a host-authenticated GOL receipt outside the conversational tool surface."""
+        return await receive(graph, store, writer, scope, receipt, now)
 
     async def run_text_workflow(self, graph: TaskGraph, prompt: str) -> str:
         """Analyze a pseudonymized brief without invoking a tool or releasing internal notes.

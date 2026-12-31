@@ -136,6 +136,12 @@ class Evidence:
             raise ValueError("Ambiguous or oversized target set")
         return tuple([await self.entity(key, entity) for key in sorted(ids)])
 
+    async def refresh(self) -> None:
+        """Reauthorize the exact pinned rows before persisting a derived assessment."""
+        for row in self._selected.values():
+            if await self.store.get(row.instance_id) != row:
+                raise ValueError("Source changed during review")
+
     def sources(self) -> tuple[Source, ...]:
         """Retain the complete, validated preview in deterministic order."""
         return tuple(
