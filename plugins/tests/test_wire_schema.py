@@ -23,7 +23,7 @@ class WireSchemaTest(unittest.TestCase):
         manifests = sorted(
             root.glob("plugins/*/src/galadril_plugins/*/plugin.json")
         )
-        self.assertEqual(len(manifests), 4)
+        self.assertEqual(len(manifests), 5)
         for manifest in manifests:
             with self.subTest(distribution=manifest.parent.name):
                 payload = adapter.validate_json(manifest.read_bytes())

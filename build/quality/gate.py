@@ -10,6 +10,7 @@ DEPENDENCIES = {
     "contentieux_administratif": frozenset({"law"}),
     "contentieux_judiciaire": frozenset({"law"}),
     "utils": frozenset[str](),
+    "economics": frozenset[str](),
 }
 
 

@@ -1,0 +1,29 @@
+load("@rules_python//python:defs.bzl", "py_library", "py_test")
+
+py_library(
+    name = "replay_checks",
+    testonly = True,
+    srcs = [
+        "replay.py",
+        "review_archive.py",
+        "score.py",
+        "snapshots.py",
+        "vintages.py",
+    ],
+    imports = ["."],
+    deps = [
+        "//:economics",
+        "@pip//pydantic",
+    ],
+)
+
+[
+    py_test(
+        name = src[:-3],
+        srcs = [src],
+        legacy_create_init = False,
+        main = src,
+        deps = [":replay_checks"] if src in ["test_score.py", "test_archive.py"] else ["//:economics"],
+    )
+    for src in glob(["test_*.py"])
+]
