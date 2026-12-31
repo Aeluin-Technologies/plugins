@@ -61,7 +61,10 @@ class Assessment(Record):
         publishes = self.use != "internal" and self.change != "maintain"
         if publishes != (self.ground is not None):
             raise ValueError("Inconsistent publication decision")
-        if self.ground and self.ground.new != (self.change == "new"):
+        # A first answer to newly served relief is new in the private history.
+        # An independent ground requires its own public assessment.
+        new_ground = self.change == "new" and self.use != "answer"
+        if self.ground and self.ground.new != new_ground:
             raise ValueError("Inconsistent new ground")
         return self
 

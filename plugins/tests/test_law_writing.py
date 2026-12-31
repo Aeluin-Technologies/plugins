@@ -16,6 +16,27 @@ def ground(text: str) -> Ground:
 
 
 class ReviewTest(unittest.TestCase):
+    def test_new_response_is_not_an_independent_ground(self) -> None:
+        reply = ground("Réponse à la demande nouvellement formulée.")
+
+        def answer(text: Ground) -> Assessment:
+            return Assessment(
+                key="reply",
+                change="new",
+                use="answer",
+                objection=Objection(filing="brief", page=2),
+                reason="Demande absente de la requête.",
+                procedure="Réponse aux seules conclusions adverses.",
+                ground=text,
+            )
+
+        pending = SelectionReview(assessments=(answer(reply),))
+        public = pending.select((), {"brief": 2}, recapitulate=False)
+        self.assertFalse(public.grounds[0].new)
+        self.assertEqual(pending.private_positions()[0]["relief"], "new")
+        with self.assertRaisesRegex(ValueError, "new ground"):
+            answer(reply.model_copy(update={"new": True}))
+
     def test_authorized_inventory_does_not_establish_page_delivery(
         self,
     ) -> None:
