@@ -1,0 +1,32 @@
+load("@rules_python//python:defs.bzl", "py_library", "py_test")
+
+py_library(
+    name = "coupling",
+    testonly = True,
+    srcs = ["generate.py", "link.py"],
+    data = [
+        "PROTOCOL.md",
+        "opening.json",
+        "pension.jl",
+        "plan.json",
+        "scenario.json",
+    ],
+    imports = ["."],
+    deps = ["//:economics", "@pip//pydantic"],
+)
+
+py_test(
+    name = "test_link",
+    srcs = ["test_link.py"],
+    deps = [":coupling", "//:economics"],
+)
+
+py_test(
+    name = "native",
+    srcs = ["native.py"],
+    args = ["$(rootpath @julia_linux_x86_64//file)"],
+    data = ["results.csv", "@julia_linux_x86_64//file"],
+    tags = ["manual", "block-network"],
+    target_compatible_with = ["@platforms//cpu:x86_64", "@platforms//os:linux"],
+    deps = [":coupling", "//:economics", "//qualification/julia:runtime"],
+)

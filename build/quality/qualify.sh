@@ -85,7 +85,7 @@ case "$phase" in
         exit "$status"
         ;;
     oci)
-        remote_bazel test //:proposal_image_test //:service_image_test
+        remote_bazel test //:proposal_image_test //:service_image_test //:economics_proposal_image_test
         remote_bazel build --remote_download_toplevel //:law_proposal_images \
             //:administrative_proposal_images //:administrative_mcp_images \
             //:utils_proposal_images //:utils_service_images //plugins/utils/tracker:{images,tracker}

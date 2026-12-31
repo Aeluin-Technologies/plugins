@@ -1,0 +1,9 @@
+load("@rules_python//python:defs.bzl", "py_test")
+
+py_test(
+    name = "test_replay",
+    srcs = ["__init__.py", "replay.py", "test_replay.py"],
+    main_module = "qualification.insee.test_replay",
+    legacy_create_init = False,
+    deps = ["//:economics"],
+)

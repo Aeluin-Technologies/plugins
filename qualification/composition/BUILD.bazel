@@ -1,0 +1,20 @@
+load("@rules_python//python:defs.bzl", "py_test")
+
+py_test(
+    name = "test_effective",
+    srcs = [
+        "effective.py",
+        "test_effective.py",
+    ],
+    data = [
+        "baseline.cert",
+        "baseline.json",
+        "candidate.cert",
+        "candidate.json",
+    ],
+    imports = ["."],
+    deps = [
+        "//:economics",
+        "@pip//pydantic",
+    ],
+)

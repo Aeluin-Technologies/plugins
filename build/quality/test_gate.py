@@ -23,6 +23,9 @@ class Gate(unittest.TestCase):
 
     def test_dependency_expansion(self) -> None:
         self.assertEqual(
+            affected(["plugins/economics/src/module.py"]), {"economics"}
+        )
+        self.assertEqual(
             affected(["plugins/law/src/module.py"]),
             {
                 "law",
@@ -34,10 +37,10 @@ class Gate(unittest.TestCase):
             affected(["plugins/utils/tracker/src/main.rs"]), {"utils"}
         )
         self.assertEqual(
-            len(affected(["plugins/tests/test_host_lifecycle.py"])), 4
+            len(affected(["plugins/tests/test_host_lifecycle.py"])), 5
         )
-        self.assertEqual(len(affected(["uv.lock"])), 4)
-        self.assertEqual(len(affected([])), 4)
+        self.assertEqual(len(affected(["uv.lock"])), 5)
+        self.assertEqual(len(affected([])), 5)
 
     def test_missing_and_high_crap_block_delivery(self) -> None:
         with TemporaryDirectory() as folder:

@@ -4,13 +4,14 @@ version = "0.0.0"
 requires-python = ">=3.13,<3.14"
 dependencies = [
   "galadril-pipeline==0.1.0",
-  "galadril-plugin-runtime==0.2.1",
+  "galadril-plugin-runtime==0.2.2",
   "galadril-proposal-worker==0.1.1",
   "galadril-mcp-core==0.1.1",
   "galadril-plugin-contentieux-judiciaire",
   "galadril-plugin-law",
   "galadril-plugin-contentieux-administratif",
   "galadril-plugin-utils",
+  "galadril-plugin-economics",
 ]
 
 [tool.uv.workspace]
@@ -35,12 +36,13 @@ galadril-plugin-contentieux-judiciaire = { workspace = true }
 galadril-plugin-law = { workspace = true }
 galadril-plugin-contentieux-administratif = { workspace = true }
 galadril-plugin-utils = { workspace = true }
+galadril-plugin-economics = { workspace = true }
 galadril-mcp-core = { path = "sdk/galadril_mcp_core-0.1.1-py3-none-any.whl" }
 galadril-pipeline = { path = "sdk/galadril_pipeline-0.1.0-py3-none-any.whl" }
 galadril-plugin-clients = { path = "sdk/galadril_plugin_clients-0.1.2-py3-none-any.whl" }
 galadril-proposal-worker = { path = "sdk/galadril_proposal_worker-0.1.1-py3-none-any.whl" }
-galadril-plugin-runtime = { path = "sdk/galadril_plugin_runtime-0.2.1-py3-none-any.whl" }
-galadril-plugin-sdk = { path = "sdk/galadril_plugin_sdk-0.2.1-py3-none-any.whl" }
+galadril-plugin-runtime = { path = "sdk/galadril_plugin_runtime-0.2.2-py3-none-any.whl" }
+galadril-plugin-sdk = { path = "sdk/galadril_plugin_sdk-0.2.2-py3-none-any.whl" }
 
 [tool.uv]
 # The worker logging adapter needs LoggingHandler from the 1.45 SDK.
@@ -69,6 +71,7 @@ extraPaths = [
     "build/images",
     "plugins/law/src",
     "plugins/utils/src",
+    "plugins/economics/src",
     "plugins/contentieux_judiciaire/src",
     "plugins/contentieux_administratif/src",
 ]

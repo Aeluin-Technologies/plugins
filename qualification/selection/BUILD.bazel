@@ -1,0 +1,23 @@
+load("@rules_python//python:defs.bzl", "py_library", "py_test")
+
+py_library(
+    name = "nested",
+    testonly = True,
+    srcs = ["nested.py"],
+    imports = ["."],
+    deps = ["//:economics"],
+)
+
+py_test(
+    name = "test_nested",
+    srcs = ["test_nested.py"],
+    env = {
+        "OMP_NUM_THREADS": "1",
+        "OPENBLAS_NUM_THREADS": "1",
+    },
+    legacy_create_init = False,
+    deps = [
+        ":nested",
+        "//:economics",
+    ],
+)

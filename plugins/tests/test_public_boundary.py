@@ -49,6 +49,7 @@ class PublicBoundary(unittest.TestCase):
             {source.relative_to(root).parts[0] for source in sources},
             {
                 "utils",
+                "economics",
                 "law",
                 "contentieux_administratif",
                 "contentieux_judiciaire",

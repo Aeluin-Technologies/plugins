@@ -1,0 +1,7 @@
+{
+  "extends": "../../pyproject.toml",
+  "extraPaths": [
+    "../../../Galadril/platform/vision/execution_adapter",
+    "../economics"
+  ]
+}

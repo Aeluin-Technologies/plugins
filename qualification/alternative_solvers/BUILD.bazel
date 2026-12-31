@@ -1,0 +1,40 @@
+load("@rules_python//python:defs.bzl", "py_library", "py_test")
+
+genrule(
+    name = "kernels",
+    testonly = True,
+    srcs = ["@reviewed_alternatives//:reviewed_dsge_kernels.py"],
+    outs = ["verified_alternatives.py"],
+    cmd = "cp $< $@",
+    tags = ["manual", "block-network"],
+)
+
+py_library(
+    name = "differential",
+    testonly = True,
+    srcs = ["differential.py"],
+    imports = ["."],
+    deps = ["//:economics", "@pip//numpy"],
+)
+
+py_test(
+    name = "test_source",
+    srcs = ["test_source.py"],
+    deps = [":differential", "@pip//numpy"],
+)
+
+py_test(
+    name = "replication",
+    srcs = ["launch.py", ":kernels"],
+    main = "launch.py",
+    imports = ["."],
+    args = [
+        "$(rootpath @dynare_linux//:bin/dynare-preprocessor)",
+        "$(rootpath @sw2007_model//file)",
+    ],
+    data = ["@dynare_linux//:bin/dynare-preprocessor", "@sw2007_model//file"],
+    env = {"OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"},
+    tags = ["manual", "block-network"],
+    target_compatible_with = ["@platforms//cpu:x86_64", "@platforms//os:linux"],
+    deps = [":differential", "@pip//numpy", "@pip//scipy"],
+)

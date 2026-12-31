@@ -47,6 +47,21 @@ class Runtime(BaseModel):
 
 _ADMIN = "contentieux_administratif"
 _PROPOSALS = {
+    "economics": {"handlers.py", "nowcast.py", "selection.py"}
+    | {
+        f"{package}/{module}.py"
+        for package, names in {
+            "abm": "__init__ contrast proposals scenarios trajectory",
+            "dsge": "__init__ equilibrium euro_area new_york",
+            "energy": "__init__ composition equilibrium gecon inference proposals",
+            "forecasts": "__init__ autoregression evaluation extensions nowcasting",
+            "heterogeneity": "__init__ calibration equilibrium fiscal households",
+            "networks": "__init__ balances demography figaro fiscal france generations production proposals",
+            "qpm": "__init__ institutions projection union",
+            "sdmx": "__init__ eurostat observations rtd structure",
+        }.items()
+        for module in names.split()
+    },
     _ADMIN: {
         "litigation/__init__.py",
         "litigation/dossier.py",
@@ -68,6 +83,42 @@ _FORBIDDEN = {
 }
 
 
+HANDLERS = {
+    "economics.forecast": "handlers.forecast",
+    "economics.monetary": "handlers.monetary",
+    "economics.fiscal": "handlers.fiscal",
+    "economics.algorithm.beforeit_scenario": "abm.proposals.scenario",
+    "economics.algorithm.beforeit_rule": "abm.proposals.rule",
+    "economics.nowcast": "nowcast.nowcast",
+    "economics.figaro": "networks.proposals.propagate",
+    "economics.energy": "energy.proposals.compare",
+}
+
+
+class _Binding(BaseModel):
+    proposal: str | None = None
+
+
+class _Economics(BaseModel):
+    id: str
+    version: str
+    bindings: dict[str, _Binding]
+
+
+def check_economics(raw: bytes) -> None:
+    """Check all entrypoints without importing anything from the image."""
+    package = _Economics.model_validate_json(raw)
+    assert package.id == "economics" and package.version == "0.1.0"
+    assert {
+        key: binding.proposal
+        for key, binding in package.bindings.items()
+        if binding.proposal is not None
+    } == {
+        key: "galadril_plugins.economics." + path
+        for key, path in HANDLERS.items()
+    }
+
+
 def inspect_image(layout: Path, plugin: str, kind: str, machine: str) -> None:
     """Prove the inventory of one executable and each of its dependencies."""
     (entry,) = Index.model_validate_json(
@@ -84,6 +135,16 @@ def inspect_image(layout: Path, plugin: str, kind: str, machine: str) -> None:
     )
     inventory: dict[str, set[str]] = {}
     required = {"app", "usr/bin/python3.13"}
+    numeric = (
+        {
+            "site-packages/numpy/__init__.py",
+            "site-packages/scipy/__init__.py",
+            "usr/lib/libz.so.1",
+            "usr/share/licenses/zlib/LICENSE",
+        }
+        if plugin == "economics"
+        else set[str]()
+    )
     for layer in manifest.layers:
         with tarfile.open(layer.verify(layout), mode="r|*") as archive:
             for member in archive:
@@ -92,6 +153,19 @@ def inspect_image(layout: Path, plugin: str, kind: str, machine: str) -> None:
                 if str(path) in required:
                     assert member.isfile() and member.mode & 0o111
                     required.remove(str(path))
+                if str(path) in numeric:
+                    assert member.isfile() and member.size > 0
+                    numeric.remove(str(path))
+                if plugin == "economics" and "galadril_plugins" in path.parts:
+                    assert member.isfile() or member.isdir(), path
+                    if (
+                        str(path)
+                        == "site-packages/galadril_plugins/economics/plugin.json"
+                    ):
+                        assert member.isfile() and member.size <= 256 * 1024
+                        stream = archive.extractfile(member)
+                        assert stream is not None
+                        check_economics(stream.read())
                 if kind == "proposal":
                     assert not _FORBIDDEN.intersection(path.parts), path
                     if "galadril_plugin_runtime" in path.parts:
@@ -106,15 +180,25 @@ def inspect_image(layout: Path, plugin: str, kind: str, machine: str) -> None:
                     package, *resource = path.parts[
                         path.parts.index("galadril_plugins") + 1 :
                     ]
-                    inventory.setdefault(package, set()).add("/".join(resource))
+                    observed = inventory.setdefault(package, set())
+                    if plugin == "economics":
+                        assert path.parts[:2] == (
+                            "site-packages",
+                            "galadril_plugins",
+                        )
+                        assert "/".join(resource) not in observed
+                    observed.add("/".join(resource))
     assert not required, required
+    assert not numeric, numeric
     expected = {plugin, "law"} if plugin == _ADMIN else {plugin}
     assert inventory.keys() == expected, inventory.keys()
     if kind == "proposal":
         minimal = {"__init__.py", "plugin.json"}
         if plugin == _ADMIN:
             assert inventory["law"] == minimal
-        files = minimal | {"pipelines/__init__.py"} | _PROPOSALS[plugin]
+        files = minimal | _PROPOSALS[plugin]
+        if plugin != "economics":
+            files.add("pipelines/__init__.py")
         assert inventory[plugin] == files, files.symmetric_difference(
             inventory[plugin]
         )
