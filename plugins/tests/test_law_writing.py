@@ -16,6 +16,44 @@ def ground(text: str) -> Ground:
 
 
 class ReviewTest(unittest.TestCase):
+    def test_authorized_inventory_does_not_establish_page_delivery(
+        self,
+    ) -> None:
+        from uuid import UUID
+
+        from galadril_plugins.law.writing import Narrative, Page
+
+        own = Page(exhibit=str(UUID(int=1)), page=2)
+        previous = Page(
+            exhibit=str(UUID(int=2)), filing=str(UUID(int=3)), page=1
+        )
+        fact = Narrative(
+            text="Le courrier a été reçu [p1].",
+            pages=(own,),
+            events=(str(UUID(int=4)),),
+        )
+        proof = Passage(
+            text="La réserve porte sur la réception [p1].", pages=(previous,)
+        )
+        public = FilingText(
+            narrative=(fact,),
+            grounds=(Ground(heading="Portée", paragraphs=(proof,)),),
+        )
+        self.assertEqual(
+            public.unconsulted(frozenset()), frozenset({own, previous})
+        )
+        self.assertFalse(public.unconsulted(frozenset({own, previous})))
+        for missing in (own, previous):
+            for substitute in (
+                missing.model_copy(update={"page": 5}),
+                missing.model_copy(update={"filing": str(UUID(int=9))}),
+                missing.model_copy(update={"exhibit": str(UUID(int=7))}),
+            ):
+                receipts = frozenset({own, previous, substitute}) - {missing}
+                self.assertEqual(
+                    public.unconsulted(receipts), frozenset({missing})
+                )
+
     def test_preserve_unchanged_points_without_reprinting_in_a_reply(
         self,
     ) -> None:

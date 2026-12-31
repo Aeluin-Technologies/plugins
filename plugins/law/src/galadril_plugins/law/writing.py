@@ -48,6 +48,10 @@ class Page(Record):
     page: int = Field(ge=1, le=99999)
     filing: InstanceId | None = None
 
+    def __hash__(self) -> int:
+        """Distinguish identical exhibit and page numbers from separate filings."""
+        return hash((self.filing, self.exhibit, self.page))
+
 
 class Passage(Record):
     """One unit of reasoning. No fixed sequence of rhetorical moves is imposed."""
@@ -120,6 +124,22 @@ class FilingText(Record):
     format: Literal["law.prose/1"] = "law.prose/1"
     narrative: tuple[Narrative, ...] = ()
     grounds: tuple[Ground, ...] = Field(min_length=1)
+
+    def unconsulted(self, consulted: frozenset[Page]) -> frozenset[Page]:
+        """Require evidence for each cited page in this authorized context.
+
+        The caller derives the set from trusted reads of the corresponding
+        originals. An inventory entry or a reference in another brief is
+        insufficient. Original fingerprints and access are checked separately.
+        """
+        pages = {page for fact in self.narrative for page in fact.pages}
+        pages.update(
+            page
+            for ground in self.grounds
+            for paragraph in ground.paragraphs
+            for page in paragraph.pages
+        )
+        return frozenset(pages.difference(consulted))
 
     def encode(self) -> str:
         """Fit the existing literal field without truncating any paragraph."""

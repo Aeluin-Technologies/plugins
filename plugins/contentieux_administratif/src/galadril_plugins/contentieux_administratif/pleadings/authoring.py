@@ -6,7 +6,7 @@ from typing import Literal, Protocol
 from galadril_plugin_sdk.instances import Instance, InstanceContext
 from galadril_plugins.contentieux_administratif.pleadings.graph import text
 from galadril_plugins.law.strategy import Prior, SelectionReview
-from galadril_plugins.law.writing import Record, literal
+from galadril_plugins.law.writing import Page, Record, literal
 from pydantic import JsonValue, field_validator
 
 
@@ -62,6 +62,7 @@ class Dossier:
     approved_support: frozenset[str] = frozenset()
     confirmed_withdrawals: frozenset[str] = frozenset()
     recapitulate: bool = False
+    consulted_pages: frozenset[Page] = frozenset()
 
 
 async def record_draft(
@@ -84,6 +85,8 @@ async def record_draft(
         approved_support=dossier.approved_support,
         confirmed_withdrawals=dossier.confirmed_withdrawals,
     )
+    if public.unconsulted(dossier.consulted_pages):
+        raise ValueError("Unconsulted exhibit page in public draft")
     body = public.encode()
     resources = (
         ("Case", (dossier.case,)),

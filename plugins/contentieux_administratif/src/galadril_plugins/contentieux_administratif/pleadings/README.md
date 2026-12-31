@@ -35,6 +35,16 @@ approuvées et les abandons confirmés. Lors d’une récapitulation, le client
 reprend aussi les moyens maintenus. Les alternatives et les motifs des choix
 restent dans des positions privées sans lien à l’écriture publique.
 
+Le client fournit `Dossier.consulted_pages` avant toute écriture, puis
+`Selection.consulted_pages` à la relecture. Chaque `Page` provient d’une
+lecture vérifiée de l’original dans le dossier autorisé. Elle identifie la
+pièce, la page et, pour une production antérieure, son écriture. Ne jamais
+déduire cet ensemble du répertoire, du texte proposé ou de la pagination.
+Si une page citée manque, récupérer le passage et le contrôler ou reprendre
+la rédaction. Le visa signale `exhibits.page_not_consulted` sur les anciens
+brouillons sans attestation. Les contrôles d’accès, d’empreinte et de date
+de communication restent indépendants.
+
 Le corps public est le JSON canonique `law.prose/1` produit par
 `FilingText.encode()` et conservé dans `Filing.body`. Un paragraphe narratif
 peut réunir plusieurs événements. Les repères locaux `[p1]` et `[a1]`

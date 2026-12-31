@@ -34,7 +34,7 @@ from galadril_plugins.contentieux_administratif.pleadings.prose import (
     Scope,
     project,
 )
-from galadril_plugins.law.writing import FilingText
+from galadril_plugins.law.writing import FilingText, Page
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
 
@@ -50,6 +50,7 @@ class Selection(BaseModel):
     author_id: InstanceId
     signed_on: date
     exhibit_checks: tuple[ExhibitCheck, ...] = ()
+    consulted_pages: frozenset[Page] = frozenset()
     signature_city: str | None = Field(
         default=None,
         max_length=128,
@@ -182,6 +183,8 @@ async def prepare_pleading(
     )
     events = await evidence.targets("CaseTimeline", "TimelineEntry", **scope)
     if prose:
+        if prose.unconsulted(selection.consulted_pages):
+            issues.add("exhibits.page_not_consulted")
         facts, body = await project(
             prose,
             evidence,

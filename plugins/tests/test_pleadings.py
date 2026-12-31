@@ -607,6 +607,54 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
             with self.assertRaisesRegex(ValueError, "postal_address"):
                 await reviewed_pleading(self.store, draft, self.bindings)
 
+    async def test_unconsulted_page_refused_before_any_gol_write(self) -> None:
+        from galadril_plugins.contentieux_administratif.pleadings import (
+            Dossier,
+            Submission,
+            record_draft,
+        )
+        from galadril_plugins.law.strategy import Assessment, SelectionReview
+        from galadril_plugins.law.writing import Ground, Page, Passage
+
+        claimed = Page(exhibit=uid(10), page=2)
+        paragraph = Passage(
+            text="Le service précise les horaires [p1].", pages=(claimed,)
+        )
+        request = Assessment(
+            key="point",
+            change="initial",
+            use="support",
+            reason="Utile",
+            ground=Ground(heading="Horaires", paragraphs=(paragraph,)),
+        )
+        submission = Submission(
+            kind="requete",
+            subject="Annulation du refus",
+            review=SelectionReview(assessments=(request,)),
+        )
+        writer = MemoryWriter(self.store)
+        dossier = Dossier(
+            case=self.store.rows[uid(1)],
+            proceeding=self.store.rows[uid(2)],
+            author=self.store.rows[uid(5)],
+            requests=("d’annuler le refus.",),
+            exhibits=(self.store.rows[uid(10)],),
+            approved_support=frozenset({"point"}),
+        )
+        with self.assertRaisesRegex(ValueError, "Unconsulted"):
+            await record_draft(writer, submission, dossier, served={})
+        self.assertEqual(writer.sequence, 100)
+        with self.assertRaises(ValueError):
+            Submission.model_validate(
+                {
+                    **submission.model_dump(),
+                    "consulted_pages": frozenset({claimed}),
+                }
+            )
+        approved = replace(dossier, consulted_pages=frozenset({claimed}))
+        row = await record_draft(writer, submission, approved, served={})
+        self.assertEqual(row.definition.symbol, "Filing")
+
     async def test_owner_records_the_audit_outside_the_published_scope(
         self,
     ) -> None:
@@ -903,6 +951,26 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
             update={"exhibit_checks": (checked,)}
         )
         draft = await prepare_pleading(self.store, selected)
+        self.assertIn("exhibits.page_not_consulted", draft.review_issues)
+        with self.assertRaisesRegex(ValueError, "page_not_consulted"):
+            await reviewed_pleading(self.store, draft, self.bindings)
+        seen = Page(exhibit=uid(54), filing=uid(50), page=3)
+        seen_earlier = selected.model_copy(
+            update={
+                "consulted_pages": frozenset(
+                    {seen.model_copy(update={"page": 2})}
+                )
+            }
+        )
+        self.assertIn(
+            "exhibits.page_not_consulted",
+            (await prepare_pleading(self.store, seen_earlier)).review_issues,
+        )
+        selected = selected.model_copy(
+            update={"consulted_pages": frozenset({seen})}
+        )
+        draft = await prepare_pleading(self.store, selected)
+        self.assertNotIn("exhibits.page_not_consulted", draft.review_issues)
         self.assertIn(
             "(Commune fictive, pièce n° 2, p. 3).", draft.variables["body"]
         )
