@@ -5,6 +5,12 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from math import fsum, log1p
 
+from galadril_plugins.utils.conversation_search import (
+    ConversationSignals,
+    conversation_hits,
+)
+from galadril_plugins.utils.models import MailMessage
+
 
 @dataclass(frozen=True, slots=True)
 class SearchableMail:
@@ -12,6 +18,19 @@ class SearchableMail:
 
     text: str = field(repr=False)
     thread: str = field(repr=False)
+    signals: ConversationSignals | None = field(default=None, repr=False)
+
+    @classmethod
+    def from_message(
+        cls, message: MailMessage, *, text: str, owner: str = ""
+    ) -> "SearchableMail":
+        """Keep normalized BM25 input and envelope-derived evidence distinct.
+
+        The caller supplies normalized text, including authorized attachment spans.
+        Only the original conversation supplies vocabulary and visible addresses.
+        """
+        signals = ConversationSignals.from_message(message, owner)
+        return cls(text, signals.thread, signals)
 
 
 @dataclass(frozen=True, slots=True)
@@ -112,6 +131,8 @@ def rank_related_mail(
 
     The caller supplies authorized, tokenized strings without quoted replies.
     Two distinct shared terms are required for an indirect document match.
+    With threads enabled, structured messages may also discover other threads
+    from direct matches. Inputs without an envelope keep their original ranking.
     No query, document frequency or thread state survives this invocation.
     """
     direct = dict.fromkeys(query.split(), 1.0)
@@ -119,6 +140,23 @@ def rank_related_mail(
         return []
     mail = _Corpus.from_text({key: row.text for key, row in messages.items()})
     scores = mail.scores(direct, 1)
+    observations = {
+        key: row.signals
+        for key, row in messages.items()
+        if threads and row.signals is not None
+    }
+    # Select seeds before Library expansion or thread weighting. Require a real
+    # topic overlap, never just tokens such as a common e-mail domain.
+    seeds = {
+        key: scores[key]
+        for key, row in observations.items()
+        if key in scores
+        and (
+            len(row.topic & direct.keys()) >= min(2, len(direct))
+            or row.matches_person(direct.keys())
+        )
+    }
+    related = conversation_hits(observations, seeds, query)
     expansion = _related_terms(direct, library, mail)
     for key, value in mail.scores(expansion, 2).items():
         scores[key] = scores.get(key, 0.0) + 0.5 * value
@@ -128,4 +166,7 @@ def rank_related_mail(
             if row.thread:
                 groups[row.thread].append(key)
         scores = _with_replies(scores, groups)
+        for key, hit in related.items():
+            if hit.kind != "thread":
+                scores[key] = scores.get(key, 0.0) + hit.weight
     return sorted(scores, key=lambda key: (-scores[key], key))
