@@ -35,6 +35,17 @@ class WorkflowPolicy(TestCase):
             self.assertTrue(name.startswith("galadril-plugin-"), name)
             self.assertIn(name + '"', definitions)
 
+    def test_economics_worker_stays_in_qualification(self) -> None:
+        checks = Path("build/quality/qualify.sh").read_text()
+        oci = checks.split("    oci)", 1)[1].split(";;", 1)[0]
+        self.assertRegex(
+            oci, r"remote_bazel test [^\n]*//:economics_proposal_image_test\b"
+        )
+        self.assertNotIn(
+            "economics", Path("build/release/images.sh").read_text()
+        )
+        self.assertNotIn("push_economics", checks)
+
     def test_only_main_can_qualify_or_publish(self) -> None:
         directory = Path(".github/workflows")
         paths = sorted(directory.glob("*.y*ml"))
