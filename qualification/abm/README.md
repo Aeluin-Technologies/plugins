@@ -63,11 +63,18 @@ contains several assumptions that matter for distributional analysis.
   taxes to zero, floors productivities and forces each sector to retain a
   firm and each firm at least one employee in the scaled totals.
 
-The raw reconstruction has **not run**. Upstream estimates at least 3 GB
-for raw ingestion alone, beyond the initial shared workspace budget.
-The raw snapshot, dependency closure and redistribution review remain open.
-The published objects lack a complete cell-level imputation mask. Passing
-the national simulation therefore cannot validate all upstream imputations.
+The [whole-archive qualification](../calibration/README.md#full-archive-protocol)
+verified all 34 raw Parquet tables and independently reproduced 1,736
+French and Italian enterprise counts. The agricultural holdings survey
+did not reproduce the published counts. The fallback derived from
+employment did. The unprojected native run reached the 900-second limit
+after three classification stages. The [runtime diagnostic](../calibration/README.md#native-reconstruction-and-runtime-limit)
+and [projected results](../calibration/README.md#projected-native-results)
+show that the FR/IT reconstruction completed in 169.2 seconds using
+quarterly unconsolidated loans. The accounting checks passed. Simulated
+GDP differed by up to 1.445% from the paired release run despite the
+same seed and scale. Country simulation alone cannot
+validate upstream imputations. Combined redistribution remains unapproved.
 
 ## Financial reference and calibration search
 

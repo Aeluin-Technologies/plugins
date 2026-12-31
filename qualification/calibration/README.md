@@ -408,3 +408,107 @@ country-year vectors matched exactly, covering all 1,736 sector counts.
 This strengthens evidence for the employee fallback. The original survey
 hypothesis remains rejected. The method mask is reconstructed from the
 source tables. The publication does not include that mask.
+
+### Native reconstruction and runtime limit
+
+The [unprojected run](https://app.buildbuddy.io/invocation/3bc582e5-f5db-4f85-902a-9b5388766d51)
+reached the 900-second Julia subprocess limit and failed in 909.5 seconds.
+It completed the four-part FIGARO combination, merged unemployment
+histories and reported three classification outputs. The two demography
+outputs had 3,288,480 and 1,365,984 rows. Historical structural business
+statistics yielded 1,276,704 rows. No completion record appeared for
+`sbs_ovw_act` or either country. No national result was accepted from
+this attempt. The original `//qualification/calibration:raw` profile
+retains all input rows. The runner now flushes progress at each stage.
+
+The additional `//qualification/calibration:raw_projected` profile uses
+the same time limit, the entire verified archive, all FIGARO rows, all
+national and area histories, the same native source revision and unchanged
+accounting gates. It limits work in the four precursor business files
+only. The [upstream importer](https://github.com/ViennaInstitute/CalibrateBeforeIT.jl/blob/66a442a01763d4b1a860d85441df26e1270ff972/src/import_calibration_data.jl#L281-L338)
+selects national firm observations by geography, indicator, legal form
+for demography and year. The [classification converter](https://github.com/ViennaInstitute/CalibrateBeforeIT.jl/blob/66a442a01763d4b1a860d85441df26e1270ff972/src/r2_to_nace64_conversion.jl)
+also uses global code membership and independent dimension sets.
+
+The [projection](projection.jl) retains all years and all activity codes
+for both French and Italian selected indicators, including null values
+and duplicates. It additionally keeps the first physical record witnessing
+each distinct geography, year, NACE code, indicator and legal form. The
+selection is a union of original row positions. It creates no synthetic
+records. Before classification, require empty multiset differences in
+both directions for selected rows and exact equality for every distinct
+dimension domain. Thus the original year ordering, direct-code membership
+and Cartesian grids remain available. No other country's values contribute
+to these two national firm series. All source tables used to compute
+multinational capital profiles are outside this projection.
+
+The independent DuckDB 2.0.0 check on the whole archive gave the following
+counts. Both multiset comparisons and all dimension checks passed.
+
+| File | Indicator | Original | Required FR/IT | Including witnesses |
+| --- | --- | ---: | ---: | ---: |
+| bd_9ac_l_form_r2 | V11910, TOTAL | 7,305,495 | 6,545 | 6,815 |
+| bd_l_form | ENT_NR, TOTAL | 2,838,321 | 2,376 | 2,569 |
+| sbs_na_sca_r2 | V11110 | 1,897,552 | 3,008 | 3,201 |
+| sbs_ovw_act | ENT_NR | 5,179,116 | 7,240 | 8,245 |
+
+The four-file projection supports the stated FR/IT workload only.
+Retaining dimension witnesses does not preserve unrelated country values.
+Do not reuse the intermediate tables for another geography, a different
+indicator, a changed source revision or a broader enterprise study.
+
+### Projected native results
+
+[BuildBuddy e40c20d0](https://app.buildbuddy.io/invocation/e40c20d0-202a-4b85-88da-80d7763127f9)
+passed both the archive tests and the projected reconstruction. The latter
+took 169.2 seconds. It completed all four conversions, including 428,544
+rows for `sbs_ovw_act`, and rebuilt both countries from the pinned archive.
+
+For each country, all 868 annual employment cells and 868 firm counts
+for 2010–2023 matched the release exactly, as did the 116 quarterly real
+GDP observations for 1996–2024. The 11 reference digests passed. The
+2019 intermediate matrices, compensation, taxes, operating surplus, trade,
+wages, employees and dwellings matched exactly. The largest absolute
+differences for capital consumption were 1.46e-11 in France and 7.28e-12
+in Italy. For fixed assets they were 8.73e-11 and 1.16e-10 respectively.
+No reported input exceeded `1e-8 + 1e-12 * abs(reference)`. These counts
+are diagnostics on selected fields. They leave other fields and fitted
+parameters untested for equality.
+
+Two upstream diagnostics matter for interpretation.
+
+* Both countries lack annual `nasa_10_f_bs.parquet`. The
+  [importer](https://github.com/ViennaInstitute/CalibrateBeforeIT.jl/blob/66a442a01763d4b1a860d85441df26e1270ff972/src/import_calibration_data.jl#L88-L113)
+  warned and omitted the consolidated to unconsolidated F4 loan ratio.
+  [BeforeIT](https://github.com/bancaditalia/BeforeIT.jl/blob/f1fea1d4e6ab02f9240074895557207392f2a470/src/utils/calibration.jl#L198-L200)
+  consequently retains quarterly unconsolidated corporate loans from
+  `nasq_10_f_bs`, including intra-sector lending. The size of the
+  consolidation adjustment remains unknown.
+* The [firm warning](https://github.com/ViennaInstitute/CalibrateBeforeIT.jl/blob/66a442a01763d4b1a860d85441df26e1270ff972/src/import_calibration_data.jl#L402-L409)
+  reports N80-N82 for both countries and R93 for Italy. It looks up
+  compact matrix positions as original classification IDs. After omitting
+  L68A, positions 54 and 60 correspond to O and S94, whose original IDs
+  are 55 and 61. The independent proxy mask above uses the matrix order.
+
+Both runs in each pair used the same Julia environment, seed 1729 and
+2019Q4 origin. The table gives real GDP four simulated quarters later
+in model units. Release means a fresh run using the published input
+bundle. The deviation is 100 × (rebuilt / release − 1).
+
+| Country | Scale | Firms in each | Rebuilt | Release | Deviation |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| FR | 1:10,000 | 470 | 609,886.25 | 608,320.44 | +0.257% |
+| FR | 1:1,000 | 4,569 | 613,965.07 | 616,975.25 | −0.488% |
+| IT | 1:10,000 | 467 | 455,214.20 | 453,848.07 | +0.301% |
+| IT | 1:1,000 | 4,537 | 447,200.48 | 451,028.27 | −0.849% |
+
+At initialization the largest relative GDP difference was 3.34e-16 or
+less. Across all rebuilt paths the largest absolute accounting residual
+was 2.79e-8 or less, below the original 1e-7 limit. **The simulated paths
+diverged.** The largest absolute GDP deviation was 1.445% in Italy at
+1:1,000 in the second quarter. Even the fresh release runs at 1:1,000
+differ from the separate [standard profile](../abm/README.md) paths.
+Use within-run comparisons. The experiment cannot isolate the effects
+of missing consolidation data, numerical differences, runtime settings
+or discrete agent matching. It establishes accounting consistency for
+this workload and leaves trajectory replication unresolved.

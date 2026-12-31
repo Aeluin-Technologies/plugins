@@ -78,7 +78,7 @@ failed paths and reasons for abstention alongside the result.
 | What can be recovered from European institutional models? | [ECB](ecb_structural/README.md) checks NAWM II and EAGLE policy outputs. [JRC](jrc/README.md) checks QUEST III steady-state conditions and French GM3-EMU response paths. Neither exercise rebuilds the entire model. |
 | Did the model beat its competitors? | [Model 1002](dsge/BAYES.md), [AMECO](institutional/README.md), [releases](insee/README.md), [model selection](selection/README.md), [DynamicFactorMQ](dynamic_factor/README.md), [volatility and lower tails](volatility/README.md). Check common dates and missing outcomes before comparing scores. |
 | Which population assumptions matter? | [Source reconstruction](calibration/README.md), [BeforeIT](abm/README.md) and [Mesa activation order](mesa/README.md). The employee-based proxy and the agricultural survey are different hypotheses. Separate national calibrations do not constitute a euro-area agent economy. |
-| Which links transmit a shock? | [FIGARO](trade/README.md) separates gross production by country at fixed prices. [Lifetime](lifetime/README.md) tests savings and fiscal accounting. [Causal comparisons](causal/README.md) use a constructed population with a known effect. None of these identifies a live policy effect. |
+| Which links transmit a shock? | [FIGARO](trade/README.md) separates gross production by country at fixed prices. [BIS-MS](bis_ms/README.md) checks French and EA20 cost weights against the 2019 OECD tables. [Lifetime](lifetime/README.md) tests savings and fiscal accounting. [Causal comparisons](causal/README.md) use a constructed population with a known effect. None of these identifies a live policy effect. |
 | What does distribution cost? | [Local transfer](transport/README.md), [runtime selection](transport/libraries.md) and [binary audit](rights/README.md) cover distinct questions. License clearance and provider charges cannot be inferred from byte counts. |
 
 ### Replay the combined BuildBuddy selection
@@ -102,9 +102,14 @@ bazel test --config=ci --lockfile_mode=error --keep_going //... \
     //qualification/coupling:native //qualification/transport:distribution
 ```
 
-The example requires Bash brace expansion. Run the separate
-`//qualification/calibration:raw` profile only with the full approved
-Eurostat input. The strict `//qualification/calibration:farm_survey`
+The example requires Bash brace expansion. Both
+`//qualification/calibration:raw` and
+`//qualification/calibration:raw_projected` require the full approved
+Eurostat archive. The first run exceeded 900 seconds during the final
+business conversion. The second profile checks the rows and all lookup
+domains required by the two national importers before applying the same
+native transformations. Only the four business tables are projected.
+The strict `//qualification/calibration:farm_survey`
 hypothesis is expected to fail on the published bundle. Keep that
 rejection distinct from the exact proxy reproduction. See each linked
 protocol for additional manual tests, including expensive simulations,

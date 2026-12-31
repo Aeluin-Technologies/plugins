@@ -54,33 +54,44 @@ py_test(
     deps = [":archive_reader"],
 )
 
-py_test(
-    name = "raw",
-    size = "large",
-    timeout = "eternal",
+py_library(
+    name = "raw_profile",
+    testonly = True,
     srcs = ["raw.py"],
-    args = [
-        "$(rootpath @julia_linux_x86_64//file)",
-        "$(rootpath @eurostat_raw//file)",
-        "$(rootpath :raw.jl)",
-        "$(rootpaths @julia_calibrate//:archives)",
-    ],
-    data = [
-        "raw.jl",
-        "raw_checksums.tsv",
-        "source.jl",
-        "source.tsv",
-        "//:abm_qualification_files",
-        "@eurostat_raw//file",
-        "@julia_calibrate//:archives",
-        "@julia_linux_x86_64//file",
-    ],
     imports = ["."],
-    main = "raw.py",
-    tags = ["manual", "block-network"],
-    target_compatible_with = ["@platforms//cpu:x86_64", "@platforms//os:linux"],
     deps = [":archive_reader", ":profile", "//qualification/julia:runtime"],
 )
+
+[
+    py_test(
+        name = target,
+        size = "large",
+        timeout = "eternal",
+        args = [
+            "$(rootpath @julia_linux_x86_64//file)",
+            "$(rootpath @eurostat_raw//file)",
+            "$(rootpath :%s.jl)" % target,
+            "$(rootpaths @julia_calibrate//:archives)",
+        ],
+        data = [
+            "projection.jl",
+            "raw.jl",
+            "raw_projected.jl",
+            "raw_checksums.tsv",
+            "source.jl",
+            "source.tsv",
+            "//:abm_qualification_files",
+            "@eurostat_raw//file",
+            "@julia_calibrate//:archives",
+            "@julia_linux_x86_64//file",
+        ],
+        main_module = "raw",
+        tags = ["manual", "block-network"],
+        target_compatible_with = ["@platforms//cpu:x86_64", "@platforms//os:linux"],
+        deps = [":raw_profile"],
+    )
+    for target in ["raw", "raw_projected"]
+]
 
 py_test(
     name = "business",

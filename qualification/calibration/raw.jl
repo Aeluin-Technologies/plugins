@@ -1,4 +1,6 @@
 # Offline operator profile. The launcher verified the source, ZIP and individual tables.
+println("STAGE\tloading")
+flush(stdout)
 using Dates: DateTime
 using SHA: sha256
 using Test
@@ -8,6 +10,8 @@ include(joinpath(@__DIR__, "..", "..", "plugins", "economics", "src",
     "galadril_plugins", "economics", "abm", "engine.jl"))
 import .EuropeanFirms as EF
 include("source.jl")
+include("projection.jl")
+stage("loaded")
 
 """Check that the euro quarterly source needs no monthly fallback at this origin."""
 function rates(conn)
@@ -30,14 +34,20 @@ function prepare()
             C.DBInterface.execute(conn, setting)
         end
         dir = C.eurostat_path
+        stage("combine_figaro")
         C.combine_tables(dir; conn=conn, skip_if_missing=false)
         for name in ("une_rt_a", "une_rt_q")
+            stage("unemployment", name)
             C.unify_unemployment_rate_sources(name, conn)
+        end
+        if isdefined(Main, :PROJECT_BUSINESS) && PROJECT_BUSINESS
+            project_all(conn)
         end
         for (generate, sources) in (
             (C.create_business_demographic_a64_data, ("bd_9ac_l_form_r2", "bd_l_form")),
             (C.create_enterprise_statistics_a64_data, ("sbs_na_sca_r2", "sbs_ovw_act")))
             for name in sources
+                stage("classify", name)
                 success, count = generate(name, dir, conn)
                 success && count > 0 || error("classification failed for $name")
                 println("CLASSIFIED\t$name\t$count")
@@ -60,11 +70,15 @@ function diagnostic(country, name, actual, reference)
 end
 
 function national(country, area, expected_rates)
+    stage("calendar", country)
     start, stop = C.get_minmax_calibration_years(country)
     start <= 2019 <= stop || error("2019 outside FIGARO support")
+    stage("figaro", country)
     io = C.import_figaro_data(country, start, stop, 62)
+    stage("history", country)
     history = C.import_data(country, 1996, 2024)
     history["euribor"] == expected_rates || error("unexpected national rate series")
+    stage("stocks", country)
     stocks = C.import_calibration_data(country, start, stop, 62, io)
     co = Bit.CalibrationData(stocks, io, history, area, DateTime(2023,12,31), DateTime(1996,12,31))
     (2019,4) in Bit.get_valid_calibration_quarters(co) || error("unavailable origin")
@@ -74,6 +88,9 @@ function national(country, area, expected_rates)
     y, release_year = annual(co), annual(published)
     series(field) = stocks[field][:, y]
     println("HISTORY\t$country\t$start\t$stop")
+    for field in ("employees", "firms")
+        diagnostic(country, field * "_panel", stocks[field], published.calibration[field])
+    end
     @testset "Labor and source groups $country" begin
         compare_source(country, series)
     end
@@ -89,6 +106,7 @@ function national(country, area, expected_rates)
         vec(published.data["real_gdp_quarterly"]))
     for scale in (10000, 1000)
         simulate(bundle) = EF.simulate(EF.calibrate(bundle, scale)..., 1729, 4, nothing, 0)
+        stage("simulation", country, scale)
         actual, release = simulate(co), simulate(published)
         for (q, (a, b)) in enumerate(zip(actual, release))
             gap = maximum(abs, (a.income, a.nominal, a.real, a.central, a.commercial))
@@ -99,6 +117,7 @@ end
 
 function run_national()
     expected_rates = prepare()
+    stage("history", "EA19")
     area = C.import_data("EA19",1996,2024)
     area["euribor"] == expected_rates || error("unexpected EA19 rate series")
     for country in ("FR","IT")

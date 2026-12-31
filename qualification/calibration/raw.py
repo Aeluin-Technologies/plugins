@@ -17,7 +17,7 @@ def main(
     runtime: Path, archive: Path, script: Path, files: tuple[Path, ...]
 ) -> None:
     """Load a single approved source tree and use a private, disposable working copy."""
-    if script.name != "raw.jl":
+    if script.name not in ("raw.jl", "raw_projected.jl"):
         raise ValueError("unexpected workload")
     (package,) = [
         file for file in files if file.name == "CalibrateBeforeIT.tar.gz"
