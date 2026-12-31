@@ -13,6 +13,7 @@ from galadril_plugins.contentieux_administratif.research.legal import (
     NormSearch,
 )
 from galadril_plugins.contentieux_administratif.research.piste_references import (
+    ArticleReference,
     lead_ids,
     official_version,
 )
@@ -104,7 +105,9 @@ def research_tools() -> FunctionToolset[Dependencies]:
         ctx: RunContext[Dependencies],
         tool: str,
         arguments: dict[str, JsonValue],
-        expected: tuple[date, str] | None = None,
+        expected: tuple[date, str] | ArticleReference | None = None,
+        *,
+        norm: NormRead | None = None,
     ) -> dict[str, JsonValue]:
         if ctx.deps.progress is not None:
             await ctx.deps.progress("mcp")
@@ -165,7 +168,14 @@ def research_tools() -> FunctionToolset[Dependencies]:
             and arguments.get("provider", "legifrance") == "legifrance"
             and status != "rate_limited"
         ):
-            leads = lead_ids(result)
+            if norm and result.get("source_url") is not None:
+                expected = ArticleReference.parse(result, norm)
+                if expected is None:
+                    result["identity_status"] = "unconfirmed"
+                    return result
+                leads = (expected.identifier,)
+            else:
+                leads = lead_ids(result)
             for lead in leads if expected else leads[:1]:
                 first = await consult(ctx, "legifrance", lead, expected)
                 if first.get("status") in ("unavailable", "rate_limited"):
@@ -221,7 +231,10 @@ def research_tools() -> FunctionToolset[Dependencies]:
     ) -> dict[str, JsonValue]:
         """Read a public norm using the applicable legal date and compare it with the official publisher."""
         return await call(
-            ctx, "get_norm", {"request": request.model_dump(mode="json")}
+            ctx,
+            "get_norm",
+            {"request": request.model_dump(mode="json")},
+            norm=request,
         )
 
     @result.tool
@@ -277,13 +290,20 @@ def research_tools() -> FunctionToolset[Dependencies]:
         ctx: RunContext[Dependencies],
         provider: Provider,
         identifier: str,
-        expected: tuple[date, str] | None = None,
+        expected: tuple[date, str] | ArticleReference | None = None,
     ) -> dict[str, JsonValue]:
         result = await call(
             ctx, "fetch", {"provider": provider, "identifier": identifier}
         )
+        if result.get("status") in ("unavailable", "rate_limited"):
+            return result
         version = official_version(result)
-        if expected and version:
+        if isinstance(expected, ArticleReference):
+            if version is None or not expected.supports(
+                version, result.get("data")
+            ):
+                return {"identity_status": "mismatch"}
+        elif expected and version:
             data = result.get("data")
             decision = data.get("text") if isinstance(data, dict) else None
             if (

@@ -127,11 +127,11 @@ class NormRead(BaseModel):
     text_id: Filter | None = None
     code: NormKey | None = Field(
         default=None,
-        description="Provider code slug, without spaces. Use the canonical norm URL if unknown.",
+        description="Lowercase provider code slug, without spaces. Use the canonical norm URL if unknown.",
     )
     article: NormKey | None = Field(
         default=None,
-        description="Provider article identifier without spaces or slashes.",
+        description="Lowercase article key without spaces, slashes or prefix punctuation.",
     )
     as_of: date | None = None
 

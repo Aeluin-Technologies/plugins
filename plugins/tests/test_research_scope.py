@@ -166,6 +166,85 @@ class ResearchScope(unittest.IsolatedAsyncioTestCase):
             [s.evidence for s in research], [()] * 4 + [(0,)] * 4
         )
 
+    async def test_dated_norm_source_requires_same_article_and_version(
+        self,
+    ) -> None:
+        from galadril_plugins.contentieux_administratif.research.legal import (
+            NormRead,
+        )
+
+        key = "LEGIARTI000000000123"
+        link = "https://www.legifrance.gouv.fr/codes/article_lc/" + key
+        day = date(2024, 2, 29)
+        fields: dict[str, JsonValue] = {
+            "num": "R101",
+            "texte": "Texte original",
+            "etat": "VIGUEUR",
+            "dateDebut": "2024-01-01",
+        }
+        async with httpx.AsyncClient() as client:
+            ctx = RunContext[Dependencies](
+                deps=Session(client, None), model=TestModel(), usage=RunUsage()
+            )
+            tools = piste_tools.research_tools()
+            available = await tools.get_tools(ctx)
+            for url, number, start, expected in (
+                (link + "/2024-02-29", "R101", "2024-01-01", True),
+                (link, "R101", "2024-01-01", True),
+                (link + "/2024-02-29", "R102", "2024-01-01", False),
+                (link + "/2024-02-29", "R101", "2024-03-01", False),
+                (link + "/2022-10-10", "R101", "2024-01-01", False),
+                (link + "/2024-02-30", "R101", "2024-01-01", False),
+                (
+                    link.replace("www.", "www.fake."),
+                    "R101",
+                    "2024-01-01",
+                    False,
+                ),
+                (link + "/2024-02-29/private", "R101", "2024-01-01", False),
+            ):
+                source = {
+                    "source_url": url,
+                    "number": "R. 101",
+                    "text": "discovery",
+                    "status": "VIGUEUR",
+                }
+                exact = consultation(
+                    key, fields | {"num": number, "dateDebut": start}
+                )
+                with (
+                    self.subTest(url=url, number=number, start=start),
+                    patch.dict(os.environ, GALADRIL_E2E_QUALIFICATION="draft"),
+                    patch.object(
+                        piste_tools, "_retain_public_version"
+                    ) as retain,
+                    patch.object(
+                        piste_tools,
+                        "delegated_call",
+                        side_effect=[source, exact],
+                    ),
+                ):
+                    result = TypeAdapter(dict[str, JsonValue]).validate_python(
+                        await tools.call_tool(
+                            "get_norm",
+                            {
+                                "request": NormRead(
+                                    code="code-test", article="r101", as_of=day
+                                )
+                            },
+                            ctx,
+                            available["get_norm"],
+                        )
+                    )
+                    self.assertEqual("official_version" in result, expected)
+                    self.assertEqual(retain.call_count, int(expected))
+                    if expected:
+                        self.assertEqual(
+                            result["official_excerpt"], "Texte original"
+                        )
+                    else:
+                        self.assertNotIn("official_excerpt", result)
+
     async def test_decision_identity_does_not_follow_first_homonymous_docket(
         self,
     ) -> None:

@@ -4,9 +4,12 @@ import hashlib
 import json
 import re
 import unicodedata
+from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from html import unescape
+from typing import Self
 
+from galadril_plugins.contentieux_administratif.research.legal import NormRead
 from galadril_plugins.contentieux_administratif.research.piste_api import (
     Provider,
 )
@@ -141,6 +144,68 @@ class OfficialVersion(BaseModel):
     def fingerprint(self) -> str:
         """Bind the printable identity to the version actually consulted."""
         return hashlib.sha256(self.model_dump_json().encode()).hexdigest()
+
+
+def _article_key(value: str) -> str:
+    """Compare only spacing and punctuation of a public article prefix."""
+    return re.sub(r"^([lrda])\.?\s*(?=\d)", r"\1", value.strip().casefold())
+
+
+@dataclass(frozen=True, slots=True)
+class ArticleReference:
+    """A provider lead. The path never becomes a network destination."""
+
+    identifier: str
+    number: str
+    day: date | None
+
+    @classmethod
+    def parse(
+        cls, record: dict[str, JsonValue], request: NormRead
+    ) -> Self | None:
+        """Bind the article returned by the provider to the requested point in time."""
+        link, number = record.get("source_url"), record.get("number")
+        if (
+            not isinstance(link, str)
+            or not isinstance(number, str)
+            or not number.strip()
+        ):
+            return None
+        match = re.fullmatch(
+            r"https://(?:www\.)?legifrance\.gouv\.fr/codes/article_lc/"
+            r"(LEGIARTI[0-9]{12})(?:/([0-9]{4}-[0-9]{2}-[0-9]{2}))?/?",
+            link,
+        )
+        if not match:
+            return None
+        try:
+            day = date.fromisoformat(match[2]) if match[2] else request.as_of
+        except ValueError:
+            return None
+        if request.as_of and request.as_of != day:
+            return None
+        key = _article_key(number)
+        if request.article and key != _article_key(request.article):
+            return None
+        if (
+            request.text_id
+            and not request.article
+            and re.fullmatch(r"LEGIARTI[0-9]{12}", request.text_id)
+            and request.text_id != match[1]
+        ):
+            return None
+        return cls(match[1], key, day)
+
+    def supports(self, version: OfficialVersion, data: JsonValue) -> bool:
+        """Require a matching, digest-checked official version before issuing a receipt."""
+        article = data.get("article") if isinstance(data, dict) else None
+        number = article.get("num") if isinstance(article, dict) else None
+        return (
+            isinstance(number, str)
+            and _article_key(number) == self.number
+            and self.identifier == version.identifier
+            and (self.day is None or version.applies(self.day))
+        )
 
 
 def lead_ids(result: dict[str, JsonValue]) -> tuple[str, ...]:
