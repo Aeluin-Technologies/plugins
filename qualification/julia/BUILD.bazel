@@ -1,0 +1,283 @@
+load("@rules_python//python:defs.bzl", "py_library", "py_test")
+
+_JULIA = "@julia_linux_x86_64//file"
+_LINUX = ["@platforms//cpu:x86_64", "@platforms//os:linux"]
+_OFFLINE = ["manual", "block-network"]
+
+exports_files(
+    ["workload.py", "workload.jl"],
+    visibility = ["//qualification/transport:__pkg__"],
+)
+
+py_library(
+    name = "runtime",
+    visibility = [
+        "//qualification/calibration:__pkg__",
+        "//qualification/coupling:__pkg__",
+        "//qualification/transport:__pkg__",
+    ],
+    testonly = True,
+    srcs = ["runtime.py"],
+    imports = ["."],
+)
+
+py_library(
+    name = "reference",
+    testonly = True,
+    srcs = ["reference.py"],
+    visibility = ["//qualification/abm:__pkg__", "//qualification/dsge:__pkg__"],
+    deps = [":runtime"],
+)
+
+py_library(
+    name = "workloads",
+    testonly = True,
+    srcs = ["benchmark.py", "workload.py"],
+    deps = [":runtime"],
+)
+
+py_library(
+    name = "audit_tools",
+    testonly = True,
+    srcs = ["audit.py"],
+    imports = ["."],
+)
+
+[
+    py_test(
+        name = "test_" + name,
+        srcs = ["test_" + name + ".py"],
+        deps = [dep],
+    )
+    for name, dep in {
+        "audit": ":audit_tools",
+        "benchmark": ":workloads",
+        "reference": ":reference",
+        "runtime": ":runtime",
+    }.items()
+]
+
+py_test(
+    name = "resolve",
+    size = "large",
+    args = [
+        "$(rootpath " + _JULIA + ")",
+        "$(rootpath :resolve.jl)",
+        "$(rootpath @julia_general//file)",
+    ],
+    data = ["resolve.jl", "@julia_general//file", _JULIA],
+    main_module = "runtime",
+    tags = _OFFLINE,
+    target_compatible_with = _LINUX,
+    deps = [":runtime"],
+)
+
+py_test(
+    name = "resolve_dsge",
+    size = "large",
+    args = [
+        "$(rootpath " + _JULIA + ")",
+        "$(rootpath :resolve.jl)",
+        "$(rootpath @julia_general//file)",
+        "dsge",
+    ],
+    data = ["resolve.jl", "@julia_general//file", _JULIA],
+    main_module = "runtime",
+    tags = _OFFLINE,
+    target_compatible_with = _LINUX,
+    deps = [":runtime"],
+)
+
+py_test(
+    name = "resolve_calibrate",
+    size = "large",
+    args = [
+        "$(rootpath " + _JULIA + ")",
+        "$(rootpath :resolve.jl)",
+        "$(rootpath @julia_general//file)",
+        "calibrate",
+        "$(rootpath @julia_calibrate//:selection.tsv)",
+    ],
+    data = ["resolve.jl", "@julia_calibrate//:selection.tsv", "@julia_general//file", _JULIA],
+    main_module = "runtime",
+    tags = _OFFLINE,
+    target_compatible_with = _LINUX,
+    deps = [":runtime"],
+)
+
+py_test(
+    name = "resolve_frbny",
+    size = "large",
+    args = [
+        "$(rootpath " + _JULIA + ")",
+        "$(rootpath :resolve.jl)",
+        "$(rootpath @julia_general//file)",
+        "frbny",
+        "$(rootpath @julia_frbny_project//file)",
+        "$(rootpath :frbny-resolution.tsv)",
+    ],
+    data = ["resolve.jl", "frbny-resolution.tsv", "@julia_frbny_project//file", "@julia_general//file", _JULIA],
+    main_module = "runtime",
+    tags = _OFFLINE,
+    target_compatible_with = _LINUX,
+    deps = [":runtime"],
+)
+
+py_test(
+    name = "benchmark",
+    size = "large",
+    args = ["$(rootpath " + _JULIA + ")"],
+    data = ["workload.jl", _JULIA],
+    main_module = "benchmark",
+    tags = _OFFLINE,
+    target_compatible_with = _LINUX,
+    deps = [":workloads"],
+)
+
+[
+    py_test(
+        name = target,
+        size = "large",
+        srcs = ["differential.py"] if target == "beforeit" else [],
+        args = [
+            target,
+            "$(rootpath " + _JULIA + ")",
+            "$(rootpaths //:" + group + "_qualification_files)",
+            "$(rootpaths @julia_" + engine + "//:archives)",
+        ],
+        data = [
+            "//:" + group + "_qualification_files",
+            _JULIA,
+            "@julia_" + engine + "//:archives",
+        ],
+        main = "differential.py" if target == "beforeit" else None,
+        main_module = None if target == "beforeit" else "reference",
+        tags = _OFFLINE,
+        target_compatible_with = _LINUX,
+        deps = [":reference"] + (["//:economics"] if target == "beforeit" else []),
+    )
+    for target, engine, group in [
+        ("beforeit", "beforeit", "abm"),
+        ("multiseed", "beforeit", "abm"),
+        ("fine", "beforeit", "abm"),
+        ("widened", "beforeit", "abm"),
+        ("widened_fr", "beforeit", "abm"),
+        ("widened_it", "beforeit", "abm"),
+        ("abcredit", "abcredit", "abm"),
+        ("macro", "macro", "dsge"),
+    ]
+]
+
+py_test(
+    name = "audit",
+    size = "large",
+    data = ["sources.tsv"],
+    main_module = "audit",
+    tags = ["manual", "requires-network"],
+    deps = [":audit_tools"],
+)
+
+py_test(
+    name = "gensys",
+    size = "large",
+    srcs = ["gensys.py"],
+    args = [
+        "$(rootpath " + _JULIA + ")",
+        "$(rootpath :gensys.jl)",
+        "$(rootpath @frbny_dev_gensys//file)",
+        "$(rootpath @frbny_dev_eqcond//file)",
+        "$(rootpath @frbny_dev_transition//file)",
+    ],
+    data = [
+        "gensys.jl",
+        "@frbny_dev_gensys//file",
+        "@frbny_dev_eqcond//file",
+        "@frbny_dev_license//file",
+        "@frbny_dev_transition//file",
+        _JULIA,
+    ],
+    tags = _OFFLINE,
+    target_compatible_with = _LINUX,
+    deps = [":runtime", "//qualification/dsge:frbny_gensys"],
+)
+
+py_test(
+    name = "ray_ensemble",
+    size = "large",
+    timeout = "eternal",
+    args = [
+        "$(rootpath " + _JULIA + ")",
+        "$(rootpaths //:abm_qualification_files)",
+        "$(rootpaths @julia_beforeit//:archives)",
+    ],
+    data = [
+        "//:abm_qualification_files",
+        _JULIA,
+        "@julia_beforeit//:archives",
+    ],
+    main_module = "ray_ensemble",
+    tags = _OFFLINE,
+    target_compatible_with = _LINUX,
+    deps = ["//qualification/abm:ray_ensemble"],
+)
+
+py_library(
+    name = "frbny_driver",
+    testonly = True,
+    srcs = ["frbny.py"],
+    deps = [":reference", "//:economics"],
+)
+
+py_test(
+    name = "test_frbny",
+    srcs = ["test_frbny.py"],
+    deps = [":frbny_driver"],
+)
+
+py_test(
+    name = "frbny",
+    size = "large",
+    args = [
+        "frbny",
+        "$(rootpath " + _JULIA + ")",
+        "$(rootpaths //:dsge_qualification_files)",
+        "$(rootpath @frbny_dev_sources//:DSGE/Project.toml)",
+        "$(rootpaths @julia_frbny//:archives)",
+    ],
+    data = [
+        "//:dsge_qualification_files",
+        _JULIA,
+        "@frbny_dev_sources//:DSGE/Project.toml",
+        "@frbny_dev_sources//:sources",
+        "@julia_frbny//:archives",
+    ],
+    main_module = "frbny",
+    tags = _OFFLINE,
+    target_compatible_with = _LINUX,
+    deps = [":frbny_driver"],
+)
+
+[
+    py_test(
+        name = target,
+        size = "large",
+        args = [
+            target,
+            "$(rootpath " + _JULIA + ")",
+            "$(rootpaths //:abm_qualification_files)",
+            "$(rootpaths @julia_beforeit//:archives)",
+            "$(rootpaths @julia_eu25//:archives)",
+        ],
+        data = [
+            "//:abm_qualification_files",
+            _JULIA,
+            "@julia_beforeit//:archives",
+            "@julia_eu25//:archives",
+        ],
+        main_module = "reference",
+        tags = _OFFLINE,
+        target_compatible_with = _LINUX,
+        deps = [":reference"],
+    )
+    for target in ["eu27", "small_states"]
+]

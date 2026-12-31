@@ -22,6 +22,46 @@ pip.parse(
     extra_pip_args = ["--only-binary=:all:"],
 )
 use_repo(pip, "pip")
+pip.parse(
+    hub_name = "household_pip",
+    target_platforms = ["linux_x86_64"],
+    python_version = "3.13",
+    requirements_lock = "//qualification/households:requirements.txt",
+    download_only = True,
+    enable_implicit_namespace_pkgs = True,
+    extra_pip_args = ["--only-binary=:all:"],
+)
+use_repo(pip, "household_pip")
+pip.parse(
+    hub_name = "dynamic_factor_pip",
+    target_platforms = ["linux_x86_64"],
+    python_version = "3.13",
+    requirements_lock = "//qualification/dynamic_factor:requirements.txt",
+    download_only = True,
+    enable_implicit_namespace_pkgs = True,
+    extra_pip_args = ["--only-binary=:all:"],
+)
+use_repo(pip, "dynamic_factor_pip")
+pip.parse(
+    hub_name = "ray_profile",
+    target_platforms = ["linux_x86_64"],
+    python_version = "3.13",
+    requirements_lock = "//qualification/abm:requirements_lock.txt",
+    download_only = True,
+    enable_implicit_namespace_pkgs = True,
+    extra_pip_args = ["--only-binary=:all:"],
+)
+use_repo(pip, "ray_profile")
+pip.parse(
+    hub_name = "gecon_pip",
+    target_platforms = ["linux_x86_64"],
+    python_version = "3.13",
+    requirements_lock = "//qualification/gecon:requirements.txt",
+    download_only = True,
+    enable_implicit_namespace_pkgs = True,
+    extra_pip_args = ["--only-binary=:all:"],
+)
+use_repo(pip, "gecon_pip")
 buildbuddy = use_extension(
     "@toolchains_buildbuddy//:extensions.bzl",
     "buildbuddy",
@@ -102,6 +142,38 @@ node.toolchain(node_version = "26.5.1")
 use_repo(node, "nodejs_toolchains")
 register_toolchains("@nodejs_toolchains//:all")
 
+julia = use_extension("//qualification/julia:repositories.bzl", "julia")
+use_repo(julia, "julia_linux_x86_64", "julia_general", "julia_beforeit", "julia_abcredit", "julia_macro", "julia_frbny_project", "frbny_dev_gensys", "frbny_dev_eqcond", "frbny_dev_transition", "frbny_dev_license", "julia_frbny", "frbny_dev_sources", "julia_eu25", "julia_calibrate")
+
+alternatives = use_extension("//qualification/alternative_solvers:repositories.bzl", "alternatives")
+use_repo(alternatives, "reviewed_alternatives")
+
+scientific_input = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_file")
+
+scientific_input(
+    name = "eurostat_raw",
+    sha256 = "5adf593e9e9265e97e251d7afce132038181814c83c3a7d0e828d0e4ca0ba39b",
+    urls = ["https://zenodo.org/api/records/18610477/files/data_eurostat_2026_02_11.zip/content"],
+)
+
+scientific_input(
+    name = "snowdrop_binder",
+    sha256 = "6eaab3e95df087945381cb7f5c77e18628b14b95fb7b4031f026ccc8c8eda36d",
+    urls = ["https://raw.githubusercontent.com/gumilevskij/Framework/ec92f70f48f0fd54bbb4089656d75a92b41b393f/snowdrop/src/numeric/solver/BinderPesaran.py"],
+)
+
+scientific_input(
+    name = "frbny_transition",
+    sha256 = "a41d1c73722e4ff6b38d54fdf7c1ea2d26b5c0fe8fe480047ec0096c043a4bc8",
+    urls = ["https://raw.githubusercontent.com/FRBNY-DSGE/DSGE.jl/45c26624ec225d6d355219cde71638f6171694ad/test/models/representative/m1002/transition.h5"],
+)
+
+scientific_input(
+    name = "frbny_measurement",
+    sha256 = "2a4df3192df201937063213930407003cad3952161c91a34fb337c7cf585dd21",
+    urls = ["https://raw.githubusercontent.com/FRBNY-DSGE/DSGE.jl/45c26624ec225d6d355219cde71638f6171694ad/test/models/representative/m1002/measurement.h5"],
+)
+
 bazel_dep(name = "rules_cc", version = "0.2.17")
 quality_archive(
     name = "worker_zlib",
@@ -120,3 +192,19 @@ exports_files(["LICENSE", "zlib.map"])
         "https://www.zlib.net/fossils/zlib-1.4.tar.gz",
     ],
 )
+
+quality_archive(
+    name = "dynare_linux",
+    build_file_content = """exports_files(["bin/dynare-preprocessor"])""",
+    sha256 = "efea2bf68a84f472a1189cc7d432923ae31341f94be4ac820eebebf4ea0aab40",
+    urls = ["https://github.com/JuliaBinaryWrappers/DynarePreprocessor_jll.jl/releases/download/DynarePreprocessor-v7.0.0+0/DynarePreprocessor.v7.0.0.x86_64-linux-gnu-cxx11.tar.gz"],
+)
+
+scientific_input(
+    name = "sw2007_model",
+    sha256 = "cd2790c33f253d6b8e6205423935642bf9b103a9217bfa261eb75b55be5de9c8",
+    urls = ["https://raw.githubusercontent.com/JohannesPfeifer/DSGE_mod/26c21f79e4c6a6b19b18e6330edc5b23489907a4/Smets_Wouters_2007/Smets_Wouters_2007.mod"],
+)
+
+octave_reference = use_repo_rule("//qualification/dynare:runtime.bzl", "octave_reference")
+octave_reference(name = "octave_reference")

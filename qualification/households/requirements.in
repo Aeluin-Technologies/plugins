@@ -1,0 +1,6 @@
+sequence-jacobian==1.0.0
+econpizza==0.6.10
+numpy==2.5.4
+scipy==1.18.1
+numba
+numpyro==0.23.0

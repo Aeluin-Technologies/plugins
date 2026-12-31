@@ -43,11 +43,19 @@ py_library(
     py_library(
         name = plugin,
         visibility = ["//evaluation:__pkg__"] if plugin == "contentieux_administratif" else [
+            "//qualification/abm:__pkg__",
+            "//qualification/alternative_solvers:__pkg__",
             "//qualification/composition:__pkg__",
+            "//qualification/coupling:__pkg__",
+            "//qualification/dsge:__pkg__",
+            "//qualification/dynare:__pkg__",
             "//qualification/economics:__pkg__",
             "//qualification/energy:__pkg__",
+            "//qualification/households:__pkg__",
             "//qualification/insee:__pkg__",
+            "//qualification/julia:__pkg__",
             "//qualification/selection:__pkg__",
+            "//qualification/snowdrop:__pkg__",
             "//qualification/trade:__pkg__",
         ] if plugin == "economics" else ["//visibility:private"],
         srcs = glob(["plugins/" + plugin + "/src/**/*.py"]),
@@ -214,6 +222,22 @@ filegroup(
 )
 
 exports_files(["sdk/SHA256SUMS"], visibility = ["//qualification/jvm:__pkg__"])
+
+filegroup(
+    name = "abm_qualification_files",
+    srcs = glob(["plugins/economics/src/galadril_plugins/economics/abm/*.jl"]) + ["//qualification/abm:scripts"],
+    visibility = [
+        "//qualification/abm:__pkg__",
+        "//qualification/calibration:__pkg__",
+        "//qualification/julia:__pkg__",
+    ],
+)
+
+filegroup(
+    name = "dsge_qualification_files",
+    srcs = glob(["plugins/economics/src/galadril_plugins/economics/dsge/julia/*.jl"]),
+    visibility = ["//qualification/julia:__pkg__"],
+)
 
 py_library(
     name = "energy_primitives",

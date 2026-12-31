@@ -1,0 +1,25 @@
+load("@rules_python//python:defs.bzl", "py_test")
+
+exports_files(["requirements.txt"])
+
+py_test(
+    name = "reference",
+    srcs = [
+        "engine.py",
+        "reference.py",
+    ],
+    env = {
+        "OMP_NUM_THREADS": "1",
+        "OPENBLAS_NUM_THREADS": "1",
+    },
+    imports = ["."],
+    tags = ["block-network", "manual"],
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+    ],
+    deps = [
+        "@dynamic_factor_pip//numpy",
+        "@dynamic_factor_pip//statsmodels",
+    ],
+)

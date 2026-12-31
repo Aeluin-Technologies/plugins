@@ -1,0 +1,634 @@
+{
+  "packages": [
+    {
+      "name": "Accessors",
+      "tree": "8c0bc12397dabf5d2dfc4b5763ec463854cc44d3",
+      "sha256": "cb9782aefc00f8555c6e3139f8732b66bd509288d9ded75d12cf9a0f24b541ce",
+      "uuid": "7d9f7c33-5ae7-4f3b-8dc6-eff91059b697",
+      "version": "0.1.46"
+    },
+    {
+      "name": "Adapt",
+      "tree": "43b7434f232470bc07c45b4807d6ff44a27a827c",
+      "sha256": "c7d10e16e95b4878c786a1a0c309f0a55a4499614e3439403ffa46451f1e9fe3",
+      "uuid": "79e6a3ab-5dfb-504d-930d-738a2a938a0e",
+      "version": "4.8.1"
+    },
+    {
+      "name": "AliasTables",
+      "tree": "9876e1e164b144ca45e9e3198d0b689cadfed9ff",
+      "sha256": "cf7908a9dd20572b1811d1db80d4d37e862afbdb5b014eb521f930e577d7e30d",
+      "uuid": "66dad0bd-aa9a-41b7-9441-69ab47430ed8",
+      "version": "1.1.3"
+    },
+    {
+      "name": "ArrayLayouts",
+      "tree": "5cba5d21fd986798619f19f091270fd0f86596d8",
+      "sha256": "188275a5e4874402835baa92fa98e7f4600a694fbdc493e130e02163ac71ae9c",
+      "uuid": "4c555306-a7a7-4459-81d9-ec55ddd5c99a",
+      "version": "1.16.2"
+    },
+    {
+      "name": "AxisAlgorithms",
+      "tree": "01b8ccb13d68535d73d2b0c23e39bd23155fb712",
+      "sha256": "554ee55db3f64d1a620238c7d942ecb5c95b4705f483ef1941de86dca1e9e874",
+      "uuid": "13072b0f-2c55-5437-9ae7-d433b7a33950",
+      "version": "1.1.0"
+    },
+    {
+      "name": "BeforeIT",
+      "tree": "89883031d74b3e89c3a462ba6dca4fc83e7ca4bd",
+      "sha256": "b4dfb2bf7aad882d7216df89548594bea4ff8b1be76c6da31d8454dae77745dd",
+      "uuid": "ca9fcad7-41d0-4f76-b1e5-366c28bce52e",
+      "version": "0.6.0"
+    },
+    {
+      "name": "BitIntegers",
+      "tree": "feba18fbd90b8005e84041b429ccf650d4056c29",
+      "sha256": "945a8e5c76ff792d47199c56d01606bef0810790f10ecfec2efa81dbb4a3a493",
+      "uuid": "c3b6d118-76ef-56ca-8cc7-ebb389d030a1",
+      "version": "0.3.8"
+    },
+    {
+      "name": "CSV",
+      "tree": "abed1e735dd4152f48c90cf0767e1790e25f332f",
+      "sha256": "7f86898e21e4294df9d1ec07b2f87a5548cf9a738a5fe8e606f1426d24793c5e",
+      "uuid": "336ed68f-0bac-5ca0-87d4-7b16caf5d00b",
+      "version": "0.10.17"
+    },
+    {
+      "name": "ChainRulesCore",
+      "tree": "553c4221f4381dab5de5eb3baf9047eed3292582",
+      "sha256": "d017c83a8fdf0fe803ec6afcd9642931a14cda291dfee2ac5720a278cd49ec50",
+      "uuid": "d360d2e6-b24c-11e9-a2a3-2a2ae2dbcce4",
+      "version": "1.27.1"
+    },
+    {
+      "name": "ChunkCodecCore",
+      "tree": "3496e2b359c27793d12bec54ec94be7983a6ceb2",
+      "sha256": "24539f5910fa4969c8632b53618c0b6715ef09c5961bf59330fc7363b85bb6aa",
+      "uuid": "0b6fb165-00bc-4d37-ab8b-79f91016dbe1",
+      "version": "1.0.2"
+    },
+    {
+      "name": "ChunkCodecLibZlib",
+      "tree": "d4101e848e8d3f585d61d244c2fe0c80a70e6b3b",
+      "sha256": "1a0268a3edd4424c4f3dc65556a8f8a761813578005cb4c614d6cdcfd6d2c11a",
+      "uuid": "4c0bbee4-addc-4d73-81a0-b6caacae83c8",
+      "version": "1.1.0"
+    },
+    {
+      "name": "ChunkCodecLibZstd",
+      "tree": "34d9873079e4cb3d0c62926a225136824677073f",
+      "sha256": "9ba5d46dad26a8e7f39a9bdb42f8bb126f7e3038dd3e97bae846d547dddbfb83",
+      "uuid": "55437552-ac27-4d47-9aa3-63184e8fd398",
+      "version": "1.0.0"
+    },
+    {
+      "name": "CodecZlib",
+      "tree": "970758a3d591a2a5c2a907c53f2e2f8c1b1d3537",
+      "sha256": "ac93a0f6a9b4336624c954f029f7ae499b44c78943957812558d6c74d2267ddf",
+      "uuid": "944b1d66-785c-5afd-91f1-9de20f533193",
+      "version": "0.7.9"
+    },
+    {
+      "name": "CommonSolve",
+      "tree": "e6128cf784834a7a0809d6dd78ab63b3565bb1ed",
+      "sha256": "1663af23c338f034a5cfdb54fd49e1a44982e1757d82173e7ec39ee72b19ceb1",
+      "uuid": "38540f10-b2f7-11e9-35d8-d573e4eb0ff2",
+      "version": "0.2.15"
+    },
+    {
+      "name": "Compat",
+      "tree": "9d8a54ce4b17aa5bdce0ea5c34bc5e7c340d16ad",
+      "sha256": "c3d092e89aeeda6fceba8ce679c3e6e2eea8e337d39f9b8c5afd6691ebec5734",
+      "uuid": "34da2185-b29b-5c13-b0c7-acf172513d20",
+      "version": "4.18.1"
+    },
+    {
+      "name": "CompositionsBase",
+      "tree": "802bb88cd69dfd1509f6670416bd4434015693ad",
+      "sha256": "6da9122c865de25ee7c084de33a226808aca826b975e5ddb8503a12e2031c2d1",
+      "uuid": "a33af91c-f02d-484b-be07-31d278c5ca2b",
+      "version": "0.1.2"
+    },
+    {
+      "name": "ConstructionBase",
+      "tree": "b1bc10667320dd5367aff450a992c951ea38fbbc",
+      "sha256": "1a330dbc1b3ba7c8ff4ce3ab955e88888ffff4a84bacd73b696acfa795836753",
+      "uuid": "187b0558-2788-49d3-abe0-74a17ed4e7c9",
+      "version": "1.6.1"
+    },
+    {
+      "name": "Crayons",
+      "tree": "54b76cbb40d9a0f5368c880725b2f141da77c94f",
+      "sha256": "2829b4a1803f6ed8774798b9c1041cac7a71e39b691eb70793f1383e6f7e599d",
+      "uuid": "a8cc5b0e-0ffa-5ad4-8c14-923d3ee1735f",
+      "version": "4.2.0"
+    },
+    {
+      "name": "DBInterface",
+      "tree": "3b22439978973353092e8782275c59e62f611e3b",
+      "sha256": "dcfd77be74eed417f76778cb08690f43f162fd59ca59ef4b211c970f86f645bd",
+      "uuid": "a10d1c49-ce27-4219-8d33-6db1a4562965",
+      "version": "2.8.0"
+    },
+    {
+      "name": "DataAPI",
+      "tree": "abe83f3a2f1b857aac70ef8b269080af17764bbe",
+      "sha256": "bcb3e0ebe4bd0d79f601ad3dfc5a2cde05e44d206af5799cbe467c92d59b755a",
+      "uuid": "9a962f9c-6df0-11e9-0e5d-c546b8b5ee8a",
+      "version": "1.16.0"
+    },
+    {
+      "name": "DataFrames",
+      "tree": "fd798b61b03b15dda0715aac807885397e6ded88",
+      "sha256": "529b0192618067f3b9bf6b4112ec375178c8cfbc33dda7398fbc41343b34c9e2",
+      "uuid": "a93c6f00-e57d-5684-b7b6-d8193f3e46c0",
+      "version": "1.8.3"
+    },
+    {
+      "name": "DataStructures",
+      "tree": "50fc132ca085b05b7e09fe54447adc179c96df41",
+      "sha256": "93db90168b6a2c679d8a1056d491cd731532997b66281e33a3baffa712af2916",
+      "uuid": "864edb3b-99cc-5e75-8d2d-829cb0a9cfe8",
+      "version": "0.19.7"
+    },
+    {
+      "name": "DataValueInterfaces",
+      "tree": "bfc1187b79289637fa0ef6d4436ebdfe6905cbd6",
+      "sha256": "0bb717af430a124667dab172df8a972c474449a7769ff7a1199edc65dfbc1f88",
+      "uuid": "e2d170a0-9d28-54be-80f0-106bbe20a464",
+      "version": "1.0.0"
+    },
+    {
+      "name": "Distributions",
+      "tree": "2155e091ce81e94ffd481bf05066a282c04cd4c7",
+      "sha256": "d02e87702ee36c900f1353736ffff089e5ed7d2145af637f7dc6eb8cd824e42c",
+      "uuid": "31c24e10-a181-5473-b8eb-7969acd0382f",
+      "version": "0.25.137"
+    },
+    {
+      "name": "DocStringExtensions",
+      "tree": "38ef52f18cbdfa783ec6c25acc23fb1e8525ec16",
+      "sha256": "515f9afa73ec5aeb671c10d39326f5085b73d66af17cbbe4ebefd1f4e453d3e7",
+      "uuid": "ffbed154-4ef7-542d-bbb7-c09d3a79fcae",
+      "version": "0.10.2"
+    },
+    {
+      "name": "DuckDB",
+      "tree": "cdc01a7b98d5a00139d0560970b32f0c6d873929",
+      "sha256": "b12185e406dc911a7d0dff05dd2ef3d0a76d5d55992653bfd4a71d5cc34ffea9",
+      "uuid": "d2f5444f-75bc-4fdf-ac35-56f514c445e1",
+      "version": "1.5.5"
+    },
+    {
+      "name": "DuckDB_jll",
+      "tree": "e8c389cd4cf291490582b65a42dfe08513dc7afd",
+      "sha256": "7d073648d58340af8b0287f6743fae4fba79d51814ce42e2193ea12b8503004d",
+      "uuid": "2cbbab25-fc8b-58cf-88d4-687a02676033",
+      "version": "1.5.6+0"
+    },
+    {
+      "name": "FileIO",
+      "tree": "6621fef488e496356c9c9625d0562c12a6070819",
+      "sha256": "f4a43770f0649fb3fe1040c9e53c25d5b859b7cf2799e6d8bbb65919fd322753",
+      "uuid": "5789e2e9-d7fb-5bc7-8068-2c6fae9b9549",
+      "version": "1.20.0"
+    },
+    {
+      "name": "FilePathsBase",
+      "tree": "1127138be4906b9db67c48daee31237296f9d442",
+      "sha256": "f6d7187807d1fb2fac9227f1be00c2aa859807c0b001bdc7d019f4e6bda2d21a",
+      "uuid": "48062228-2e41-5def-b9a4-89aafe57970f",
+      "version": "0.9.25"
+    },
+    {
+      "name": "FillArrays",
+      "tree": "889174c6aef868dc0e5f083dd6d94b4d3b786d7f",
+      "sha256": "3747bb42cd80be1f96b69c821b14f6f8593205e8ac07ffc71aab40f5f929b723",
+      "uuid": "1a297f60-69ca-5386-bcde-b61e274b549b",
+      "version": "1.19.0"
+    },
+    {
+      "name": "FixedPointDecimals",
+      "tree": "41d3a5de0eab320cc04833a373f0fcb3640073d5",
+      "sha256": "b0b0be13eb171bcea6ce848202270ded63fdb396e2bdeae09a7afb212658ce82",
+      "uuid": "fb4d412d-6eee-574d-9565-ede6634db7b0",
+      "version": "0.6.5"
+    },
+    {
+      "name": "Gamma",
+      "tree": "03533a5f60c8592bc2c9d116350a3625d74dadc1",
+      "sha256": "bc9e9c48861b5456a3ed458fb55f226532b8f3fdccf969a574c02091e6f7a019",
+      "uuid": "a0844989-3bd2-4988-8bea-c9407ab0941b",
+      "version": "1.2.2"
+    },
+    {
+      "name": "HashArrayMappedTries",
+      "tree": "2eaa69a7cab70a52b9687c8bf950a5a93ec895ae",
+      "sha256": "eaefa954972cdcea67beb97564c8acf9b074fee2932deec8e3b8eb035005d6e0",
+      "uuid": "076d061b-32b6-4027-95e0-9a2c6f6d7e74",
+      "version": "0.2.0"
+    },
+    {
+      "name": "HypergeometricFunctions",
+      "tree": "c28dceeadc1c9c699656a3ac9d63f79cfaa17472",
+      "sha256": "186c0ae24cc34c84ec00fc7b971a17fc3bb88c0d17b85468262399f089d0b3cf",
+      "uuid": "34004b35-14d8-5ef3-9330-4cdb6864b03a",
+      "version": "0.3.31"
+    },
+    {
+      "name": "InlineStrings",
+      "tree": "06b65886c7577a3784d616e29f1302c2e36e389d",
+      "sha256": "4fc52fbbf03bde0f2a5d7a9c8819829be41a7b249c09a8b018f14e963b1b3ed2",
+      "uuid": "842dd82b-1e85-43dc-bf29-5d0ee9dffc48",
+      "version": "1.4.6"
+    },
+    {
+      "name": "Interpolations",
+      "tree": "48922d06068130f87e43edef52382e6a94305ae6",
+      "sha256": "310fed774337d9d689427f66f79a45e7bb910f702d9384c1a5a6cc1214ef0ada",
+      "uuid": "a98d9a8b-a2ab-59e6-89dd-64a1c18fca59",
+      "version": "0.16.3"
+    },
+    {
+      "name": "InverseFunctions",
+      "tree": "5cc6ad3e2bfc75a11eed92632ee341d37f4a4536",
+      "sha256": "f4bece6d07fd2f3be5d42ea7e03c1bd0aa309ac75f7d83e88e65605ccc4fde13",
+      "uuid": "3587e190-3f89-42d0-90ee-14403ec27112",
+      "version": "0.1.18"
+    },
+    {
+      "name": "InvertedIndices",
+      "tree": "6da3c4316095de0f5ee2ebd875df8721e7e0bdbe",
+      "sha256": "a7c5e8452e0a586b73f2c729e437eb8ce00dc0d5d4a17de39e6a351391097d31",
+      "uuid": "41ab1584-1d38-5bbf-9106-f11c6c58b48f",
+      "version": "1.3.1"
+    },
+    {
+      "name": "IrrationalConstants",
+      "tree": "d22e8bdb3f03c300a103ff23c0dd5a654c6701de",
+      "sha256": "892791dad4746839cb3e55fbe4ab8f5ba76c3ee53db04d78eff5ae1abf74767c",
+      "uuid": "92d709cd-6900-40b7-9082-c6be49f344b6",
+      "version": "0.2.7"
+    },
+    {
+      "name": "IteratorInterfaceExtensions",
+      "tree": "a3f24677c21f5bbe9d2a714f95dcd58337fb2856",
+      "sha256": "e474bd06070c3edf8583d5e4995ea5c84c3dabd5fce7080d556dbfaa5c3430c9",
+      "uuid": "82899510-4779-5014-852e-03e436cf321d",
+      "version": "1.0.0"
+    },
+    {
+      "name": "JLD2",
+      "tree": "1f4b56dfc4b7f9cf4828bcc46ab58fdca4a1a0f6",
+      "sha256": "166c1964b4dd8e63a40a37e00706d6e0a401a2ff2c23d1282972414073acaacb",
+      "uuid": "033835bb-8acc-5ee8-8aae-3f567f8a3819",
+      "version": "0.6.8"
+    },
+    {
+      "name": "JLLWrappers",
+      "tree": "7204148362dafe5fe6a273f855b8ccbe4df8173e",
+      "sha256": "d2af9cdb9d9b64c2c1be96012aac34cdc9e1db8d65e52331eb3d0a60510617ce",
+      "uuid": "692b3bcd-3c85-4b1f-b108-f13ce0eb3210",
+      "version": "1.8.0"
+    },
+    {
+      "name": "LaTeXStrings",
+      "tree": "f88f3ccef05a6a72a0cf0ed417c8fd68530f4ab2",
+      "sha256": "3068d781eca632758dc6073fc8cceba089e9b3486d4107b002615ebea717cb02",
+      "uuid": "b964fa9f-0449-5b57-a5c2-d3ea65f4040f",
+      "version": "1.4.1"
+    },
+    {
+      "name": "LazyArrays",
+      "tree": "7bc2ae69d3224d2205c0d66d038ec2ab536a2ad1",
+      "sha256": "d39ebd35321eb3f93b86493cf463c57640c417003b2d3b90afb13a5ed7fe7930",
+      "uuid": "5078a376-72f3-5289-bfd5-ec5146d43c02",
+      "version": "2.14.14"
+    },
+    {
+      "name": "LogExpFunctions",
+      "tree": "52847246e86dd3dd88c39716748c57fd2bc43dce",
+      "sha256": "7dca5354679a56b23828239f52fc27e863d0654143d8848b4c3bf365f66e3835",
+      "uuid": "2ab3a3ac-af41-5b50-aa03-7779005ae688",
+      "version": "1.0.6"
+    },
+    {
+      "name": "MacroTools",
+      "tree": "8411b920f59d8c0e5bab56748e0619275dc13bbb",
+      "sha256": "a71456d642708c1b7527e0a186c638314c5933c6b7cf61119984fb6a38b2d4d7",
+      "uuid": "1914dd2f-81c6-5fcd-8719-6d5c9610ff09",
+      "version": "0.5.17"
+    },
+    {
+      "name": "Missings",
+      "tree": "d9d20d6eb2a3290ba5c70a1c013b45305cc39c9e",
+      "sha256": "4cf6794aff38f011beac7c6f3bddf7da6b2e3c9ad74171b10979b3b183afbdb9",
+      "uuid": "e1d29d7a-bbdc-5cf2-9ac0-f12de2c33e28",
+      "version": "1.2.1"
+    },
+    {
+      "name": "OffsetArrays",
+      "tree": "750d0f2b5aac238d50dfee5f7a44fae3175a3305",
+      "sha256": "aa1007ceab2e47ca45be7e0377209852d58f77fe9ef935e279733fe16a4e696e",
+      "uuid": "6fe1bfb0-de20-5000-8ca7-80f57d26f881",
+      "version": "1.18.0"
+    },
+    {
+      "name": "OpenSpecFun_jll",
+      "tree": "1346c9208249809840c91b26703912dff463d335",
+      "sha256": "e9029c4ead46f025eb7da9a6db4c27882ad5479d5f9fdbd93083bc0767c02181",
+      "uuid": "efe28fd5-8261-553b-a9e1-b2916fc3738e",
+      "version": "0.5.6+0"
+    },
+    {
+      "name": "OrderedCollections",
+      "tree": "b079a6affebde167dad8ffe0d670b53917fbcb68",
+      "sha256": "448ac83fbbfb4b76e9e47b808e8be97961f0da5d1a3f33effd6c3a937fd96380",
+      "uuid": "bac558e1-5e72-5ebc-8fee-abe8a469f55d",
+      "version": "2.0.3"
+    },
+    {
+      "name": "PDMats",
+      "tree": "123266c25174ef6c8d4718920abc206452cf8de6",
+      "sha256": "e2491dc17238b757c9a6f80df4f298a8123b12e88c9632c04bdac00580d3eb65",
+      "uuid": "90014a1f-27ba-587c-ab20-58faa44d9150",
+      "version": "0.11.41"
+    },
+    {
+      "name": "Parsers",
+      "tree": "2facd7b5863092567d54590997caf8f6db8e0b1e",
+      "sha256": "0745f2c9166eb46f9ad8962ba62224b4a0824b4e1c2a7c42ef648a1add8f3700",
+      "uuid": "69de0a69-1ddd-5017-9359-2bf0b02dc9f0",
+      "version": "2.8.11"
+    },
+    {
+      "name": "PooledArrays",
+      "tree": "36d8b4b899628fb92c2749eb488d884a926614d3",
+      "sha256": "b056e1c7adf37683cd6bd10c90eae1916ef3e390a76022f9c8191a1bcd4fbe8e",
+      "uuid": "2dfb63ee-cc39-5dd5-95bd-886bf059d720",
+      "version": "1.4.3"
+    },
+    {
+      "name": "PrecompileTools",
+      "tree": "5aa36f7049a63a1528fe8f7c3f2113413ffd4e1f",
+      "sha256": "aba33f79f62a7bb1b4590b61586b7c4dd703d989360255244d33d8ab81a794d9",
+      "uuid": "aea7be01-6a6a-4083-8856-8a6e6704d82a",
+      "version": "1.2.1"
+    },
+    {
+      "name": "Preferences",
+      "tree": "aef1987d90dcc2e2cbd919ad10b2d25bcce4f418",
+      "sha256": "6e2aef075dec2b9d317f6c8ddfb123b1fa012a22811218806e43436837ab06a9",
+      "uuid": "21216c6a-2e73-6563-6e65-726566657250",
+      "version": "1.6.1"
+    },
+    {
+      "name": "PrettyTables",
+      "tree": "eeac4c9337f876c3c32b8da732141953567f57c9",
+      "sha256": "6007abf31680723f4cc4c9ba119798dda786dbb9907f59204cb00fe8966940fd",
+      "uuid": "08abe8d2-0d0c-5749-adfa-8a2ac140af0d",
+      "version": "3.5.1"
+    },
+    {
+      "name": "PtrArrays",
+      "tree": "4fbbafbc6251b883f4d2705356f3641f3652a7fe",
+      "sha256": "49e47fa419e717b8f39c358474dd50ad0cd893fbbc3860b99a224454ba58ceb5",
+      "uuid": "43287f4e-b6f4-7ad1-bb20-aadabca52c3d",
+      "version": "1.4.0"
+    },
+    {
+      "name": "QuackIO",
+      "tree": "38c58fc9f61e84b598049bd812de99f470c03517",
+      "sha256": "089ea51099790712c820dd024bf69d5790d9405d26fa4833127ccdc07fa9517f",
+      "uuid": "7b8617ff-c43a-4c37-a28b-ad5a1791f8ae",
+      "version": "0.1.5"
+    },
+    {
+      "name": "QuadGK",
+      "tree": "5e8e8b0ab68215d7a2b14b9921a946fee794749e",
+      "sha256": "3c429459dee553485a3ef497d7c067d1aaa5afaa8cdc2c327d1aeecdb50eb190",
+      "uuid": "1fd47b50-473d-5c70-9696-f719f8f3bcdc",
+      "version": "2.11.3"
+    },
+    {
+      "name": "Quadmath",
+      "tree": "fc861299ef1c23d1985de276b2233db4a980a55c",
+      "sha256": "0259be3f1c15c39b61c33bdbd6ece718d5f1fef6add22f5f6e96cb1afbec7d44",
+      "uuid": "be4d8f0f-7fa4-5f49-b795-2f01399ab2dd",
+      "version": "1.1.0"
+    },
+    {
+      "name": "Ratios",
+      "tree": "1342a47bf3260ee108163042310d26f2be5ec90b",
+      "sha256": "fbad2e365c0e8bb3ebf791d7bd799ecb954c01a0effb03fcda31b267cf6dfa17",
+      "uuid": "c84ed2f1-dad5-54f0-aa8e-dbefe2724439",
+      "version": "0.4.5"
+    },
+    {
+      "name": "Reexport",
+      "tree": "45e428421666073eab6f2da5c9d310d99bb12f9b",
+      "sha256": "9d3a02aef4c4ba864d691e1ab0179423eac89e7007031187c79328441e2ab3fe",
+      "uuid": "189a3867-3050-52da-a836-e630ba90ab69",
+      "version": "1.2.2"
+    },
+    {
+      "name": "Requires",
+      "tree": "62389eeff14780bfe55195b7204c0d8738436d64",
+      "sha256": "92349aa96201bb5b158b23fcdb05302b384225c7c9a908029527a40b64a15791",
+      "uuid": "ae029012-a4dd-5104-9daa-d747884805df",
+      "version": "1.3.1"
+    },
+    {
+      "name": "Rmath",
+      "tree": "5b3d50eb374cea306873b371d3f8d3915a018f0b",
+      "sha256": "123375095997f3b53f330ff1ccce97109d396d60613c681ca135341e88b3b371",
+      "uuid": "79098fc4-a85e-5d69-aa6a-4863f24498fa",
+      "version": "0.9.0"
+    },
+    {
+      "name": "Rmath_jll",
+      "tree": "6d40b2fe70437b01397d2a4d5b020008da4e7019",
+      "sha256": "227a691aec610c07029f466077aa9b2b7c3c8b1e98dc2a4fc4c6366619576116",
+      "uuid": "f50d1b31-88e8-58de-be2c-1cc44531875f",
+      "version": "0.5.2+0"
+    },
+    {
+      "name": "Roots",
+      "tree": "81bca0c354cad72c2f6ddf6c57ef7f968ee2e80f",
+      "sha256": "8f535514f4d3f74c902381453f829e2b798c39315d64e5e8efa2750af5718e00",
+      "uuid": "f2b01f46-fcfa-551c-844a-d8ac1e96c665",
+      "version": "3.0.18"
+    },
+    {
+      "name": "ScopedValues",
+      "tree": "67a144433c4ce877ee6d1ada69a124d6b1ecf7be",
+      "sha256": "c18d92411d70ab46f566eb966f1fd054c61fb3067a518879e373427ac895af66",
+      "uuid": "7e506255-f358-4e82-b7e4-beb19740aa63",
+      "version": "1.6.2"
+    },
+    {
+      "name": "SentinelArrays",
+      "tree": "4910c2c2f334d74735b7a8fd02f837ead352576a",
+      "sha256": "4bd6f2b1664e0908889a47d1935b8b5717c650c385dd8d48b7f25d5dbdfa0fb5",
+      "uuid": "91c51154-3ec4-41a3-a24f-3f23e20d615c",
+      "version": "1.4.11"
+    },
+    {
+      "name": "SortingAlgorithms",
+      "tree": "13cd91cc9be159e3f4d95b857fa2aa383b53772a",
+      "sha256": "bbf194483b9d2b52ae95f13f33380d93d8eef83374bc8150fc935d64182bdec4",
+      "uuid": "a2af1166-a08f-5f64-846c-94a0d3cef48c",
+      "version": "1.2.3"
+    },
+    {
+      "name": "SpecialFunctions",
+      "tree": "d1a08b3cb5d1470a2b6dc98ba644f1436d5a740f",
+      "sha256": "050c681e0ea054827f703fce883acc48d32286c80a06e5063d8348c6f72406c4",
+      "uuid": "276daf66-3868-5448-9aa4-cd146d93841b",
+      "version": "2.9.2"
+    },
+    {
+      "name": "StaticArrays",
+      "tree": "4e12d46deb7ac062b990724f37256e1561e2173d",
+      "sha256": "bfa8cb38989f68d515e86ef937b8338624d373c5993fe8869d1218cb29c225b6",
+      "uuid": "90137ffa-7385-5640-81b9-e52037218182",
+      "version": "1.9.27"
+    },
+    {
+      "name": "StaticArraysCore",
+      "tree": "bf7e2d0d9ed9ac2a652fd598c0f784910cc759f2",
+      "sha256": "0cc8885d5e45f342b1ea52cab7f2aadaccb5909780f56cd718b32d096c6eb688",
+      "uuid": "1e83bf80-4336-4d27-bf5d-d5a4f845583c",
+      "version": "1.4.5"
+    },
+    {
+      "name": "StatsAPI",
+      "tree": "178ed29fd5b2a2cfc3bd31c13375ae925623ff36",
+      "sha256": "7f28ab9452c5a3fb4d3b04b148b5781828b71d0b16bb22c8ea4bd23abae1b2dc",
+      "uuid": "82ae8749-77ed-4fe6-ae5f-f523153014b0",
+      "version": "1.8.0"
+    },
+    {
+      "name": "StatsBase",
+      "tree": "85faad09701372d7cbd37f3d1acdc06986d495dc",
+      "sha256": "c4b69680baecb3a2c02cae6a2c7a05478d398851af2c8d114faa3fb9a56808db",
+      "uuid": "2913bbd2-ae8a-5f71-8c99-4fb6c76f3a91",
+      "version": "0.34.14"
+    },
+    {
+      "name": "StatsFuns",
+      "tree": "8e2409a154c54afbd3d1a0c1da97d5e7e4397f26",
+      "sha256": "ddb0548c46fb8923e08f6f11eecaa0eb5b55030dbf7b4a7200beba6258893cfa",
+      "uuid": "4c63d2b9-4356-54db-8cca-17b64c39e42c",
+      "version": "2.3.1"
+    },
+    {
+      "name": "StringManipulation",
+      "tree": "9e3a02d73a8f0a9be04e677dbef758aab40f8bea",
+      "sha256": "b02fa8521d412be0af13f2fe7908b08046092c40d1520466c188848893ac97b8",
+      "uuid": "892a3eda-7b42-436c-8928-eab12a02cf0e",
+      "version": "0.6.1"
+    },
+    {
+      "name": "StyledStrings",
+      "tree": "711c9650010c95814911c2005ea04e70e70e65ed",
+      "sha256": "b134890d556f343ff433979f2beb7fa6f61f294d242d8cc603704fd22ab06cae",
+      "uuid": "f489334b-da3d-4c2e-b8f0-e476e12c162b",
+      "version": "1.0.3"
+    },
+    {
+      "name": "TableTraits",
+      "tree": "c06b2f539df1c6efa794486abfb6ed2022561a39",
+      "sha256": "ca95eda383f00444d576fb7fc83e1e67a50ac0ab8efb3a56c62a8b0c7cfaee73",
+      "uuid": "3783bdb8-4a98-5b6b-af9a-565f29a5fe9c",
+      "version": "1.0.1"
+    },
+    {
+      "name": "Tables",
+      "tree": "a94d9bdda1b7bed0046cea645639ab3f62196fac",
+      "sha256": "c6ea199e2759cd2667ebc87cb84198bac90fc3de9f4fa1671d90da7ee50bfbae",
+      "uuid": "bd369af6-aec1-5ad0-b16a-f7cc5008161c",
+      "version": "1.14.0"
+    },
+    {
+      "name": "TranscodingStreams",
+      "tree": "0c45878dcfdcfa8480052b6ab162cdd138781742",
+      "sha256": "92bd63b47b79094f68270d04c8c834a7ba67ee4bde291bdb8f0da3e38e3cafcd",
+      "uuid": "3bb67fe8-82b1-5028-8e26-92a6c54297fa",
+      "version": "0.11.3"
+    },
+    {
+      "name": "Unrolled",
+      "tree": "6cc9d682755680e0f0be87c56392b7651efc2c7b",
+      "sha256": "c71daa6126e3c3f2b272d0783a012ca2a90618603265af8f9957d8bf9cb4593c",
+      "uuid": "9602ed7d-8fef-5bc8-8597-8f21381861e8",
+      "version": "0.1.5"
+    },
+    {
+      "name": "WeakRefStrings",
+      "tree": "0716e01c3b40413de5dedbc9c5c69f27cddfddfc",
+      "sha256": "cc56b1551b6f77c911f53d8ba628298b65b2ed5fba13f796ca5078b092a982c3",
+      "uuid": "ea10d353-3f73-51f8-a26c-33c1cb351aa5",
+      "version": "1.4.3"
+    },
+    {
+      "name": "WeightVectors",
+      "tree": "7eb0adbf94ffa82dd00bccc3325e10df89c3d0dc",
+      "sha256": "5e1f99d987d3febc8d526dfd5c6715238de89e4568330fcaf435a735108345ba",
+      "uuid": "02edb123-fbf3-4025-abe6-bed5b7376cdf",
+      "version": "0.1.1"
+    },
+    {
+      "name": "WoodburyMatrices",
+      "tree": "248a7031b3da79a127f14e5dc5f417e26f9f6db7",
+      "sha256": "38cb98d4fd99d3ad020aef72f718cdc6d28b22323d45731cf1e1a8dc0bc61b3f",
+      "uuid": "efce3f68-66dc-5838-9240-27a6d6f5f9b6",
+      "version": "1.1.0"
+    },
+    {
+      "name": "WorkerUtilities",
+      "tree": "cd1659ba0d57b71a464a29e64dbc67cfe83d54e7",
+      "sha256": "57adb23084b0091b906dc6877c027b829730fefee7251212311722020dc488f0",
+      "uuid": "76eceee3-57b5-4d4a-8e66-0e911cebbf60",
+      "version": "1.6.1"
+    },
+    {
+      "name": "Zstd_jll",
+      "tree": "d8ddbe9d8bcde5bde9aa55c26020e6f53683fba6",
+      "sha256": "924a79d67a9bead885b827a88deb46f64d26199ca60ce25dee9c5a3760aeaa51",
+      "uuid": "3161d3a3-bdf6-5164-811a-617609db77b4",
+      "version": "1.6.0+1"
+    }
+  ],
+  "artifacts": [
+    {
+      "name": "OpenSpecFun_binary",
+      "tree": "09b351e89a85e07e957194a647765403d4ee1bcb",
+      "sha256": "c1bc5b5812aefad870dce14503e887936ceca8d45f3af6f8c19f7043ed90153f"
+    },
+    {
+      "name": "Rmath_binary",
+      "tree": "32a70768bc7028e4079c6a4e04fcdcc721f12526",
+      "sha256": "c5ba96093962a16001c399df64c6363e0ab6d45dd2eb3b14d771e3d38a18efbd"
+    },
+    {
+      "name": "Zstd_binary",
+      "tree": "f0da2b1934a98123dfa290a8e72c902148f23f6f",
+      "sha256": "0f49a9d044a5789ec246575a3dd138719e6e9822c37e7350a0dde36a4d706dd1"
+    },
+    {
+      "name": "DuckDB_binary",
+      "tree": "e0dd8e8d3eb166a31adcb2365c96e1802b1375c0",
+      "sha256": "3cd72d1ffb14c1c47a1c6155fd11c4e5487342c7fa367a373ee7e6738a8e712f",
+      "url": "https://github.com/JuliaBinaryWrappers/DuckDB_jll.jl/releases/download/DuckDB-v1.5.6+0/DuckDB.v1.5.6.x86_64-linux-gnu-cxx11.tar.gz"
+    }
+  ],
+  "calibration": {
+    "FR": "a70364feddddc3e0e1e242657f89d6e4ca1668581e518c7aa85225e1a4dd4e9b",
+    "IT": "ad637ada0095d9e3a20106818e39806b8a13dac963ff557761302671fbb4d37b"
+  },
+  "calibrate_beforeit": "8d0166fb0355f8a786354ddc691ed21bead801e3b661d9d16f8419d767fe3784"
+}
