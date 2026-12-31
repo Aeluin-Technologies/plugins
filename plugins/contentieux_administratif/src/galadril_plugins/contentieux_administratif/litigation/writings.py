@@ -189,6 +189,8 @@ def render_filing(
         ]
     else:
         parts.extend(_brief_header(filing))
+        if filing.subject:
+            parts.append(rf"\ObjetActe{{{_literal(filing.subject)}}}")
         body = [_literal(filing.body, paragraphs=True)]
     if filing.exhibit_ids:
         parts.extend(_inventory(dossier, filing))

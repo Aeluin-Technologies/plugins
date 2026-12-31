@@ -166,6 +166,81 @@ class ResearchScope(unittest.IsolatedAsyncioTestCase):
             [s.evidence for s in research], [()] * 4 + [(0,)] * 4
         )
 
+    async def test_decision_identity_does_not_follow_first_homonymous_docket(
+        self,
+    ) -> None:
+        first, second = "CETATEXT000000000123", "CETATEXT000000000124"
+        common: dict[str, JsonValue] = {
+            "num": "101",
+            "juridiction": "Conseil d’État",
+            "texte": "Texte intégral",
+        }
+        wrong = consultation(first, common | {"dateTexte": "2021-01-02"})
+        exact = consultation(
+            second,
+            common
+            | {
+                "dateTexte": "2000-01-01",
+                "formation": "Assemblée",
+                "nomUsuel": "Atelier",
+            },
+        )
+        async with httpx.AsyncClient() as client:
+            ctx = RunContext[Dependencies](
+                deps=Session(client, None), model=TestModel(), usage=RunUsage()
+            )
+            tools = piste_tools.research_tools()
+            available = await tools.get_tools(ctx)
+            name = "search_official_law"
+            leads = {
+                "data": {"results": [{"id": first}, {"id": second}]},
+                "official_version": "untrusted",
+            }
+            with (
+                patch.dict(os.environ, GALADRIL_E2E_QUALIFICATION="draft"),
+                patch.object(piste_tools, "_retain_public_version") as retain,
+                patch.object(
+                    piste_tools,
+                    "delegated_call",
+                    side_effect=[
+                        leads.copy(),
+                        wrong,
+                        exact,
+                        leads.copy(),
+                        wrong,
+                        exact,
+                    ],
+                ),
+            ):
+                for day in (date(2000, 1, 1), date(2001, 1, 1)):
+                    result = TypeAdapter(dict[str, JsonValue]).validate_python(
+                        await tools.call_tool(
+                            name,
+                            {
+                                "query": "101",
+                                "decision_date": day,
+                                "decision_number": "101",
+                            },
+                            ctx,
+                            available[name],
+                        )
+                    )
+                    if day.year == 2000:
+                        value = result.get("official_version")
+                        assert isinstance(value, dict)
+                        self.assertEqual(value["identifier"], second)
+                        self.assertEqual(
+                            value["label"],
+                            "CE, Ass., 1er janvier 2000, Atelier, n° 101",
+                        )
+                    else:
+                        self.assertNotIn("official_version", result)
+                        self.assertNotIn("official_excerpt", result)
+                        self.assertEqual(
+                            result["identity_status"], "no_exact_match"
+                        )
+                retain.assert_called_once()
+
     def test_digest_alone_cannot_validate_an_incomplete_version(self) -> None:
         article = "LEGIARTI000000000123"
         base: dict[str, JsonValue] = {

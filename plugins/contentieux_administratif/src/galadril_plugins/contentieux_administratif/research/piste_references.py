@@ -190,11 +190,13 @@ def lead_ids(result: dict[str, JsonValue]) -> tuple[str, ...]:
 
 
 _CODES = {
+    "LEGITEXT000031366350": "CRPA",
     "LEGITEXT000006070933": "CJA",
     "LEGITEXT000006070633": "CGCT",
     "LEGITEXT000006070299": "CG3P",
 }
 _TITLES = {
+    "code des relations entre le public et l'administration": "CRPA",
     "code de justice administrative": "CJA",
     "code général des collectivités territoriales": "CGCT",
     "code général de la propriété des personnes publiques": "CG3P",
@@ -215,7 +217,7 @@ def _statute_label(article: dict[str, JsonValue], number: str) -> str:
     name = " ".join(title.split()) if isinstance(title, str) else ""
     short = _CODES.get(cid, "") if isinstance(cid, str) else ""
     if name:
-        listed = _TITLES.get(name.casefold())
+        listed = _TITLES.get(name.replace("’", "'").casefold())
         if short and listed != short:
             raise ValueError("Inconsistent official code")
         short = listed or name
@@ -224,7 +226,21 @@ def _statute_label(article: dict[str, JsonValue], number: str) -> str:
     return f"art. {article_number}{suffix}"
 
 
-def _case_label(court: str, day: date, number: str) -> str:
+def _caption(raw: dict[str, JsonValue], *keys: str) -> str:
+    for key in keys:
+        value = raw.get(key)
+        if (
+            isinstance(value, str)
+            and re.fullmatch(r"[\w'’ .,\-()°]{1,100}", value)
+            and value.strip()
+        ):
+            return " ".join(value.split())
+    return ""
+
+
+def _case_label(
+    court: str, day: date, number: str, raw: dict[str, JsonValue]
+) -> str:
     """Keep the supplied court and docket, with no inferred formation or nickname."""
     normalized = court.strip().replace("’", "'").casefold()
     if normalized in {"conseil d'etat", "conseil d'état"}:
@@ -232,8 +248,26 @@ def _case_label(court: str, day: date, number: str) -> str:
     elif normalized.startswith("caa de "):
         court = "CAA " + court[7:].title()
     ordinal = "1er" if day.day == 1 else str(day.day)
-    return (
-        f"{court}, {ordinal} {_MONTHS[day.month - 1]} {day.year}, n° {number}"
+    formation = _caption(raw, "formation", "formationJuridiction")
+    if court == "CE":
+        formation = {
+            "assemblée": "Ass.",
+            "assemblée du contentieux": "Ass.",
+            "section": "Sect.",
+            "section du contentieux": "Sect.",
+        }.get(formation.casefold(), formation)
+    name = _caption(raw, "nomUsuel", "nomAffaire")
+    return ", ".join(
+        filter(
+            None,
+            (
+                court,
+                formation,
+                f"{ordinal} {_MONTHS[day.month - 1]} {day.year}",
+                name,
+                f"n° {number}",
+            ),
+        )
     )
 
 
@@ -281,7 +315,7 @@ def official_version(record: dict[str, JsonValue]) -> OfficialVersion | None:
         court = raw.get("juridiction")
         if not isinstance(court, str) or not court.strip():
             return None
-        label = _case_label(court, start, number)
+        label = _case_label(court, start, number, raw)
     try:
         return OfficialVersion(
             identifier=key, label=" ".join(label.split()), start=start, end=end

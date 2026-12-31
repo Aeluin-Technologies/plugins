@@ -4,28 +4,23 @@ Rédige selon [raisonnement.md](../core/raisonnement.md), l'office du juge et la
 
 ## Plan
 
-Vérifie pour chaque acte sa nature, date et objet, son auteur, sa qualité et le résultat demandé. Contrôle la représentation de chaque partie, même sans avocat, et les exigences applicables de l’article R. 411-1 du code de justice administrative dans sa version utile. Identifie une seule fois les parties, l’acte, l’objet et la juridiction. Le modèle fournit les mentions formelles et la formule introductive.
+Contrôle nature, date et objet de chaque acte, juridiction, auteur, mandat, nom, domicile ou siège et représentation de chaque partie, même sans avocat (R. 411-1 CJA). Signale les lacunes. OBJET résume le but de cet envoi sans répéter le titre, l’acte contesté ni les conclusions.
 
-Dès les premières lignes utiles, indique ce que demande la partie défendue et la raison décisive. Ne retiens que les faits et étapes de procédure nécessaires, en ordre chronologique si utile, sans dissimuler les faits défavorables. Réserve les moyens à la discussion. Traite les questions préalables pertinentes puis regroupe les moyens par chef de conclusions et, si utile, par cause juridique. Évite les subdivisions superflues.
+## Faits et procédure
+
+À partir de la chronologie, raconte comment est né puis a évolué le différend. Relie démarche, réponse et conséquence. Regroupe les événements liés, varie les départs de phrase. Date ce qui importe. Distingue faits établis, allégations et contestations sans plaider. N’omets pas les faits défavorables. Localise les pièces décisives par partie, numéro et page au fil du récit et de la discussion.
 
 ## Défense et réplique
 
-En défense, précise quelles conclusions tu combats et pourquoi. Après les objections préalables, réponds au fond à chaque moyen. En réplique ou en duplique, cible ce qui reste en débat, sans réécrire les mémoires précédents.
+En privé, examine tous les risques. Si la position paraît intenable, évalue selon les pouvoirs, délais et mandat les possibilités de retrait, régularisation ou accord. En défense, combats les moyens et conclusions adverses dans l’intérêt de la partie défendue. N’expose un risque non invoqué que pour une raison procédurale ou stratégique vérifiée. Reste loyal, respecte les obligations de communication.
 
-Pour chaque point, localise l’argument adverse (mémoire, page). Réfute sa prémisse décisive ou la conséquence qu’en tire l’adversaire par une règle ou une pièce précise. Évite de résumer sa thèse. Limite toute concession au point établi et précise aussitôt son incidence réelle sur la demande. Si aucune réfutation ne tient, signale la difficulté en interne, sans inventer de contestation.
-
-Examine en interne les risques et objections prévisibles. N’offre pas à l’adversaire de moyens qu’il n’a pas soulevés. Confronte le projet à toutes les écritures. Préserve les réponses utiles et fais confirmer tout abandon. Si une récapitulation est demandée au titre de l’article R. 611-8-1, reprends intégralement les conclusions et moyens maintenus.
+Localise l’argument adverse par mémoire et page. Réponds à la prémisse décisive ou à sa conséquence. En réplique ou en duplique, confronte les nouveaux arguments et pièces aux appréciations enregistrées. Réexamine ce qui change. Justifie en interne chaque maintien, reformulation, nouveauté recevable ou abandon confirmé. Évite les redites sauf récapitulation au titre de R. 611-8-1, qui exige de reprendre toutes les conclusions et moyens maintenus.
 
 ## Démonstration
 
-Écris sobrement. Un paragraphe par étape utile. Nomme l’auteur et l’effet exact de chaque acte.
+Annonce le résultat demandé et sa raison décisive. Traite les questions préalables, puis ordonne les moyens par chef de conclusions. Titre chaque moyen par l’enjeu. Change de paragraphe lorsque le raisonnement progresse, sans canevas imposé. Explique la règle et ses limites, qualifie les faits. Limite toute concession au point établi, distingue ce qu’il ne démontre pas et tire-en la conséquence dans les limites de l’office du juge.
 
-1. Qualifie le grief dans un titre qui indique l’erreur ou la raison de l’écarter.
-2. Dégage le critère décisif du texte et des motifs vérifiés. Cite la référence à l’appui de la proposition.
-3. Applique chaque condition aux faits. Distingue affirmation et preuve. Cite chaque pièce par son numéro vérifié au bordereau et localise les passages décisifs.
-4. Réponds à l’objection sérieuse là où elle porte. Relie le résultat à la conclusion soutenue dans les limites de l’office du juge.
-
-Exemple si la pièce le confirme. « L’avis établit la date d’expédition. Il ne prouve pas celle de la remise. » Précise quel événement commande le délai et pourquoi. Instruis la date manquante.
+Place le texte applicable et les motifs vérifiés de principe ou topiques au soutien de la proposition précise. Exemple si la pièce le confirme. « L’avis établit la date d’expédition. Il ne prouve pas celle de la remise. » Précise laquelle commande le délai et pourquoi. Instruis la date manquante.
 
 ## Adapter le plan
 

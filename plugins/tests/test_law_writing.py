@@ -1,0 +1,174 @@
+"""Preserve private argument reviews and concise public filings across revisions."""
+
+import unittest
+
+from galadril_plugins.law.strategy import (
+    Assessment,
+    Objection,
+    Prior,
+    SelectionReview,
+)
+from galadril_plugins.law.writing import FilingText, Ground, Passage
+
+
+def ground(text: str) -> Ground:
+    return Ground(heading="Accès à la salle", paragraphs=(Passage(text=text),))
+
+
+class ReviewTest(unittest.TestCase):
+    def test_preserve_unchanged_points_without_reprinting_in_a_reply(
+        self,
+    ) -> None:
+        previous = Prior(
+            key="old", ground=ground("Premier développement."), revision=3
+        )
+        response = ground("Le nouvel horaire demeure insuffisant.")
+        hidden = Assessment(
+            key="risk",
+            change="initial",
+            use="internal",
+            reason="Faiblesse non invoquée. Étudier un nouvel examen.",
+        )
+        keep = Assessment(
+            key="old",
+            change="maintain",
+            use="support",
+            reason="Aucune prémisse touchée.",
+            revision=3,
+        )
+        reply = Assessment(
+            key="later",
+            change="initial",
+            use="answer",
+            reason="Horaire modifié.",
+            objection=Objection(filing="brief", page=4),
+            ground=response,
+        )
+        proposal = SelectionReview(assessments=(hidden, keep, reply))
+        public = proposal.select((previous,), {"brief": 4}, recapitulate=False)
+        self.assertEqual(public.grounds, (response,))
+        self.assertNotIn("Faiblesse", public.encode())
+        self.assertEqual(FilingText.decode(public.encode()), public)
+        self.assertEqual(
+            proposal.select(
+                (previous,), {"brief": 4}, recapitulate=True
+            ).grounds,
+            (previous.ground, response),
+        )
+        self.assertIn(
+            "Faiblesse", proposal.private_positions()[0]["counterargument"]
+        )
+        for earlier, served in (
+            ((), {"brief": 4}),
+            ((previous,), {}),
+            ((previous,), {"brief": 3}),
+        ):
+            with self.assertRaises(ValueError):
+                proposal.select(earlier, served, recapitulate=False)
+        with self.assertRaises(ValueError):
+            proposal.select(
+                (previous.model_copy(update={"revision": 4}),),
+                {"brief": 4},
+                recapitulate=False,
+            )
+
+    def test_confidential_concession_never_becomes_a_public_answer(
+        self,
+    ) -> None:
+        for use in ("answer", "internal"):
+            with self.assertRaises(ValueError):
+                Assessment(
+                    key="risk",
+                    change="initial",
+                    use=use,
+                    reason="Vérifier",
+                    ground=ground("Grief jamais soulevé."),
+                )
+        for change in ("withdraw", "new", "reformulate"):
+            with self.assertRaises(ValueError):
+                Assessment(
+                    key="a",
+                    change=change,
+                    use="support",
+                    reason="Vérifier",
+                    ground=ground("Assertion."),
+                )
+        with self.assertRaises(ValueError):
+            SelectionReview(
+                assessments=(
+                    Assessment(
+                        key="other",
+                        change="initial",
+                        use="support",
+                        reason="Utile",
+                        ground=ground("Réponse."),
+                    ),
+                )
+            ).select(
+                (Prior(key="old", ground=ground("Ancien."), revision=1),),
+                {},
+                recapitulate=False,
+            )
+
+    def test_withdrawal_and_defence_support_require_positive_choices(
+        self,
+    ) -> None:
+        before = Prior(key="old", ground=ground("Projet."), revision=2)
+        drop = Assessment(
+            key="old",
+            change="withdraw",
+            use="internal",
+            reason="Preuve contraire.",
+            procedure="Après accord.",
+            revision=2,
+        )
+        support = Assessment(
+            key="law",
+            change="new",
+            use="support",
+            reason="Argument utile.",
+            procedure="Recevabilité vérifiée.",
+            ground=Ground(
+                heading="Portée",
+                new=True,
+                paragraphs=(Passage(text="Discussion."),),
+            ),
+        )
+        proposal = SelectionReview(assessments=(drop, support))
+        with self.assertRaises(ValueError):
+            proposal.select((before,), {}, recapitulate=False)
+        with self.assertRaises(ValueError):
+            proposal.select(
+                (before,),
+                {},
+                recapitulate=False,
+                confirmed_withdrawals=frozenset({"old"}),
+                approved_support=frozenset(),
+            )
+        chosen = proposal.select(
+            (before,),
+            {},
+            recapitulate=False,
+            confirmed_withdrawals=frozenset({"old"}),
+            approved_support=frozenset({"law"}),
+        )
+        self.assertEqual(chosen.grounds, (support.ground,))
+
+    def test_no_lost_or_injected_anchor_and_no_framework_code(self) -> None:
+        for text in (
+            "Vague [a1].",
+            "||A|123||",
+            "[moyen]Texte",
+            r"\input{other}",
+            "Texte\n\nsuite",
+        ):
+            with self.assertRaises(ValueError):
+                Passage(text=text)
+        with self.assertRaises(ValueError):
+            Passage(text="Sans appui.", authorities=("CETATEXT000000000123",))
+        with self.assertRaises(ValueError):
+            FilingText.decode('{"format":"law.prose/1","private":"secret"}')
+
+
+if __name__ == "__main__":
+    unittest.main()

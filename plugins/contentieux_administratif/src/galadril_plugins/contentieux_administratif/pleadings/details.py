@@ -205,13 +205,20 @@ def challenged(acts: tuple[Instance, ...], procedure: str) -> str:
         if on:
             day = _date(on)
             if not _has_date(title, day):
-                title += day.strftime(" du %d/%m/%Y")
+                title += f" du {written_date(day)}"
         labels.append(title)
     return ". ".join(labels)
 
 
-def subject_line(title: str, acts: tuple[Instance, ...], procedure: str) -> str:
+def subject_line(
+    title: str,
+    acts: tuple[Instance, ...],
+    procedure: str,
+    kind: str = "requete",
+) -> str:
     """Complete an existing subject without appending another copy of a dated act."""
+    if kind != "requete":
+        return title
     missing: list[str] = []
     for act in acts:
         name = text(act, "title")
@@ -219,7 +226,7 @@ def subject_line(title: str, acts: tuple[Instance, ...], procedure: str) -> str:
         if name.casefold() not in title.casefold():
             missing.append(challenged((act,), procedure))
         elif on and not _has_date(title, _date(on)):
-            title += f" (acte du {_written_date(_date(on))})"
+            title += f" (acte du {written_date(_date(on))})"
     return " — ".join((title, *missing))
 
 
@@ -290,43 +297,27 @@ _MONTHS = (
 )
 
 
-def _written_date(day: date) -> str:
-    return f"{day.day} {_MONTHS[day.month - 1]} {day.year}"
+def written_date(day: date) -> str:
+    """Use the civil date rather than a numeric technical serialization."""
+    ordinal = "1er" if day.day == 1 else str(day.day)
+    return f"{ordinal} {_MONTHS[day.month - 1]} {day.year}"
 
 
 def _has_date(value: str, day: date) -> bool:
     return any(
         re.search(r"(?<!\d)" + re.escape(label) + r"(?!\d)", value.casefold())
         for label in (
-            _written_date(day),
+            written_date(day),
             day.strftime("%d/%m/%Y"),
             day.isoformat(),
         )
     )
 
 
-def _sentence(description: str, day: date) -> str:
-    if _has_date(description, day):
-        return description
-    month = _MONTHS[day.month - 1]
-    ordinal = "(?:1er|1)" if day.day == 1 else str(day.day)
-    short = rf"(?<!\w)0?{ordinal}\s+{month}\b"
-    if re.search(
-        short + rf"(?!\s+(?!{day.year}\b)\d{{4}}\b)", description, re.I
-    ):
-        return description
-    if re.match(
-        r"^(?:(?:Les?|La|Une?|Des|Ce|Cette|Ces|Au|Du|En|Il|Elle|Réuni(?:e)?s?|Par|Après|Avant|À|Sur|Saisi(?:e)?s?)\b|[LD][’'])",
-        description,
-    ):
-        description = description[:1].lower() + description[1:]
-    return f"Le {_written_date(day)}, {description}"
-
-
 def chronology(
     entries: tuple[Instance, ...], exhibits: tuple[Instance, ...]
 ) -> str:
-    """Bind the first cited filed original to each dated paragraph, without inferring facts."""
+    """Preserve legacy statements verbatim. Their dates control order only."""
     numbers: dict[str, str] = {}
     for exhibit in exhibits:
         for document in exhibit.body.documents:
@@ -342,7 +333,7 @@ def chronology(
             row.instance_id,
         ),
     ):
-        day = _date(text(entry, "occurred_on"))
+        _date(text(entry, "occurred_on"))
         description = text(entry, "description")
         if not entry.body.documents:
             raise ValueError("Missing timeline evidence")
@@ -350,12 +341,19 @@ def chronology(
             (numbers[key] for key in entry.body.documents if key in numbers),
             "0",
         )
-        paragraphs.append(f"{source}|{_sentence(description, day)}")
+        if re.search(r"[|\r\n]|\[piece:", description) or _AUTHORITY.search(
+            description
+        ):
+            raise ValueError("Reserved chronology control")
+        paragraphs.append(f"{source}|{description}")
     return "\n\n".join(paragraphs)
 
 
 async def _citations(
-    evidence: Evidence, note: Instance, signed_on: date
+    evidence: Evidence,
+    note: Instance,
+    signed_on: date,
+    pinpoints: set[tuple[str, str, str]],
 ) -> set[str]:
     verified = _date(text(note, "verified_on"))
     applicable = _date(text(note, "applicable_on"))
@@ -372,6 +370,13 @@ async def _citations(
         await evidence.entity(role(link, "jurisdiction"), "LegalOrder")
         if _date(text(citation, "assessed_on")) > signed_on:
             raise ValueError("Unreviewed citation on signature date")
+        pinpoints.add(
+            (
+                text(note, "source_id"),
+                text(citation, "citation"),
+                text(citation, "locator"),
+            )
+        )
         citations.add(
             f"{text(citation, 'citation')}, {text(citation, 'locator')} — {source}"
         )
@@ -385,6 +390,7 @@ async def references(
     proceeding: str,
     signed_on: date,
     labels: dict[str, str],
+    pinpoints: set[tuple[str, str, str]],
 ) -> str:
     """Collect verified source identifiers for the selected positions, never the analyst's notes."""
     citations: set[str] = set()
@@ -397,7 +403,9 @@ async def references(
             proceeding=proceeding,
         )
         for note in notes:
-            citations.update(await _citations(evidence, note, signed_on))
+            citations.update(
+                await _citations(evidence, note, signed_on, pinpoints)
+            )
             version, separator, label = text(note, "source_version").partition(
                 " | "
             )
@@ -491,5 +499,7 @@ def print_paragraphs(
         "|".join([_LOCATOR.pattern, r"«[^«»|\n]+»", *map(re.escape, mapped)])
     )
     return "\n\n".join(
-        pair.sub(paired, compose(row)) for row in value.split("\n\n")
+        pair.sub(paired, compose(row))
+        for row in re.split(r"\n+", value)
+        if row.strip()
     )

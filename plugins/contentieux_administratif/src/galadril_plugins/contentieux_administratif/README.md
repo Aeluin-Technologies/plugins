@@ -310,7 +310,28 @@ cette dépendance.
 
 ### Contrôle des écritures projetées
 
-Le corps de Filing reste littéral. Les notes anciennes restent lisibles. Dans
+Pour une nouvelle écriture, le rédacteur remet une \`Submission\`. L’objet
+de cette production est enregistré dans \`law.core::Filing.title\`, sa nature
+dans \`kind\`. L’acte attaqué reste distinct dans \`ContestedAct\`. Le champ
+\`subject\` d’un autre module ne fait pas partie de cette génération de
+\`law.core\`. La classe ne synthétise ni ouverture ni exposé à partir du titre.
+
+Le client remet séparément à \`record_draft\` son \`Dossier\` autorisé et les
+pages des mémoires effectivement communiqués. Il vérifie demandes, positions
+antérieures, révisions et initiatives utiles. Les positions confidentielles
+sont liées sans rôle filing. Seuls les choix publics entrent dans le corps
+littéral versionné \`law.prose/1\`. Une nouvelle publication exige de relire
+le graphe. Ce contrat ne signe, ne transmet et ne dépose rien.
+
+Chaque paragraphe factuel relie ses événements aux documents cités.
+Les renvois [p1] et [a1] sont locaux au paragraphe. Une pièce antérieure
+conserve son auteur et son numéro. Après lecture des originaux, le client
+fournit les empreintes, nombres de pages et dates de communication via
+\`Selection.exhibit_checks\`. Le modèle ne certifie pas ces valeurs. Aucun
+renvoi ne confère de droit supplémentaire. Vérifier également l’exactitude
+des affirmations et des extraits lors de la relecture.
+
+Les notes anciennes restent lisibles. Dans
 les nouvelles notes officielles, source_version contient la date de version
 ISO suivie de « | » et du libellé attesté. La projection ne reconnaît que les
 libellés des notes reliées aux positions et relues pour cette écriture. Un

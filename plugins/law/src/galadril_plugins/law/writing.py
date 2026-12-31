@@ -1,0 +1,139 @@
+"""Versioned, court-facing prose for law.core 0.8 Filing.body.
+
+Keep a litigation review outside this value. References are ordinal within one
+paragraph and bind to authorized records before any template can consume them.
+"""
+
+import re
+from typing import Annotated, Literal
+
+from galadril_plugin_sdk.instances import InstanceId
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_validator,
+)
+
+AuthorityId = Annotated[
+    str, Field(pattern=r"^(?:LEGIARTI|CETATEXT|JURITEXT)[0-9]{12}$")
+]
+ANCHOR = re.compile(r"\[([pa])([1-9][0-9]*)\]")
+
+
+class Record(BaseModel):
+    """Literal, closed records. Validation errors must not echo matter data."""
+
+    model_config = ConfigDict(
+        extra="forbid", frozen=True, strict=True, hide_input_in_errors=True
+    )
+
+
+def literal(value: str) -> str:
+    """Reject structural delimiters. Never treat a literal as a trusted command."""
+    if (
+        not value.strip()
+        or not value.replace("\u00a0", " ").replace("\u202f", " ").isprintable()
+        or re.search(r"[\[\]\\|]|(?:LEGIARTI|CETATEXT|JURITEXT)\d+", value)
+    ):
+        raise ValueError("Invalid literal paragraph")
+    return value
+
+
+class Page(Record):
+    """A page in the current inventory or in an earlier verified filing."""
+
+    exhibit: InstanceId
+    page: int = Field(ge=1, le=99999)
+    filing: InstanceId | None = None
+
+
+class Passage(Record):
+    """One unit of reasoning. No fixed sequence of rhetorical moves is imposed."""
+
+    text: str
+    pages: tuple[Page, ...] = ()
+    authorities: tuple[AuthorityId, ...] = ()
+    locators: tuple[
+        Annotated[
+            str,
+            Field(
+                pattern=r"^(?:(?:pts?\.?|§) [1-9][0-9]{0,3}(?:(?:, | et | à )[1-9][0-9]{0,3})*)?$"
+            ),
+        ],
+        ...,
+    ] = ()
+
+    @model_validator(mode="after")
+    def placements(self) -> "Passage":
+        literal(ANCHOR.sub("", self.text))
+        if self.locators and len(self.locators) != len(self.authorities):
+            raise ValueError("Unbound pinpoint")
+        if any(ANCHOR.search(q[0]) for q in re.finditer("«[^»]+»", self.text)):
+            raise ValueError("References cannot be inside a quotation")
+        for kind, sources in (("p", self.pages), ("a", self.authorities)):
+            indices = {
+                int(m[2]) for m in ANCHOR.finditer(self.text) if m[1] == kind
+            }
+            if indices != set(range(1, len(sources) + 1)) or len(
+                set(sources)
+            ) != len(sources):
+                raise ValueError("Missing or orphaned reference")
+        return self
+
+
+class Narrative(Passage):
+    """A factual paragraph can cite several events and omit irrelevant dates."""
+
+    events: tuple[InstanceId, ...] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def provenance(self) -> "Narrative":
+        if (
+            self.authorities
+            or not self.pages
+            or len(set(self.events)) != len(self.events)
+        ):
+            raise ValueError(
+                "Missing narrative evidence or legal argument in facts"
+            )
+        return self
+
+
+class Ground(Record):
+    """An approved public point. The original pleadings remain separate."""
+
+    heading: str
+    paragraphs: tuple[Passage, ...] = Field(min_length=1)
+    new: bool = False
+
+    @field_validator("heading")
+    @classmethod
+    def title(cls, value: str) -> str:
+        return literal(value)
+
+
+class FilingText(Record):
+    """Persist only authored prose, never private instructions or rejected points."""
+
+    format: Literal["law.prose/1"] = "law.prose/1"
+    narrative: tuple[Narrative, ...] = ()
+    grounds: tuple[Ground, ...] = Field(min_length=1)
+
+    def encode(self) -> str:
+        """Fit the existing literal field without truncating any paragraph."""
+        data = self.model_dump_json(exclude_none=True)
+        if len(data.encode()) > 32768:
+            raise ValueError("Filing exceeds the GOL field size")
+        return data
+
+    @classmethod
+    def decode(cls, value: str) -> "FilingText | None":
+        """Legacy prose remains readable. Never print a malformed structured envelope."""
+        if not value.lstrip().startswith("{"):
+            return None
+        parsed = cls.model_validate_json(value)
+        if parsed.encode() != value:
+            raise ValueError("Noncanonical filing")
+        return parsed

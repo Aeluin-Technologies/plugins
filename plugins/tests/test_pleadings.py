@@ -186,6 +186,51 @@ class Records:
         )[: query.limit]
 
 
+class MemoryWriter:
+    """Serialize each returned record before the independent projection reads it."""
+
+    def __init__(self, store: Records) -> None:
+        self.store = store
+        self.sequence = 100
+
+    def append(self, row: Instance) -> Instance:
+        self.store.rows[row.instance_id] = Instance.model_validate_json(
+            row.model_dump_json()
+        )
+        self.sequence += 1
+        return row
+
+    async def entity(
+        self,
+        symbol: str,
+        *,
+        documents: tuple[str, ...] = (),
+        **fields: JsonValue,
+    ) -> Instance:
+        if documents:
+            raise ValueError("Unexpected original")
+        return self.append(record(self.sequence, symbol, None, **fields))
+
+    async def link(
+        self, symbol: str, **roles: Instance | tuple[Instance, ...]
+    ) -> None:
+        self.append(
+            record(
+                self.sequence,
+                symbol,
+                {
+                    key: tuple(
+                        row.instance_id
+                        for row in (
+                            value if isinstance(value, tuple) else (value,)
+                        )
+                    )
+                    for key, value in roles.items()
+                },
+            )
+        )
+
+
 class PleadingsTest(unittest.IsolatedAsyncioTestCase):
     def setUp(self) -> None:
         self.store = Records()
@@ -534,6 +579,356 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
                 await prepare_pleading(self.store, self.selection)
             self.assertNotIn(invalid, str(failure.exception))
 
+    async def test_filing_purpose_is_not_the_proceeding_or_brief_type(
+        self,
+    ) -> None:
+        for kind, purpose in (
+            ("replique", "Observations sur les nouvelles pièces"),
+            ("complementaire", "Production du procès-verbal"),
+            ("observations", "Observations sur la mesure d’instruction"),
+        ):
+            self.store.rows[uid(3)] = record(
+                3,
+                "Filing",
+                title=purpose,
+                kind=kind,
+                revision_number="1",
+                body="Débat.",
+            )
+            draft = await prepare_pleading(self.store, self.selection)
+            self.assertEqual(draft.variables["subject"], purpose)
+            self.assertEqual(draft.variables["brief"], kind)
+            self.assertEqual(
+                draft.variables["contested"], "Arrêté fictif du 3 janvier 2026"
+            )
+            self.assertEqual(
+                draft.variables["document_date"], "10 janvier 2026"
+            )
+            with self.assertRaisesRegex(ValueError, "postal_address"):
+                await reviewed_pleading(self.store, draft, self.bindings)
+
+    async def test_owner_records_the_audit_outside_the_published_scope(
+        self,
+    ) -> None:
+        from galadril_plugins.contentieux_administratif.pleadings import (
+            Dossier,
+            Submission,
+            record_draft,
+        )
+        from galadril_plugins.law.strategy import Assessment, SelectionReview
+        from galadril_plugins.law.writing import Ground, Passage
+
+        proposal = Submission(
+            kind="replique",
+            subject="Observations sur la réponse du service",
+            review=SelectionReview(
+                assessments=(
+                    Assessment(
+                        key="risk",
+                        change="initial",
+                        use="internal",
+                        reason="Audit privé.",
+                        alternative="Étudier un accord.",
+                    ),
+                    Assessment(
+                        key="support",
+                        change="initial",
+                        use="support",
+                        reason="Intérêt du client.",
+                        ground=Ground(
+                            heading="Sur la réponse",
+                            paragraphs=(
+                                Passage(text="Le service reconnaît la remise."),
+                                Passage(text="Reste à en établir la date."),
+                            ),
+                        ),
+                    ),
+                )
+            ),
+        )
+        writer = MemoryWriter(self.store)
+        dossier = Dossier(
+            case=self.store.rows[uid(1)],
+            proceeding=self.store.rows[uid(2)],
+            author=self.store.rows[uid(5)],
+            requests=("d’annuler le refus.", "d’ordonner un réexamen."),
+            approved_support=frozenset({"support"}),
+        )
+        for bad in (
+            replace(dossier, requests=()),
+            replace(dossier, approved_support=frozenset()),
+            replace(
+                dossier,
+                author=dossier.author.model_copy(update={"tenant_id": "other"}),
+            ),
+        ):
+            with self.assertRaises(ValueError):
+                await record_draft(writer, proposal, bad, served={})
+            self.assertEqual(writer.sequence, 100)
+        row = await record_draft(
+            writer,
+            Submission.model_validate_json(proposal.model_dump_json()),
+            dossier,
+            served={},
+        )
+        selected = self.selection.model_copy(
+            update={"filing_id": row.instance_id}
+        )
+        draft = await prepare_pleading(self.store, selected)
+        self.assertIn("Audit privé", str(self.store.rows[uid(100)].body.fields))
+        self.assertNotIn("Audit privé", str(draft.variables))
+        self.assertNotIn("Étudier", str(row.body.fields))
+        self.assertEqual(draft.variables["subject"], proposal.subject)
+        self.assertIn("remise.\n\nReste", draft.variables["body"])
+        self.assertEqual(
+            draft.variables["relief"], "\n\n".join(dossier.requests)
+        )
+        self.assertEqual(draft, await prepare_pleading(self.store, selected))
+        for label in (
+            "Réplique",
+            "Mémoire en réplique",
+            "Mémoire en réplique — Dossier",
+        ):
+            bad_title = row.model_copy(
+                update={
+                    "body": InstanceBody(
+                        fields={**row.body.fields, "title": label}
+                    )
+                }
+            )
+            self.store.rows[row.instance_id] = bad_title
+            preview = await prepare_pleading(self.store, selected)
+            self.assertIn("filing.specific_purpose", preview.review_issues)
+
+    async def test_public_paragraphs_and_source_pins_survive_reload(
+        self,
+    ) -> None:
+        from galadril_plugins.law.writing import (
+            FilingText,
+            Ground,
+            Narrative,
+            Page,
+            Passage,
+        )
+
+        event = record(
+            40,
+            "TimelineEntry",
+            kind="notification",
+            occurred_on="2026-01-03",
+            description="Chronologie privée.",
+        )
+        self.store.rows[uid(40)] = event.model_copy(
+            update={
+                "body": event.body.model_copy(
+                    update={
+                        "documents": self.store.rows[uid(10)].body.documents
+                    }
+                )
+            }
+        )
+        self.store.rows[uid(41)] = edge(
+            41, "CaseTimeline", source=1, proceeding=2, filing=3, target=40
+        )
+        note = record(
+            14,
+            "ResearchNote",
+            question="Q",
+            analysis="Secret",
+            source_kind="case_law",
+            source_id="CETATEXT000000000123",
+            source_version="2018-03-01 | CE, Sect., 1er mars 2018, Exemple, n° 123",
+            applicable_on="2026-01-03",
+            verified_on="2026-01-07",
+        )
+        self.store.rows[uid(14)] = note
+        self.store.rows[uid(32)] = edge(
+            32, "AuthorityTreatment", research=14, jurisdiction=33, citation=34
+        )
+        self.store.rows[uid(33)] = record(
+            33, "LegalOrder", identifier="TEST", name="Fictif", traditions=[]
+        )
+        self.store.rows[uid(34)] = record(
+            34,
+            "AuthorityCitation",
+            citation="CE, Sect., 1er mars 2018, Exemple, n° 123",
+            locator="pt 7",
+            assessed_on="2026-01-08",
+            treatment="applied",
+            weight="persuasive",
+            proposition="Q",
+            rationale="Hidden",
+        )
+        exhibit = Page(exhibit=uid(10), page=2)
+        prose = FilingText(
+            narrative=(
+                Narrative(
+                    text="Après le refus, la requérante a saisi le service [p1].",
+                    events=(uid(40),),
+                    pages=(exhibit,),
+                ),
+            ),
+            grounds=(
+                Ground(
+                    heading="Portée de l’acte",
+                    paragraphs=(
+                        Passage(
+                            text="La règle vaut à cette date.[a1]",
+                            locators=("pt 7",),
+                            authorities=("CETATEXT000000000123",),
+                        ),
+                        Passage(
+                            text="Certes, le rapport mentionne « la réserve » [p1].",
+                            pages=(exhibit,),
+                        ),
+                        Passage(
+                            text="Toutefois, cette réserve est sans incidence."
+                        ),
+                    ),
+                ),
+            ),
+        )
+        self.store.rows[uid(3)] = record(
+            3,
+            "Filing",
+            title="Observations après expertise",
+            kind="replique",
+            revision_number="1",
+            body=prose.encode(),
+        )
+        draft = await prepare_pleading(self.store, self.selection)
+        self.assertEqual(
+            draft.variables["facts"],
+            "0|Après le refus, la requérante a saisi le service (||P|1|2||).",
+        )
+        self.assertIn(
+            "||A|CETATEXT000000000123|CE, Sect., 1er mars 2018, Exemple, n° 123, pt 7||).\n\nCertes",
+            draft.variables["body"],
+        )
+        self.assertIn(
+            "||Q|la réserve|| (||P|1|2||).\n\nToutefois",
+            draft.variables["body"],
+        )
+        self.assertNotIn("privée", str(draft.variables))
+        self.assertEqual(
+            draft, await prepare_pleading(self.store, self.selection)
+        )
+        reviewed = self.store.rows.pop(uid(32))
+        with self.assertRaisesRegex(ValueError, "pinpoint"):
+            await prepare_pleading(self.store, self.selection)
+        self.store.rows[uid(32)] = reviewed
+        self.store.rows[uid(40)] = event
+        with self.assertRaisesRegex(ValueError, "narrative"):
+            await prepare_pleading(self.store, self.selection)
+
+    async def test_prior_production_bound_to_role_hash_date_page_and_live_reads(
+        self,
+    ) -> None:
+        from galadril_plugins.contentieux_administratif.pleadings.prose import (
+            ExhibitCheck,
+        )
+        from galadril_plugins.law.writing import (
+            FilingText,
+            Ground,
+            Page,
+            Passage,
+        )
+
+        previous = record(
+            50, "Filing", title="Défense", kind="defense", revision_number="1"
+        )
+        prior = previous.model_copy(
+            update={
+                "body": InstanceBody(
+                    fields=previous.body.fields, documents=(f"{50:032x}",)
+                )
+            }
+        )
+        for row in (
+            prior,
+            edge(51, "CaseFilings", source=1, proceeding=2, target=50),
+            edge(
+                52,
+                "CasePositions",
+                source=1,
+                proceeding=2,
+                party=6,
+                filing=50,
+                target=53,
+            ),
+            record(53, "Position", relief="Rejet", grounds="Interne"),
+            record(
+                54,
+                "Exhibit",
+                title="Avis du service",
+                number="2",
+                fingerprint="a" * 64,
+            ),
+            edge(
+                55, "CaseExhibits", source=1, proceeding=2, filing=50, target=54
+            ),
+        ):
+            self.store.rows[row.instance_id] = row
+        body = FilingText(
+            grounds=(
+                Ground(
+                    heading="Portée de l’avis",
+                    paragraphs=(
+                        Passage(
+                            text="Le rapport distingue deux accès [p1].",
+                            pages=(
+                                Page(exhibit=uid(54), filing=uid(50), page=3),
+                            ),
+                        ),
+                    ),
+                ),
+            )
+        )
+        self.store.rows[uid(3)] = record(
+            3,
+            "Filing",
+            title="Observations sur l’avis",
+            kind="replique",
+            revision_number="1",
+            body=body.encode(),
+        )
+        checked = ExhibitCheck(
+            exhibit=uid(54),
+            party=uid(6),
+            communicated_on=date(2026, 1, 7),
+            pages=3,
+            fingerprint="a" * 64,
+        )
+        selected = self.selection.model_copy(
+            update={"exhibit_checks": (checked,)}
+        )
+        draft = await prepare_pleading(self.store, selected)
+        self.assertIn(
+            "(Commune fictive, pièce n° 2, p. 3).", draft.variables["body"]
+        )
+        self.assertNotIn("Avis du service", draft.variables["exhibits"])
+        self.assertNotIn("Interne", str(draft.variables))
+        for alteration in (
+            {"party": uid(15)},
+            {"communicated_on": date(2026, 1, 11)},
+            {"fingerprint": "b" * 64},
+            {"pages": 2},
+        ):
+            with self.assertRaises(ValueError):
+                await prepare_pleading(
+                    self.store,
+                    selected.model_copy(
+                        update={
+                            "exhibit_checks": (
+                                checked.model_copy(update=alteration),
+                            )
+                        }
+                    ),
+                )
+        self.store.revoked.add(f"{54:032x}")
+        with self.assertRaises(PermissionError):
+            await prepare_pleading(self.store, selected)
+
     async def test_chronology_is_scoped_to_the_selected_filing(self) -> None:
         entry = record(
             40,
@@ -554,7 +949,7 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
         draft = await prepare_pleading(self.store, self.selection)
         self.assertEqual(
             draft.variables["facts"],
-            "2|Le 3 janvier 2026, l’administration notifie l’acte.",
+            "2|L’administration notifie l’acte.",
         )
         self.store.rows[uid(41)] = edge(
             41, "CaseTimeline", source=1, proceeding=2, filing=39, target=40
@@ -769,7 +1164,7 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn("défenderesse", draft.variables["opponents"])
             self.assertEqual(
                 draft.variables["subject"],
-                "Annulation — Arrêté fictif du 03/01/2026",
+                "Annulation — Arrêté fictif du 3 janvier 2026",
             )
             self.assertIn("Règle fictive", draft.variables["references"])
             self.assertEqual(draft.variables["relief"], "Annuler l’arrêté.")
@@ -812,12 +1207,14 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(dated(sentence), "2|" + sentence)
         self.assertEqual(
             dated("Le 4 janvier 2024, elle agit."),
-            "2|Le 4 janvier 2025, le 4 janvier 2024, elle agit.",
+            "2|Le 4 janvier 2024, elle agit.",
         )
         self.assertEqual(
             dated("Réunie en séance, elle vote."),
-            "2|Le 4 janvier 2025, réunie en séance, elle vote.",
+            "2|Réunie en séance, elle vote.",
         )
+        with self.assertRaises(ValueError):
+            dated("Texte ||P|2|3||")
         labels = {"art. R. 10 du CJA": "LEGIARTI000000000123"}
         text = print_paragraphs(
             "Le plan [piece:2:4] (art. R. 10 du CJA).", labels, {"2"}
@@ -896,6 +1293,9 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn("||N|LEGIARTI000000000123|art. R. 10 du CJA||", body)
         self.assertIn("||P|2|4||", body)
         self.assertIn("||Q|un constat||", body)
+        self.assertIn(
+            "exhibits.check_locators_against_originals", preview.review_issues
+        )
         del self.store.rows[uid(30)]
         refreshed = await prepare_pleading(self.store, self.selection)
         self.assertNotIn("LEGIARTI", refreshed.variables["body"])

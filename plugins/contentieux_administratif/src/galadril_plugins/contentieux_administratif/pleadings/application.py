@@ -20,6 +20,7 @@ from galadril_plugins.contentieux_administratif.pleadings.details import (
     print_paragraphs,
     references,
     subject_line,
+    written_date,
 )
 from galadril_plugins.contentieux_administratif.pleadings.graph import (
     Evidence,
@@ -28,6 +29,12 @@ from galadril_plugins.contentieux_administratif.pleadings.graph import (
     role,
     text,
 )
+from galadril_plugins.contentieux_administratif.pleadings.prose import (
+    ExhibitCheck,
+    Scope,
+    project,
+)
+from galadril_plugins.law.writing import FilingText
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
 
@@ -42,6 +49,7 @@ class Selection(BaseModel):
     filing_id: InstanceId
     author_id: InstanceId
     signed_on: date
+    exhibit_checks: tuple[ExhibitCheck, ...] = ()
     signature_city: str | None = Field(
         default=None,
         max_length=128,
@@ -111,10 +119,58 @@ async def prepare_pleading(
     )
     if not positions and details["nature"] != "note-delibere":
         raise ValueError("Missing author relief")
-    relief = dict.fromkeys(text(position, "relief") for position in positions)
+    relief = dict.fromkeys(
+        request
+        for position in positions
+        if (
+            request := text(
+                position,
+                "relief",
+                optional=details["nature"] == "note-delibere",
+            )
+        )
+    )
     contested = challenged(acts, details["procedure"])
-    subject = subject_line(text(filing, "title"), acts, details["procedure"])
+    title = text(filing, "title")
+    raw = text(filing, "body")
+    prose = FilingText.decode(raw)
+    kind = text(filing, "kind")
+    normalized = " ".join(title.casefold().split())
+    if (prose or kind != "requete") and (
+        normalized.startswith(
+            (
+                "mémoire en ",
+                "mémoire complémentaire",
+                "note en délibéré",
+                "requête — ",
+            )
+        )
+        or normalized
+        in {
+            kind,
+            "requête",
+            "défense",
+            "réplique",
+            "duplique",
+            "mémoire",
+            "mémoire récapitulatif",
+            "observations",
+            "annulation",
+        }
+        or (
+            kind != "requete"
+            and normalized == text(case, "title", optional=True).casefold()
+        )
+        or normalized in {request.casefold() for request in relief}
+    ):
+        issues.add("filing.specific_purpose")
+    subject = (
+        title
+        if prose
+        else subject_line(title, acts, details["procedure"], kind)
+    )
     labels: dict[str, str] = {}
+    pinpoints: set[tuple[str, str, str]] = set()
     audit = await references(
         evidence,
         positions,
@@ -122,24 +178,44 @@ async def prepare_pleading(
         proceeding_id,
         selection.signed_on,
         labels,
+        pinpoints,
     )
+    events = await evidence.targets("CaseTimeline", "TimelineEntry", **scope)
+    if prose:
+        facts, body = await project(
+            prose,
+            evidence,
+            Scope(
+                case.instance_id,
+                proceeding_id,
+                filing_id,
+                selection.author_id,
+                selection.signed_on,
+            ),
+            exhibits,
+            events,
+            labels,
+            selection.exhibit_checks,
+            pinpoints,
+            issues,
+        )
+    else:
+        body = print_paragraphs(
+            raw, labels, {text(item, "number") for item in exhibits}
+        )
+        facts = chronology(events, exhibits)
+        if events:
+            issues.add("facts.require_public_narrative")
     variables = {
         **details,
         "court": text(court, "name"),
         "number": text(proceeding, "number", optional=True),
         "signature_city": selection.signature_city or "",
-        "document_date": selection.signed_on.strftime("%d/%m/%Y"),
+        "document_date": written_date(selection.signed_on),
         "contested": contested,
         "subject": subject,
-        "body": print_paragraphs(
-            text(filing, "body"),
-            labels,
-            {text(item, "number") for item in exhibits},
-        ),
-        "facts": chronology(
-            await evidence.targets("CaseTimeline", "TimelineEntry", **scope),
-            exhibits,
-        ),
+        "body": body,
+        "facts": facts,
         "exhibits": inventory(
             exhibits,
             initial=details["nature"] == "requete",
@@ -149,7 +225,7 @@ async def prepare_pleading(
         "relief": "\n\n".join(relief),
     }
     check_pleading_text(variables)
-    if "||P|" in variables["body"]:
+    if not prose and "||P|" in variables["body"]:
         issues.add("exhibits.check_locators_against_originals")
     return Pleading(
         selection,
@@ -175,13 +251,10 @@ async def reviewed_pleading(
     fresh = await prepare_pleading(store, reviewed.selection)
     if reviewed != fresh:
         raise ValueError("Review updated pleading sources before compilation")
-    identity = [
-        issue
-        for issue in fresh.review_issues
-        if not issue.startswith("exhibits.")
-    ]
-    if identity and fresh.variables["nature"] == "requete":
-        raise ValueError("Incomplete filing identity: " + ", ".join(identity))
+    if fresh.review_issues:
+        raise ValueError(
+            "Incomplete filing review: " + ", ".join(fresh.review_issues)
+        )
     return await document_request(
         fresh.selection.case_id,
         fresh.sources,

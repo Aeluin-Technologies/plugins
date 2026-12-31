@@ -578,8 +578,8 @@
 \makeatother
 
 \newcommand{\TitrePartie}[1]{\needspace{5\baselineskip}\section{#1}}
-\newcommand{\SousTitre}[1]{\needspace{3\baselineskip}\subsection{#1}}
-\newcommand{\SousSousTitre}[1]{\needspace{3\baselineskip}\subsubsection{#1}}
+\newcommand{\SousTitre}[1]{\par\Needspace{5\baselineskip}\subsection{#1}}
+\newcommand{\SousSousTitre}[1]{\par\Needspace{5\baselineskip}\subsubsection{#1}}
 \newcommand{\TitreAlinea}[1]{\needspace{3\baselineskip}\paragraph{#1}}
 \providecommand{\Titre}[1]{\TitrePartie{#1}}
 % Commandes semantiques : aucune section obligatoire ou generee d'office.
@@ -870,7 +870,9 @@
   \bool_if:nTF
    {\int_compare_p:nNn {#2} = {0} || \int_compare_p:nNn {#4} > {\l_tmpa_int}}
    {\ClassError{recoursadmin}{Invalid~inventory~date}{Check~the~production~date.}}
-   {\DeclarerPiece{#1}{#5}[#4/#3/#2]}
+   {\DeclarerPiece{#1}{#5}[
+     \int_compare:nNnTF {#4}={1}{1er}{\int_eval:n{#4}}~
+     \clist_item:nn {janvier,février,mars,avril,mai,juin,juillet,août,septembre,octobre,novembre,décembre}{#3}~#2]}
  }
 \NewDocumentCommand{\ChargerPiecesGOL}{+m}
  {
@@ -890,7 +892,7 @@
    }
  }
 \cs_new_protected:Npn \ra_load_fact:w #1|#2\q_stop
- {\needspace{5\baselineskip}#2\par\int_compare:nNnT {#1}>{0}{\CitePiece{#1}}}
+ {\needspace{4\baselineskip}\ra_print_inline:n{#2}\par\int_compare:nNnT {#1}>{0}{\CitationPiece{#1}}}
 \NewDocumentCommand{\ChronologieGOL}{+m}
  {
   \seq_set_split:Nnn \l_ra_rows_seq {\par} {#1}
@@ -908,6 +910,14 @@
 % Only the trusted class builds URLs. The input has already been escaped
 % as text by the document renderer. Never retokenize a GOL value.
 \seq_new:N \l_ra_inline_seq
+\tl_new:N \l_ra_print_label_tl
+\cs_new_protected:Npn \ra_print_label:n #1
+ {
+  \tl_set:Nn \l_ra_print_label_tl {#1}
+  \clist_map_inline:nn {art.,R.,L.,D.,A.,n°,pt,pts,pt.,pts.}
+    {\tl_replace_all:Nnn \l_ra_print_label_tl {##1~}{##1\nobreakspace{}}}
+  \tl_use:N \l_ra_print_label_tl
+ }
 \cs_new_protected:Npn \ra_print_ref:w #1|#2|#3\q_stop
  {
   \str_case:nnF {#1}
@@ -916,10 +926,10 @@
       \ra@check{\A[1-9][0-9]{0,3}\Z}{#2}
       \tl_if_blank:nTF {#3}
        {\RefPiece{#2}}
-       {\ra@check{\A[1-9][0-9]{0,4}\Z}{#3}\RefPiece[p.~#3]{#2}}
+       {\ra@check{\A[1-9][0-9]{0,4}\Z}{#3}\RefPiece[p.\nobreakspace{}#3]{#2}}
     }
-    {N}{\group_begin:\DeclarerNorme*{#2}{#3}\Norme{#2}\group_end:}
-    {A}{\group_begin:\DeclarerArret*{#2}{#3}\Arret{#2}\group_end:}
+    {N}{\group_begin:\DeclarerNorme*{#2}{\ra_print_label:n{#3}}\Norme{#2}\group_end:}
+    {A}{\group_begin:\DeclarerArret*{#2}{\ra_print_label:n{#3}}\Arret{#2}\group_end:}
    }
    {\ClassError{recoursadmin}{Invalid~reference}{Check~the~projection.}}
  }
@@ -930,7 +940,7 @@
     {\begin{citationjuridique}[{\CitationPiece{#1}}]#3\end{citationjuridique}}
     {
      \ra@check{\A[1-9][0-9]{0,4}\Z}{#2}
-     \begin{citationjuridique}[{\CitationPiece[p.~#2]{#1}}]#3\end{citationjuridique}
+     \begin{citationjuridique}[{\CitationPiece[p.\nobreakspace{}#2]{#1}}]#3\end{citationjuridique}
     }
  }
 \cs_new_protected:Npn \ra_print_quote:w #1|#2\q_stop

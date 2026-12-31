@@ -57,6 +57,7 @@ def research_tools() -> FunctionToolset[Dependencies]:
         ctx: RunContext[Dependencies],
         tool: str,
         arguments: dict[str, JsonValue],
+        expected: tuple[date, str] | None = None,
     ) -> dict[str, JsonValue]:
         if ctx.deps.progress is not None:
             await ctx.deps.progress("mcp")
@@ -79,6 +80,18 @@ def research_tools() -> FunctionToolset[Dependencies]:
                 "fallback": "Use authorized public web research. No source or citation has been verified by this failed call.",
             }
 
+        # Only a digest-matched local consultation can mint a receipt or excerpt.
+        result = {
+            k: v
+            for k, v in result.items()
+            if k
+            not in {
+                "official_version",
+                "official_excerpt",
+                "excerpt_truncated",
+                "identity_status",
+            }
+        }
         status = result.get("legifrance_status", result.get("status"))
         if status in ("rate_limited", "unavailable"):
             delay = result.get("retry_after")
@@ -106,8 +119,12 @@ def research_tools() -> FunctionToolset[Dependencies]:
             and status != "rate_limited"
         ):
             leads = lead_ids(result)
-            if leads:
-                first = await consult(ctx, "legifrance", leads[0])
+            for lead in leads if expected else leads[:1]:
+                first = await consult(ctx, "legifrance", lead, expected)
+                if first.get("status") in ("unavailable", "rate_limited"):
+                    if expected:
+                        result["identity_status"] = "interrupted"
+                    break
                 if "official_version" in first:
                     result["official_version"] = first["official_version"]
                     data = first.get("data")
@@ -118,6 +135,10 @@ def research_tools() -> FunctionToolset[Dependencies]:
                         ):
                             result["official_excerpt"] = body[:2200]
                             result["excerpt_truncated"] = len(body) > 2200
+                    break
+            else:
+                if expected:
+                    result["identity_status"] = "no_exact_match"
         return result
 
     @result.tool
@@ -164,8 +185,23 @@ def research_tools() -> FunctionToolset[Dependencies]:
         fund: Fund = "CETAT",
         at_date: date | None = None,
         page: int = 1,
+        decision_date: date | None = None,
+        decision_number: str | None = None,
     ) -> dict[str, JsonValue]:
-        """Search Légifrance and LibreJustice together by default. Use a short public legal question or keywords in French. Normative dated funds require at_date. Keep private case details out of the query. Verify each citation against Légifrance."""
+        """Search Légifrance and LibreJustice together by default. Use a short public legal question or keywords in French. Normative dated funds require at_date. Keep private case details out of the query. For a known judgment supply decision_date and decision_number together. Verify each citation against Légifrance."""
+        expected = None
+        if decision_date is not None or decision_number is not None:
+            if (
+                not decision_date
+                or not decision_number
+                or not decision_number.strip()
+                or provider != "legifrance"
+                or fund not in {"CETAT", "JURI"}
+            ):
+                raise ValueError(
+                    "Specify a date and docket for an official decision"
+                )
+            expected = (decision_date, decision_number.strip())
         return await call(
             ctx,
             "search",
@@ -176,6 +212,7 @@ def research_tools() -> FunctionToolset[Dependencies]:
                 "at_date": at_date.isoformat() if at_date else None,
                 "page": page,
             },
+            expected,
         )
 
     @result.tool
@@ -186,12 +223,24 @@ def research_tools() -> FunctionToolset[Dependencies]:
         return await consult(ctx, provider, identifier)
 
     async def consult(
-        ctx: RunContext[Dependencies], provider: Provider, identifier: str
+        ctx: RunContext[Dependencies],
+        provider: Provider,
+        identifier: str,
+        expected: tuple[date, str] | None = None,
     ) -> dict[str, JsonValue]:
         result = await call(
             ctx, "fetch", {"provider": provider, "identifier": identifier}
         )
         version = official_version(result)
+        if expected and version:
+            data = result.get("data")
+            decision = data.get("text") if isinstance(data, dict) else None
+            if (
+                version.start != expected[0]
+                or not isinstance(decision, dict)
+                or decision.get("num") != expected[1]
+            ):
+                return {"identity_status": "mismatch"}
         if (
             version is not None
             and version.identifier == identifier

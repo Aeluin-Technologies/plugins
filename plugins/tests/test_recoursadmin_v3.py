@@ -274,7 +274,7 @@ class RenderTest(unittest.TestCase):
                 "Sur les frais",
             ):
                 self.assertIn(label.casefold(), text.casefold())
-            self.assertEqual(text.count("Produit le 26/03/2026"), 1)
+            self.assertEqual(text.count("Produit le 26 mars 2026"), 1)
             self.assertEqual(text.count("Produit le 30/03/2026"), 1)
             self.assertIn("Date de production non renseignée", text)
             self.assertNotIn("??", text)

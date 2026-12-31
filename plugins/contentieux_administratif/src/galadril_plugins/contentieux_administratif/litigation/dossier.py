@@ -210,6 +210,9 @@ class Brief(Filing):
         "autre",
     ]
     body: Section
+    subject: Section | None = Field(
+        default=None, exclude_if=_absent, pattern=r"^[^\n\r]+$"
+    )
     responds_to: Identifier | None = None
     brief_number: int | None = Field(
         default=None, strict=True, ge=1, le=9999, exclude_if=_absent
