@@ -22,7 +22,7 @@ surplus. This importer step precedes the simulation's product tax reset.
 Reconstruct each allocation by scalar sector arithmetic with 128-bit
 BigFloat accumulation. Require positive denominators, finite records and
 agreement per cell to absolute 1e-8 plus relative 1e-12 in published units.
-Signed errors cannot cancel. Inject a swapped allocation with unchanged
+Signed errors cannot cancel. Inject a perturbed allocation with unchanged
 total, invalid denominators, missing dimensions and nonfinite values.
 
 * For France multiply output by the published 20-country consumption of
@@ -46,14 +46,13 @@ National totals for allocated fields are recovered from the published
 sector vectors because the importer overwrites those totals. These tests
 verify relative allocations, the Italian level calculation and sector
 alignment. The raw comparison below separately checks the French capital
-consumption total. National stock totals and the original N11N and N111N
-asset series remain unverified.
+consumption total. The separate full archive protocol below adds checks for national stock totals.
 
 ## Bounded source replay
 
 The same authors published [version 0.0.2 on 11 February 2026](https://zenodo.org/records/18610477).
-The importer specifies the [February ZIP](https://zenodo.org/api/records/18610477/files/data_eurostat_2026_02_11.zip/content)
-rather than either of the older vintages in that record. This check uses
+The importer selects the [February ZIP](https://zenodo.org/api/records/18610477/files/data_eurostat_2026_02_11.zip/content)
+in a record with three vintages. This check uses
 Eurostat's annual national accounts under the reuse conditions of the
 source record and the underlying statistics. The repository retains only
 derived vector digests. Nothing here authorizes redistribution or live
@@ -77,8 +76,8 @@ the response to the requested length. Keep the slices outside the repository.
 The 40,437,375 member bytes include local ZIP headers. The [operator
 script](source.py) checks captured SHA-256 pins, exact member names,
 DEFLATE output limits and CRC before reading the three private files.
-Only the range bytes were verified. No complete ZIP checksum was computed.
-The record's whole-archive MD5 cannot authenticate individual ranges.
+This initial comparison covered only range bytes. The subsequent whole-file
+check below also verified all three extracted tables byte for byte.
 
 With the approved Galadril Python 3.13 environment including DuckDB 2.0.0,
 run from this directory. The operator path is independent of the offline
@@ -112,9 +111,9 @@ France, the domestic P1 and P51C vectors for Italy, the seven-country P1
 vector in both bundles and the French national P51C total. For those
 monetary aggregates compare SHA-256 over signed little-endian 64-bit integers
 rounded to the nearest euro to avoid sensitivity to floating-point summation
-order. Only these selected annual data can be checked against the source
-snapshot. The raw FIGARO matrix, national stock tables, other dates and
-the attribution of publication to an exact source commit remain open.
+order. This bounded test covers the selected annual cells. The later full archive
+experiment extends its coverage. No source-to-release comparison can
+attribute the publication to an exact source commit.
 
 ## Allocation and holdout results
 
@@ -163,6 +162,249 @@ is checked in both bundles.
 
 This links 559 distinct annual reference values to the publication under
 the declared transformations. The allocation comparisons use some of the
-same inputs and must not be added as independent source coverage. No
-full CalibrateBeforeIT execution, reconstruction of the complete archive
-or real-time vintage validation follows from these results.
+same inputs and must not be added as independent source coverage. The
+full archive reconstruction is an independent experiment below. Neither
+experiment establishes real-time forecast performance.
+
+## Full archive protocol
+
+### Inputs and scope fixed before execution
+
+Use the same February 11 archive, strict byte count 1,025,923,434 and
+published MD5 `ac6467f8b00924a5a918257d98582a71`. Verify the SHA-256 pin
+before opening the ZIP. The operator owns the immutable input. Work in a
+fresh private directory, check the exact inventory and reject unsafe member
+types, unexpected paths, duplicate names and excessive expansion. Read only
+the 34 requested Parquet members, checking each CRC, size and digest.
+Leave the 33 parallel TSV entries compressed. The ZIP itself is the
+preserved raw snapshot. Do not mix derived tables with that snapshot.
+
+The exact [CalibrateBeforeIT 0.1.0 source](https://github.com/ViennaInstitute/CalibrateBeforeIT.jl/tree/66a442a01763d4b1a860d85441df26e1270ff972)
+contains AGPLv3 text. Use only its reviewed offline import functions in
+the restricted research profile. No remote access, user scripts, package
+installation, plotting, automatic data download or public service is
+in scope. The native imports require BeforeIT, CSV, DataFrames, Dates,
+Downloads, DuckDB and its binary, Interpolations, JLD2, QuackIO, StatsBase,
+Tables and p7zip_jll. Upstream development scripts additionally import
+Revise and Pkg and the project lists Plots. The offline package set includes the imports
+used for calibration and leaves the development project inactive.
+
+For France, Italy and EA19 reproduce the four FIGARO partition combination,
+the annual and quarterly unemployment history merge and four business
+demography and enterprise classification conversions. Use 1996–2024
+history, the national FIGARO calendar and 62 industries. The pinned
+snapshot lacks `irt_st_m.parquet`, required by the additional non-euro
+monthly rate gap fill in the [later preprocessing script](https://github.com/ViennaInstitute/CalibrateBeforeIT.jl/blob/66a442a01763d4b1a860d85441df26e1270ff972/02_preprocess_raw_eurostat_tables.jl).
+The [importer](https://github.com/ViennaInstitute/CalibrateBeforeIT.jl/blob/66a442a01763d4b1a860d85441df26e1270ff972/src/import_data.jl)
+uses the EA quarterly IRT_M3 series for all three requested histories.
+Validate the 116 quarterly keys and their finite values directly. Do
+not invent the absent non-euro series.
+
+Predeclare comparison to the released country bundles at 2019Q4, including
+the original 11 reference digests, the 62 by 62 intermediate matrix, sector
+compensation, initial stocks, industry employment and the original five
+quarterly ledger controls. Keep the 1e-7 accounting tolerance. Re-estimate
+parameters at 1:10,000 and 1:1,000. Run seed 1729 for four quarters.
+Report separate reconstructed and publication paths and their deviations.
+A mismatch must remain visible. Distinguish a valid new calibration from
+replication of the previously published history. Do not publish raw records
+or individual agents.
+
+### Additional independent whole-archive controls
+
+Using DuckDB 2.0.0, sum 2019 intermediate purchases over 50 origin
+codes per supplier–user cell, ordered by user then supplier. Check
+62 × 62 cells per country and four vectors of 62 entries for compensation,
+product taxes, production taxes and operating surplus. Compare national
+N11N and N111N totals to sums over the allocated industries. Use the same
+nearest-euro convention as the annual monetary reference vectors.
+For A01 agriculture, reconstruct the 2010–2023 holdings series by exact
+rational piecewise linear interpolation and boundary extrapolation of
+survey counts, rounded to the nearest integer with even ties and floored
+at one. Require exact agreement with the published synthetic firm counts
+for that sector. Tests cover extrapolation, rounding and insufficient
+data. An accounting pass alone cannot establish that imputation matches.
+
+### Complete acquisition and independent processing
+
+On 31 December 2026 one bounded HTTPS transfer of the entire archive
+succeeded. The byte count and published MD5 matched. SHA-256 was
+`5adf593e9e9265e97e251d7afce132038181814c83c3a7d0e828d0e4ca0ba39b`.
+The [reader](snapshot.py) accepted one directory, 33 TSV and 34 Parquet
+members, totaling 3,757,596,935 uncompressed bytes. Only 585,810,414
+Parquet bytes were materialized. Each stream passed CRC and the SHA-256
+manifest [raw_checksums.tsv](raw_checksums.tsv) records its identity.
+The three earlier bounded Parquet files matched those produced from the
+whole ZIP byte for byte. No input tables or individual records are in
+the repository. Eurostat and the publication authors bear no responsibility
+for these transformations or interpretations.
+
+Reproduce the additional independent comparisons with the same operator
+environment. The archive is a separately approved read-only file and
+the temporary directory needs 586 MB plus DuckDB workspace. The operator
+path uses one thread, a 256 MB DuckDB memory limit and disables database
+extension autoloading and installation.
+
+```sh
+uv run --no-project --python "$GALADRIL_PYTHON" python -m unittest test_archive test_source test_national
+uv run --no-project --python "$GALADRIL_PYTHON" python national.py "$ARCHIVE" > "$WORK/national.tsv"
+cmp national.tsv "$WORK/national.tsv"
+```
+
+The four FIGARO partitions cover 2010–2013, 2014–2017, 2018–2021 and
+2022–2023. They contain 154,849,800 records in total. The 2019 slice
+contained 192,200 nonmissing intermediate observations per destination,
+50 distinct origins per sector pair. French and Italian national fixed
+asset totals were 8,009,216.5 and 5,901,119.9 million euros, including
+4,692,064.4 and 2,794,318.1 million euros of dwellings respectively.
+The source contained 116 unique nonmissing EA IRT_M3 quarters from
+1996Q1 through 2024Q4 inclusive.
+
+The farm survey supplied France with 2010, 2013, 2016, 2020 and 2023
+observations. The Italian 2023 observation was missing, leaving the first
+four dates. Over 2010–2023 that gives nine interpolated French years,
+seven interpolated Italian years and three extrapolated Italian years.
+The source measures holdings. Replacing A01 firm counts with holdings is
+a calibration choice. The survey cannot count distinct legal entities. Preserve
+the original missingness and do not treat estimated years as observed.
+The independent [national digest file](national.tsv) has SHA-256
+`f398a1824260f7fd667434e5fb29f21482c12f61cc90cbd4cbb7d6e6bc8c68b9`.
+
+Run `//qualification/calibration:test_archive` for header and admission
+controls, `//qualification/calibration:replay` for the independent source
+comparisons and `//qualification/calibration:raw` for native reconstruction.
+The last target uses [the separate lock](../julia/calibrate.lock.json) and
+isolated Julia runtime. It disables extension autoloading and installation
+on the shared preprocessing connection. Upstream methods create additional
+connections internally. The offline action boundary is essential. The
+raw ZIP, runtime, native libraries and package closure are test inputs
+only. A 900-second process limit covers Julia after input verification.
+
+### Rejected agricultural hypothesis
+
+The [initial extended comparison](https://app.buildbuddy.io/invocation/c87b1b39-582e-472f-bb77-f1c6b667a102)
+failed in 86.1 seconds. All seven French financial and FIGARO comparisons
+passed. The exact 14-year A01 firm vector **did not match** the linearly
+interpolated farm survey. The initial test stopped before Italy. The
+survey remains a separate strict manual hypothesis under
+`//qualification/calibration:farm_survey`, with exactly the original
+binary64 equality. A failure there must remain visible. The replay target
+checks the other predeclared controls and reports both agricultural
+comparisons. It cannot certify use of the survey.
+
+A reason to test a different explanation emerged after the rejection.
+In the pinned source [extract_years](https://github.com/ViennaInstitute/CalibrateBeforeIT.jl/blob/66a442a01763d4b1a860d85441df26e1270ff972/src/utils.jl)
+parses business years as Int64. The farm survey Parquet column is VARCHAR.
+The [importer's lookup](https://github.com/ViennaInstitute/CalibrateBeforeIT.jl/blob/66a442a01763d4b1a860d85441df26e1270ff972/src/import_calibration_data.jl#L337-L436)
+compares those years without normalizing the key types. Thus a string such
+as "2019" cannot match the integer 2019. The interpolation branch requires
+at least two matched years. Both structural business sources lacked direct
+A01 firm rows for these countries and years. The same importer includes a
+fallback that divides agricultural employees by five, rounds to nearest
+with even ties and floors at one.
+
+The post hoc test `//qualification/calibration:farm_fallback` independently
+requires that fallback in all 28 country-years and runs the same financial
+checks. Both hypotheses are computed from the same publication, without
+changing a cell. The observed survey dates and their interpolated values
+describe the intended survey method. Agreement with a fallback by itself
+cannot establish which
+upstream source revision created the publication.
+
+### Observed whole-archive comparisons
+
+[BuildBuddy 53e2afba](https://app.buildbuddy.io/invocation/53e2afba-883a-4b60-adbb-ed75160ab78c)
+passed the archive controls (cached), financial replay (68.6 seconds) and
+employee fallback test (91.2 seconds). The additional 14 monetary vector
+checks matched at the declared nearest-euro resolution. They cover
+7,688 intermediate cells, 496 component cells and four national asset
+totals. Both countries' full 14-year survey digests differed from the
+published vector. Both employee fallback vectors matched **14 of 14**
+years exactly, with maximum absolute error zero. These observations were
+available in the same execution. The separate strict manual survey
+target preserves the falsified hypothesis and is not included in the
+three passing targets.
+
+| Country | Years checked | A01 employees ÷ 5 in 2019 | Survey interpolation in 2019 | Survey / employee estimate |
+| --- | ---: | ---: | ---: | ---: |
+| FR | 14 | 62,580 | 817,242 | 13.06 |
+| IT | 14 | 79,440 | 2,268,650 | 28.56 |
+
+Only the employee series matches the publication. The ratios compare
+two different measurement concepts and cannot identify the correct number
+of firms. A holding can rely on family labor. The employee proxy
+assumes five paid employees. Neither proxy measures a firm register.
+The survey mismatch is an important limitation for the size distribution
+and concentration of the agriculture sector. The precision of an aggregate
+accounting identity cannot resolve it. The native profile retains the original observations,
+lookup keys and fallback rules.
+
+### Protocol for the independent industry count audit
+
+The A01 finding motivates a post hoc, separate test of all 1,736 national
+industry-year counts. Use the same February archive and retain the original
+financial replay and strict survey rejection. Rebuild the 62-industry panel
+for France and Italy over 2010–2023. Take direct structural business counts
+where available, otherwise aggregate nonoverlapping detailed codes to
+NACE64. Use business demography with total legal forms for K64–K66,
+P, Q86, Q87_Q88, R90-R92, R93 and S94–S96. The two older sources cover
+2010–2020 and the newer sources cover 2021–2023 in the selected window.
+Follow the actual employee-based A01 branch under test.
+
+Retain directly observed or aggregated values. Where at least four annual
+observations are available, interpolate internal gaps and extrapolate
+outside that interval using the nearest two observations, rounding nearest
+with even ties and flooring at one. Where fewer observations exist, retain
+observed entries and fill only missing years with the importer's sector
+employee proxy. Compare all 28 country-year vectors of 62 counts to the
+publication exactly. Do not repair mismatches by changing inputs. Preserve
+each location and method in a derived mask, without the underlying count.
+A match establishes consistency with this algorithm. The assumptions and
+actual enterprise populations still require independent evidence.
+
+### Reproducing the source-method masks
+
+With a new empty directory `$DERIVED` and the operator environment above,
+write the method mask and vector hashes to that directory.
+
+```sh
+uv run --no-project --python "$GALADRIL_PYTHON" python -m unittest test_business
+uv run --no-project --python "$GALADRIL_PYTHON" python business.py "$ARCHIVE" "$DERIVED"
+cmp business_mask.tsv "$DERIVED/business_mask.tsv"
+cmp business.tsv "$DERIVED/business.tsv"
+```
+
+Two operator runs reproduced both files byte for byte. Run
+`//qualification/calibration:business` to compare each annual vector
+against the separate published JLD2 bundle. This is separate from the
+native importer. The [method file](business_mask.tsv) lists country,
+NACE64 code and a 14-character series ordered 2010 through 2023.
+O indicates an available count after classification, including
+aggregates of finer codes. I indicates interpolation inside the
+observed interval and E extrapolation outside it. F marks use of the
+employee-count proxy. The ratio is five for A01 and A02, three for A03,
+50 for K64, 20 for K65, 15 for K66 and ten elsewhere. SAL_DC is measured
+in thousands and converted to persons first. Three or fewer observed
+annual counts trigger the employee fallback only at missing dates.
+
+| Country | Source O | Interpolated I | Extrapolated E | Employee proxy F | Total | Proxy cells in 2019 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| FR | 793 | 4 | 4 | 67 | 868 | 5 |
+| IT | 784 | 3 | 0 | 81 | 868 | 6 |
+
+Of 1,736 business cells, 159 (9.16%) depend on a replacement in this
+reconstruction. Most are employee proxies. In 2019 both countries use
+proxies for A01, A02, A03, K64 and O. Italy additionally uses one for
+S94. Cross-industry differences in model density can therefore reflect
+the assumed employee-to-firm ratios. O records coverage at the target
+classification and cannot prove completeness of every finer activity.
+The [annual vector digests](business.tsv) bind 62 ordered binary64
+counts per row. They do not authenticate the provenance of each
+individual observation.
+
+[BuildBuddy 2576349b](https://app.buildbuddy.io/invocation/2576349b-3cc1-41aa-85a7-b66889c8fb8c)
+passed the independent business comparison in 94.7 seconds. All 28
+country-year vectors matched exactly, covering all 1,736 sector counts.
+This strengthens evidence for the employee fallback. The original survey
+hypothesis remains rejected. The method mask is reconstructed from the
+source tables. The publication does not include that mask.

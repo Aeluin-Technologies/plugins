@@ -16,6 +16,7 @@ _SCRIPTS = {
     "small_states": "small_states.jl",
     "scenario": "simulate.jl",
     "multiseed": "multiseed.jl",
+    "micro": "micro.jl",
     "fine": "fine.jl",
     "widened": "widened.jl",
     "widened_fr": "widened_fr.jl",
@@ -41,6 +42,7 @@ def classify(name: str, profile: str) -> Path:
     if profile in (
         "beforeit",
         "multiseed",
+        "micro",
         "scenario",
         "fine",
         "widened",

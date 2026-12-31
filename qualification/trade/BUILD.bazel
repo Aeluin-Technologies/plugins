@@ -1,0 +1,25 @@
+load("@rules_python//python:defs.bzl", "py_library", "py_test")
+
+py_library(
+    name = "trade",
+    testonly = True,
+    srcs = [
+        "ledger.py",
+        "replay.py",
+    ],
+    imports = ["."],
+    deps = [
+        "//:economics",
+        "@pip//pydantic",
+    ],
+)
+
+py_test(
+    name = "test_trade",
+    srcs = ["test_trade.py"],
+    legacy_create_init = False,
+    deps = [
+        ":trade",
+        "//:economics",
+    ],
+)

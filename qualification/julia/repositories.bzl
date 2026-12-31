@@ -38,7 +38,7 @@ def _julia(_ctx):
         name = "frbny_dev_sources",
         inventory = Label("//qualification/julia:frbny-source.tsv"),
     )
-    for engine in ("beforeit", "abcredit", "macro", "frbny"):
+    for engine in ("beforeit", "abcredit", "macro", "frbny", "calibrate"):
         profile(
             name = "julia_" + engine,
             lock = Label("//qualification/julia:" + engine + ".lock.json"),

@@ -63,3 +63,49 @@ from experimental and rejected models. Use the [Linux Dynare replay](dynare/READ
 for the native linear conversion and [Julia profiles](julia/README.md) for
 native reference checks. Review the [license inventory](../docs/economics-licenses.md)
 before any use beyond controlled qualification.
+
+### What to reproduce
+
+These research profiles run outside the wheel. An accepted test may
+reproduce a scientific rejection. Keep the comparison set, vintage rules,
+failed paths and reasons for abstention alongside the result.
+
+| Question | Evidence and scope |
+| --- | --- |
+| Can an independently installed release complete the host protocol? | [Vision](vision/README.md) checks the installed worker, denial after startup and refusal at release. The main OCI job also requires the private AMD64 worker test. No push target exists for that image. |
+| Does composition change the equations? | [Production](composition/README.md) checks compiled obligations, replacement and withdrawal. [Pensions](coupling/README.md) passes lagged debt between Python and Julia under a separately compiled plan. |
+| Can another engine solve the admitted system? | [Dynare with Octave](dynare/README.md), [alternative solvers](alternative_solvers/README.md), [Snowdrop](snowdrop/README.md), [gEconpy](gecon/README.md) and [household engines](households/README.md) use different fragments. Retain the complex-root failure and the original Laplace ordering error. |
+| What can be recovered from European institutional models? | [ECB](ecb_structural/README.md) checks NAWM II and EAGLE policy outputs. [JRC](jrc/README.md) checks QUEST III steady-state conditions and French GM3-EMU response paths. Neither exercise rebuilds the entire model. |
+| Did the model beat its competitors? | [Model 1002](dsge/BAYES.md), [AMECO](institutional/README.md), [releases](insee/README.md), [model selection](selection/README.md), [DynamicFactorMQ](dynamic_factor/README.md), [volatility and lower tails](volatility/README.md). Check common dates and missing outcomes before comparing scores. |
+| Which population assumptions matter? | [Source reconstruction](calibration/README.md), [BeforeIT](abm/README.md) and [Mesa activation order](mesa/README.md). The employee-based proxy and the agricultural survey are different hypotheses. Separate national calibrations do not constitute a euro-area agent economy. |
+| Which links transmit a shock? | [FIGARO](trade/README.md) separates gross production by country at fixed prices. [Lifetime](lifetime/README.md) tests savings and fiscal accounting. [Causal comparisons](causal/README.md) use a constructed population with a known effect. None of these identifies a live policy effect. |
+| What does distribution cost? | [Local transfer](transport/README.md), [runtime selection](transport/libraries.md) and [binary audit](rights/README.md) cover distinct questions. License clearance and provider charges cannot be inferred from byte counts. |
+
+### Replay the combined BuildBuddy selection
+
+Use the repository's pinned Bazel on BuildBuddy Linux x86-64. The private
+operator needs read access to reviewed upstream inputs. No workload may
+receive the build credential. Keep the checked lockfile and distinguish
+cached actions from fresh measurements.
+
+```bash
+bazel test --config=ci --lockfile_mode=error --keep_going //... \
+    //:economics_proposal_image_test \
+    //qualification/calibration:{replay,farm_fallback,business} \
+    //qualification/julia:{frbny,gensys,benchmark,resolve_calibrate} \
+    //qualification/households:reference \
+    //qualification/gecon:{replication,pymc_followup,test_jax,test_laplace,test_symbolic} \
+    //qualification/alternative_solvers:{replication,test_source} \
+    //qualification/abm:micro //qualification/dynamic_factor:reference \
+    //qualification/dsge:frbny_bayes //qualification/snowdrop:{replication,test_source} \
+    //qualification/dynare:{replication,octave,test_inputs} \
+    //qualification/coupling:native //qualification/transport:distribution
+```
+
+The example requires Bash brace expansion. Run the separate
+`//qualification/calibration:raw` profile only with the full approved
+Eurostat input. The strict `//qualification/calibration:farm_survey`
+hypothesis is expected to fail on the published bundle. Keep that
+rejection distinct from the exact proxy reproduction. See each linked
+protocol for additional manual tests, including expensive simulations,
+resource-sensitive controls and operator-owned data outside Bazel.

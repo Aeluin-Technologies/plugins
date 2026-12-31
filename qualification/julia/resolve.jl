@@ -42,6 +42,36 @@ if ARGS == ["dsge"]
     resolve("DSGE", "6cf23378-2c47-544c-b0c3-6efefe57ca11", "1.3.0")
 elseif length(ARGS) == 3 && first(ARGS) == "frbny"
     source_project(ARGS[2], ARGS[3])
+elseif length(ARGS) == 2 && first(ARGS) == "calibrate"
+    # CalibrateBeforeIT at 66a442a01763d4b1a860d85441df26e1270ff972.
+    # Run only core imports, without developer, test or plotting packages.
+    project = mktempdir()
+    write(joinpath(project, "Project.toml"), """
+    [deps]
+    BeforeIT = "ca9fcad7-41d0-4f76-b1e5-366c28bce52e"
+    CSV = "336ed68f-0bac-5ca0-87d4-7b16caf5d00b"
+    DataFrames = "a93c6f00-e57d-5684-b7b6-d8193f3e46c0"
+    DuckDB = "d2f5444f-75bc-4fdf-ac35-56f514c445e1"
+    DuckDB_jll = "2cbbab25-fc8b-58cf-88d4-687a02676033"
+    Interpolations = "a98d9a8b-a2ab-59e6-89dd-64a1c18fca59"
+    JLD2 = "033835bb-8acc-5ee8-8aae-3f567f8a3819"
+    QuackIO = "7b8617ff-c43a-4c37-a28b-ad5a1791f8ae"
+    StatsBase = "2913bbd2-ae8a-5f71-8c99-4fb6c76f3a91"
+    Tables = "bd369af6-aec1-5ad0-b16a-f7cc5008161c"
+    [compat]
+    BeforeIT = "=0.6.0"
+    CSV = ">= 0.10.15"
+    DataFrames = "1.7.0"
+    DuckDB = "1.3.0"
+    DuckDB_jll = "1.3.0"
+    Interpolations = "0.16.1"
+    JLD2 = "0"
+    QuackIO = "0.1.5"
+    StatsBase = "0.34.5"
+    Tables = "1.12.0"
+    """)
+    selected = select_dependencies("CalibrateBeforeIT", project)
+    selected == readlines(ARGS[2]) || error("CalibrateBeforeIT resolution drift")
 elseif isempty(ARGS)
     resolve("BeforeIT", "ca9fcad7-41d0-4f76-b1e5-366c28bce52e", "0.6.0")
     resolve("ABCredit", "91b5283e-3ff1-4617-8122-130c88cb8aba", "0.1.3")

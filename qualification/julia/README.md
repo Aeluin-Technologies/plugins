@@ -405,5 +405,39 @@ counters were zero. Python started faster and used less memory. Julia's
 shorter warm calls offset its startup and compilation costs for this run,
 with overlapping end-to-end ranges. The logical Python toolchain size was
 633,638,923 bytes and Julia's unpacked runtime was 627,703,760 bytes.
-These are different kinds of installation. Python's archive size, actual
+These are different kinds of installation. In this experiment Python's archive size, actual
 transfer, storage charges and image sizes remain unmeasured.
+
+### CalibrateBeforeIT offline profile
+
+`//qualification/julia:resolve_calibrate` [resolved 86 package trees](https://app.buildbuddy.io/invocation/154d8b02-de9c-403c-af2e-308eed810eeb)
+against the same General registry and Julia 1.10.14. The
+[upstream project](https://github.com/ViennaInstitute/CalibrateBeforeIT.jl/blob/66a442a01763d4b1a860d85441df26e1270ff972/Project.toml)
+is unregistered. Its codeload archive was checked file by file against
+the Git blob identities of that commit, including the module and bundled
+tests. The [research lock](calibrate.lock.json) pins its SHA-256 separately
+from General sources. The archive retains its top-level directory. The
+standalone resolver uses the external dependencies imported by core code,
+including Interpolations and BeforeIT, and the declared DuckDB_jll
+constraint. It pins BeforeIT to 0.6.0. Julia supplies the standard libraries.
+No GUI or developer session is needed, so Plots and Revise are outside this
+profile. The upstream module itself stays unedited.
+
+Seventy-seven registered package trees reuse reviewed transport digests.
+Nine additional source archives totaled 1,128,416 bytes. Their Git tree
+identities were checked against the solver output before recording SHA-256.
+The existing OpenSpecFun, Rmath and Zstd artifacts are joined by
+[DuckDB_jll 1.5.6+0](https://github.com/JuliaBinaryWrappers/DuckDB_jll.jl/blob/7ab9f211c04671120bd192b70da45406d3063be1/Artifacts.toml)
+for x86_64 Linux glibc cxx11. DuckDB.jl 1.5.5 and QuackIO 0.1.5 are
+the resolved wrappers. Keep networking blocked and the depot and home
+private. Do not fetch database extensions or CSV test fixtures. The two
+pinned FR and IT objects are distinct from raw tables. Resolution verifies
+selection only. See [the calibration protocol](../abm/README.md) for the
+scientific checks. This is a private research profile with no redistribution
+or deployment approval.
+
+The [offline selection replay](https://app.buildbuddy.io/invocation/5da07d95-b8ac-4985-bceb-874b96b54c19)
+now rejects any difference between Julia's 86 resolved names, UUIDs,
+versions and tree IDs and the rows derived from the CalibrateBeforeIT lock.
+The [transport experiment](../transport/README.md) separately measures
+compressed bytes, local socket traffic and allocated storage.

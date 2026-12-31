@@ -8,6 +8,8 @@ _EXCLUDED_TREES = [
 ]
 
 def _check_inputs(lock):
+    if "calibrate_beforeit" in lock and len(lock["calibrate_beforeit"]) != 64:
+        fail("missing or malformed CalibrateBeforeIT pin")
     for country, digest in lock["calibration"].items():
         if len(country) != 2 or not country.isalpha() or not country.isupper() or len(digest) != 64:
             fail("invalid calibration input")
@@ -47,11 +49,25 @@ def _install(ctx):
             sha256 = digest,
             block = False,
         ))
+    if "calibrate_beforeit" in lock:
+        downloads.append(ctx.download(
+            url = "https://codeload.github.com/ViennaInstitute/CalibrateBeforeIT.jl/tar.gz/66a442a01763d4b1a860d85441df26e1270ff972",
+            output = "CalibrateBeforeIT.tar.gz",
+            sha256 = lock["calibrate_beforeit"],
+            block = False,
+        ))
     for download in downloads:
         download.wait()
     names = [package["name"] + ".tar.gz" for package in lock["packages"]]
     names.extend([artifact["tree"] + ".tar.gz" for artifact in lock["artifacts"]])
     names.extend([country + ".jld2" for country in lock["calibration"]])
+    if "calibrate_beforeit" in lock:
+        names.append("CalibrateBeforeIT.tar.gz")
+        rows = [
+            "\t".join(["CalibrateBeforeIT", item["name"], item["uuid"], item["version"], item["tree"]])
+            for item in lock["packages"]
+        ]
+        ctx.file("selection.tsv", "\n".join(rows) + "\n", executable = False)
     ctx.file("BUILD.bazel", """
 filegroup(
     name = "archives",
@@ -59,7 +75,7 @@ filegroup(
     srcs = %s,
     visibility = ["//visibility:public"],
 )
-""" % repr(names))
+""" % repr(names) + ('exports_files(["selection.tsv"])\n' if "calibrate_beforeit" in lock else ""))
 
 profile = repository_rule(
     implementation = _install,

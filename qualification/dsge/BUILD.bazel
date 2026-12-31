@@ -29,3 +29,43 @@ py_test(
     srcs = ["test_frbny_gensys.py"],
     deps = [":frbny_gensys"],
 )
+
+py_library(
+    name = "bayes",
+    testonly = True,
+    srcs = ["bayes.py"],
+    imports = ["."],
+    deps = [
+        "//:economics",
+        "//qualification/julia:reference",
+        "@pip//numpy",
+    ],
+)
+
+py_test(
+    name = "test_bayes",
+    srcs = ["test_bayes.py"],
+    deps = [":bayes"],
+)
+
+py_test(
+    name = "frbny_bayes",
+    size = "large",
+    args = [
+        "$(rootpath @julia_linux_x86_64//file)",
+        "$(rootpath :frbny.jl)",
+        "$(rootpath @frbny_dev_sources//:DSGE/Project.toml)",
+        "$(rootpaths @julia_frbny//:archives)",
+    ],
+    data = [
+        "frbny.jl",
+        "@julia_linux_x86_64//file",
+        "@frbny_dev_sources//:DSGE/Project.toml",
+        "@frbny_dev_sources//:sources",
+        "@julia_frbny//:archives",
+    ],
+    main_module = "bayes",
+    tags = ["manual", "block-network"],
+    target_compatible_with = ["@platforms//cpu:x86_64", "@platforms//os:linux"],
+    deps = [":bayes"],
+)

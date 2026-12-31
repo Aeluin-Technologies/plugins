@@ -344,3 +344,161 @@ implied. Precision and population size both change relative to the coarse
 runs. One seed cannot identify policy effects, rank granularities or
 validate a forecast. The unmodified 1:100 profile remains rejected. The
 new variant is confined to the numerical experiment.
+
+## Heterogeneity, labor networks and financial stress
+
+### Protocol before execution
+
+Run `//qualification/abm:micro` in the same pinned offline native profile.
+Use the unchanged [French and Italian published inputs](../../plugins/economics/src/galadril_plugins/economics/abm/README.md#provenance-and-limits)
+and 2019Q4 origin. This analysis derives aggregate statistics from the
+synthetic model. Eurostat and the publication authors bear no responsibility
+for these transformations or their interpretation.
+
+Cross France and Italy, 1:10,000 and 1:1,000, seeds 1729–1731, the native
+and 2,500 bp adaptive rule, and a first-quarter policy rate change of
+zero or +25 quarterly bp. Run four quarters for all 48 arms. Require the
+same five quarterly ledgers and initial stock reconciliation as the main
+test. Check identical starting microstates within each four-arm comparison.
+For seed 1729 require the measured path in every arm to reproduce every
+aggregate observation of an independent run through the regular entrypoint.
+Reject a partial panel. Report means across three seeds and paired changes,
+including the range of rate responses. These are sensitivity measurements,
+insufficient for identification or a scale ranking.
+
+* Compute the terminal Gini coefficient of active workers' disposable
+  income, including unemployed workers and excluding inactive households
+  and owners, and of employment across firms. Use the uncorrected population
+  definition. Reject invalid or negative values and zero total mass.
+* Track each synthetic worker's employer slot quarterly. Require unchanged
+  ordered native worker and firm identifiers and exact equality of every
+  firm's reported employment to its number of links. Reconcile hires from
+  unemployment, separations into unemployment, unchanged links and direct
+  switches to the employed population at each endpoint. Count switches
+  across different principal products, and distinct directed origin and
+  destination firm pairs used during the four quarters. Divide switches
+  and cross-sector switches by the sum of prior-quarter employment over
+  the four transitions. Count distinct routes per 1,000 initially employed
+  workers. These are observed synthetic labor links. The package does not
+  persist a bilateral supplier ledger in its ordinary output.
+* At each quarter opening, count negative-deposit, negative-equity firms
+  eligible for native refinancing. Independently compute the transfer out
+  of bank equity and compare with the package refinancing function on a
+  private copy before advancing the unchanged model. Count distinct slots,
+  repeats and the terminal backlog separately. Report cumulative events
+  per 1,000 slots and the signed bank equity charge relative to opening
+  bank equity. Slots persist through refinancing. They do not identify
+  continuing legal entities or observed business exits.
+* Freeze high-debt membership at opening loans exceeding nonnegative
+  deposits. Compare distinct refinancing incidence between groups.
+  Track job growth separately for firms starting with at most ten simulated
+  employees and for larger firms. Count job outcomes by employer slot,
+  retaining refinancing recipients. Repeat the rate contrast conditional
+  on the rule. Use the difference between conditional and native rate
+  responses to check for interaction. No firm or worker identifier leaves
+  the process.
+
+**Scope of the opening comparison.** The driver compared the starting
+firm employment, sectors, employer links, worker income, corporate
+loans, cash and bank equity for exact equality. This covers the fields
+in `opening` and leaves equality of every other agent state unverified.
+
+### Reproducing the contrasts
+
+The [native constructor](https://github.com/bancaditalia/BeforeIT.jl/blob/f1fea1d4e6ab02f9240074895557207392f2a470/src/model_init/agents.jl)
+starts a fixed population. The
+[labor market](https://github.com/bancaditalia/BeforeIT.jl/blob/f1fea1d4e6ab02f9240074895557207392f2a470/src/markets/search_and_matching_labour.jl)
+updates `O_h` in place. Zero denotes unemployment in the active sample.
+The endpoints cannot expose intermediate states during matching. For
+example, a worker can be dismissed and rehired within a quarter.
+[Refinancing](https://github.com/bancaditalia/BeforeIT.jl/blob/f1fea1d4e6ab02f9240074895557207392f2a470/src/agent_actions/bank.jl#L124-L149)
+takes place at the start of the next step. For each eligible slot the
+bank's signed charge equals loans minus deposits minus the product of
+the replacement loan ratio, capital price and capital. Terminal cases
+will not incur that charge within this window. Published results never
+link synthetic identifiers to observed households, nor to draws at
+another scale.
+
+Pipe the attested test stdout through
+`uv run --no-project --python 3.13 python micro_report.py` from this
+directory. `//qualification/abm:test_micro_report` checks the reducer.
+Only rows tagged MICRO are accepted as data. The reducer checks design
+completeness, identities of arms and metric bounds. It cannot verify
+the authenticity of a log. The native runner separately checks model
+accounts and population links.
+
+The report gives the mean untreated endpoint, the mean and extrema of
+the paired rate changes, the mean paired rule change and the mean
+difference between the rate changes with and without the rule.
+For GDP each change is a ratio to the corresponding untreated value
+minus one. Other columns use subtraction in model units. Rates and
+shares in the report are fractions, except where specified per 1,000.
+Changed behavior can alter subsequent random draws, so a shared seed
+does not ensure common shocks after initialization.
+
+### Observed heterogeneity
+
+[BuildBuddy 8ba88528](https://app.buildbuddy.io/invocation/8ba88528-4241-4e8b-b169-a7975783ae9f)
+passed in 199.8 seconds. All 15 independent controls, 48 arms and 16 full
+aggregate replays passed. The [report tests](https://app.buildbuddy.io/invocation/b1146651-3310-4ea1-bf92-1173502785d8)
+also passed. The SHA-256 of the 48 MICRO rows in emission order, each
+terminated by LF, is
+`45bed79e416bc279a35e7f5a009b8de4e3b1ea9b714d5c8662000dcc9f1fe3f4`.
+All 24 single-treatment terminal GDP changes reproduced the corresponding
+[earlier three-seed output](https://app.buildbuddy.io/invocation/c4b073bc-f6bf-436e-9dd0-e4e2de4a2bd5)
+exactly as binary64 ratios. That earlier combined run failed at 1:100.
+Only its completed 1:10,000 and 1:1,000 observations enter this check.
+
+The table reports three-seed means for the untreated trajectories.
+Switches are per 100,000 prior employed worker-quarters. Routes are
+per 1,000 initial jobs. All untreated switches crossed a product sector.
+
+| Country | Scale | Income Gini | Employment Gini | Switches | Routes | Refinancings per 1,000 firms | Bank equity charge (%) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| FR | 1:10,000 | 0.17912 | 0.67569 | 0 | 0 | 8.511 | 0.771 |
+| FR | 1:1,000 | 0.17860 | 0.75969 | 0.974 | 0.039 | 8.974 | 0.768 |
+| IT | 1:10,000 | 0.22787 | 0.64063 | 0 | 0 | 0 | 0 |
+| IT | 1:1,000 | 0.22704 | 0.71097 | 1.377 | 0.055 | 0 | 0 |
+
+Increasing resolution raised the employment Gini by 0.0840 in France
+and 0.0703 in Italy while the income Gini moved by less than 0.001.
+At 1:10,000 the absence of observed untreated employer-to-employer moves
+does not exclude flows through unemployment. At 1:1,000 the French
+adaptive arm without a rate shock added 3.575 direct switches per
+100,000 worker-quarters over its baseline. These rare counts do not
+establish a stable transition network.
+
+Across all arms French refinancings involved 4 of 470 or 41 of 4,569
+slots depending on scale. The mean incidence among opening high-debt
+slots was 0.928% and 0.982% in the respective untreated populations.
+No lower-debt French slot or Italian slot required refinancing. No slot
+was refinanced twice and no arm had a remaining terminal backlog. The
+rate increase raised the French charge by an average of 0.0050 and 0.0067
+percentage points of opening bank equity respectively while the number
+of refinancings stayed fixed. The sample cannot explain bankruptcy risk
+in a country where the event count is zero.
+
+### Matched policy and investment responses
+
+The GDP columns show percentage changes at quarter four. Brackets give
+the range across seeds. The interaction is the rate response with the
+adaptive rule minus the response with ordinary behavior, in percentage
+points. The two job columns give the change in four-quarter job growth
+in percentage points caused within the simulation by the rate arm
+relative to the native baseline, grouped by initial firm size.
+
+| Country | Scale | Rate only | Rate conditional on rule | Interaction | ≤10 jobs | >10 jobs |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| FR | 1:10,000 | +0.133 [−0.672, +0.665] | −0.484 [−0.796, +0.033] | −0.618 | +0.001 | −0.045 |
+| FR | 1:1,000 | +0.799 [−0.008, +1.328] | +0.597 [−0.014, +1.349] | −0.202 | −0.041 | +0.774 |
+| IT | 1:10,000 | −1.017 [−1.685, −0.612] | −0.864 [−1.197, −0.263] | +0.153 | 0.000 | −0.902 |
+| IT | 1:1,000 | −0.213 [−0.658, +0.148] | +0.547 [−0.247, +1.203] | +0.760 | +0.065 | −0.207 |
+
+Only the coarse Italian rate response retained its sign across all
+three draws with and without the adaptive rule. The finer Italian mean
+changed sign after adding the rule, and both seed ranges include zero.
+This cannot establish a monetary transmission effect. The ten-worker
+threshold is fixed in simulated units, so differences across resolutions
+can reflect changed stratum membership. The analysis covers an employment
+network. Supplier transactions, individual energy use, realized export
+exposure and causal estimates of firm decisions remain unobserved.

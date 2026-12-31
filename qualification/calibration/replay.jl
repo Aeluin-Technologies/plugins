@@ -5,6 +5,7 @@ using JLD2: load
 using Dates: DateTime
 using SHA: sha256
 include("source.jl")
+include("national.jl")
 
 const FILES = (
     "FR" => "a70364feddddc3e0e1e242657f89d6e4ca1668581e518c7aa85225e1a4dd4e9b",
@@ -69,13 +70,18 @@ function replay(country, digest)
     @testset "Raw source vectors $country" begin
         compare_source(country, series)
     end
+    @testset "Full archive $country" begin
+        compare_national(country, co, y)
+    end
     wages = series("wages_by_sector")
     holdout(country, "D11", wages, [wage_fill(pay, wages, j) for j in 1:62])
     holdout(country, "SAL_DC", series("employees"), fill(employed(missing), 62))
 end
 
 setprecision(BigFloat, 128) do
-    for (country, digest) in FILES
-        replay(country, digest)
+    @testset "National profiles" begin
+        for (country, digest) in FILES
+            replay(country, digest)
+        end
     end
 end

@@ -1,0 +1,18 @@
+peg maximum through q8 8.952304432532139e-07 q9 0.0288358981832529
+purchase balance max error 1.7763568394002505e-15
+floating stock max error 0.0006200940847094216 peak quarter 8
+GDP max error 0.004776682906898106 deflator max error 0.011477490460114977 simple diagnostic 0.0034136934891995964
+cells within 0.01 5
+peg stock max error 0.0006200940847094216 peak quarter 8
+GDP max error 0.00436998294063945 deflator max error 0.07818193536365102 simple diagnostic 0.004607782196379459
+cells within 0.01 4
+higher risk stock max error 0.000823291545259508 peak quarter 8
+GDP max error 0.0033824743547898883 deflator max error 0.010389196818001628 simple diagnostic 0.003049068985678499
+cells within 0.01 5
+UIP stock max error 0.0006490969457981777 peak quarter 8
+GDP max error 0.004738442264777855 deflator max error 0.006372004347988551 simple diagnostic 0.00447138787812467
+cells within 0.01 6
+impact -1.0369072485962225 common path max difference 0.0001593568147018054
+GDP peak 0.7102127628670671 5 CPI peak 0.38267722229784884 4
+trailing CPI False one-step max error 0.046620636477222144 recursive max error 0.07496555559508922
+trailing CPI True one-step max error 0.005476147894153849 recursive max error 0.010222199816206978

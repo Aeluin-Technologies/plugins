@@ -1,0 +1,380 @@
+{
+  "dynare": {
+    "path": "pool/main/d/dynare/dynare_5.3-1_amd64.deb",
+    "sha256": "9d382f67b15267ca33d6127d802e86b27890da5758bcbccf4837771605d932b7",
+    "size": 4566064,
+    "version": "5.3-1"
+  },
+  "libaec0": {
+    "path": "pool/main/liba/libaec/libaec0_1.0.6-1+b1_amd64.deb",
+    "sha256": "8a403015309664cff739053569062eb99fa92646029191d056a587a3fabd1845",
+    "size": 21144,
+    "version": "1.0.6-1+b1"
+  },
+  "libamd2": {
+    "path": "pool/main/s/suitesparse/libamd2_5.12.0+dfsg-2_amd64.deb",
+    "sha256": "d36ec629f9aa2b90ca076cd5d78b01d4bef4dc3969f22a85b20fa7f448d97cd5",
+    "size": 36248,
+    "version": "1:5.12.0+dfsg-2"
+  },
+  "libaom3": {
+    "path": "pool/main/a/aom/libaom3_3.6.0-1+deb12u2_amd64.deb",
+    "sha256": "33fd9b3af7c1bf65fd7e603d60f5034ac3bc0b4eefdabd8c33de8daff0e87205",
+    "size": 1850372,
+    "version": "3.6.0-1+deb12u2"
+  },
+  "libarpack2": {
+    "path": "pool/main/a/arpack/libarpack2_3.8.0-3_amd64.deb",
+    "sha256": "949773b357e8f4c74fbc585f2fbee452adb2931c3d36a5baf8eae49f7d45bede",
+    "size": 102036,
+    "version": "3.8.0-3"
+  },
+  "libblas3": {
+    "path": "pool/main/l/lapack/libblas3_3.11.0-2_amd64.deb",
+    "sha256": "9aae8058b8d02b800bdafc5b340614df1442a2d2abbc2d351947c0fdd67aa08a",
+    "size": 148592,
+    "version": "3.11.0-2"
+  },
+  "libcamd2": {
+    "path": "pool/main/s/suitesparse/libcamd2_5.12.0+dfsg-2_amd64.deb",
+    "sha256": "dbf820f0f32ab43ec727c385e3c4b6a84c5a1a6ae5de8a33611e39bdb23b4229",
+    "size": 37808,
+    "version": "1:5.12.0+dfsg-2"
+  },
+  "libccolamd2": {
+    "path": "pool/main/s/suitesparse/libccolamd2_5.12.0+dfsg-2_amd64.deb",
+    "sha256": "56726527d9b144019654d79f9ca2fada0cd388752df3ff6aad0c926f4a6bff11",
+    "size": 39736,
+    "version": "1:5.12.0+dfsg-2"
+  },
+  "libcholmod3": {
+    "path": "pool/main/s/suitesparse/libcholmod3_5.12.0+dfsg-2_amd64.deb",
+    "sha256": "1059cc10eba66ec6437e0be640686bf9fd0c28e6b124ddddca6fabcb302991af",
+    "size": 334664,
+    "version": "1:5.12.0+dfsg-2"
+  },
+  "libcolamd2": {
+    "path": "pool/main/s/suitesparse/libcolamd2_5.12.0+dfsg-2_amd64.deb",
+    "sha256": "d7f6517f4e19438f7725b6efe405f5850e3e71534f45c260372919feda2c234e",
+    "size": 32940,
+    "version": "1:5.12.0+dfsg-2"
+  },
+  "libcxsparse3": {
+    "path": "pool/main/s/suitesparse/libcxsparse3_5.12.0+dfsg-2_amd64.deb",
+    "sha256": "cef5c1512462763e9fcab3612270d866a24d232dd93543a5b5d41535aeeb23c1",
+    "size": 80684,
+    "version": "1:5.12.0+dfsg-2"
+  },
+  "libdav1d6": {
+    "path": "pool/main/d/dav1d/libdav1d6_1.0.0-2+deb12u1_amd64.deb",
+    "sha256": "197f08108242177aeae4c04aac11825c39b7d18598191ab769f910687ccb387f",
+    "size": 513432,
+    "version": "1.0.0-2+deb12u1"
+  },
+  "libde265-0": {
+    "path": "pool/main/libd/libde265/libde265-0_1.0.11-1+deb12u2_amd64.deb",
+    "sha256": "cef2a550eb3aa0f7d01799a3ab5d5c10b48d0184c41d23ebdefd2e43f0800f42",
+    "size": 185140,
+    "version": "1.0.11-1+deb12u2"
+  },
+  "libdeflate0": {
+    "path": "pool/main/libd/libdeflate/libdeflate0_1.14-1_amd64.deb",
+    "sha256": "3d4b39f94317b64a860db8a7a8b581b555124cd461fe07ec0d347edbdb9f6683",
+    "size": 61416,
+    "version": "1.14-1"
+  },
+  "libfftw3-double3": {
+    "path": "pool/main/f/fftw3/libfftw3-double3_3.3.10-1_amd64.deb",
+    "sha256": "e5d8c553fa9b5856436dbea6b7fb6845343d615185c8bb3ef5206cfee68c5734",
+    "size": 775768,
+    "version": "3.3.10-1"
+  },
+  "libfftw3-single3": {
+    "path": "pool/main/f/fftw3/libfftw3-single3_3.3.10-1_amd64.deb",
+    "sha256": "42a4c9c3371f4cc0604e57ea99c7362da3a87de75240b13840b0607149c24a54",
+    "size": 805768,
+    "version": "3.3.10-1"
+  },
+  "libfontconfig1": {
+    "path": "pool/main/f/fontconfig/libfontconfig1_2.14.1-4_amd64.deb",
+    "sha256": "16ee38d374e064f534116dc442b086ef26f9831f1c0af7e5fb4fe4512e700649",
+    "size": 385664,
+    "version": "2.14.1-4"
+  },
+  "libfreetype6": {
+    "path": "pool/main/f/freetype/libfreetype6_2.12.1+dfsg-5+deb12u4_amd64.deb",
+    "sha256": "8043e479f73f29992d652e3f9dfe8b17f9780c7ea6330afe379ec5f9f188ac44",
+    "size": 397736,
+    "version": "2.12.1+dfsg-5+deb12u4"
+  },
+  "libgfortran5": {
+    "path": "pool/main/g/gcc-12/libgfortran5_12.2.0-14+deb12u1_amd64.deb",
+    "sha256": "63d38775d20c425c1f00914b52167ae0e3b4639facdb0aa734877279fb716fbb",
+    "size": 792696,
+    "version": "12.2.0-14+deb12u1"
+  },
+  "libgl1": {
+    "path": "pool/main/libg/libglvnd/libgl1_1.6.0-1_amd64.deb",
+    "sha256": "6f89b1702c48e9a2437bb3c1ffac8e1ab2d828fc28b3d14b2eecd4cc19b2c790",
+    "size": 88448,
+    "version": "1.6.0-1"
+  },
+  "libgl2ps1.4": {
+    "path": "pool/main/g/gl2ps/libgl2ps1.4_1.4.2+dfsg1-2_amd64.deb",
+    "sha256": "e92c67bdf9373b3315ef101119cf7ef96ac5ae4ffa9b9c2445686f1af1425260",
+    "size": 41288,
+    "version": "1.4.2+dfsg1-2"
+  },
+  "libglu1-mesa": {
+    "path": "pool/main/libg/libglu/libglu1-mesa_9.0.2-1.1_amd64.deb",
+    "sha256": "8f81a5fd51c1c35719757f05968b205b0c93ecc80c091781d8bfb5326eb95142",
+    "size": 178084,
+    "version": "9.0.2-1.1"
+  },
+  "libglvnd0": {
+    "path": "pool/main/libg/libglvnd/libglvnd0_1.6.0-1_amd64.deb",
+    "sha256": "b6da5b153dd62d8b5e5fbe25242db1fc05c068707c365db49abda8c2427c75f8",
+    "size": 51820,
+    "version": "1.6.0-1"
+  },
+  "libglx0": {
+    "path": "pool/main/libg/libglvnd/libglx0_1.6.0-1_amd64.deb",
+    "sha256": "95f568df73dedf43ae66834a75502112e0d4f3ad7124f3dbfa790b739383b896",
+    "size": 34384,
+    "version": "1.6.0-1"
+  },
+  "libgraphicsmagick++-q16-12": {
+    "path": "pool/main/g/graphicsmagick/libgraphicsmagick++-q16-12_1.4+really1.3.40-4+deb12u1_amd64.deb",
+    "sha256": "80fa067607c95ac293792d0fafdc9129db2561abf77af0847c0fa5cf4824ba46",
+    "size": 115160,
+    "version": "1.4+really1.3.40-4+deb12u1"
+  },
+  "libgraphicsmagick-q16-3": {
+    "path": "pool/main/g/graphicsmagick/libgraphicsmagick-q16-3_1.4+really1.3.40-4+deb12u1_amd64.deb",
+    "sha256": "e032e865a709ba06aa2343c584f2df246357696ff24233f8e6e50c6603d515b1",
+    "size": 1180096,
+    "version": "1.4+really1.3.40-4+deb12u1"
+  },
+  "libgsl27": {
+    "path": "pool/main/g/gsl/libgsl27_2.7.1+dfsg-5+deb12u1_amd64.deb",
+    "sha256": "7a2ac4431a1bfa2e1776961d4f3d82d6b660fc3fa62e7bfbc4a14aaf013fa422",
+    "size": 940700,
+    "version": "2.7.1+dfsg-5+deb12u1"
+  },
+  "libgslcblas0": {
+    "path": "pool/main/g/gsl/libgslcblas0_2.7.1+dfsg-5+deb12u1_amd64.deb",
+    "sha256": "46bd7671bbf548b0d13be8523a8ac7e453009fd2e7a480d07458aad99828f393",
+    "size": 108140,
+    "version": "2.7.1+dfsg-5+deb12u1"
+  },
+  "libhdf5-103-1": {
+    "path": "pool/main/h/hdf5/libhdf5-103-1_1.10.8+repack1-1_amd64.deb",
+    "sha256": "25d7c1c734f054b8f3f94f2d4e12484462b058ebc81ced239d2abe97a301ab23",
+    "size": 1236980,
+    "version": "1.10.8+repack1-1"
+  },
+  "libheif1": {
+    "path": "pool/main/libh/libheif/libheif1_1.15.1-1+deb12u1_amd64.deb",
+    "sha256": "13a0a3a6e22ddf5eb891b7c7873ace79f13f2c96473576e5f7da2ae3228a2113",
+    "size": 215348,
+    "version": "1.15.1-1+deb12u1"
+  },
+  "libhwy1": {
+    "path": "pool/main/h/highway/libhwy1_1.0.3-3+deb12u1_amd64.deb",
+    "sha256": "58db3098074f192d32784cf2d070f82d4e26b10d54bc723830a6b9a43be5013b",
+    "size": 347628,
+    "version": "1.0.3-3+deb12u1"
+  },
+  "libjbig0": {
+    "path": "pool/main/j/jbigkit/libjbig0_2.1-6.1_amd64.deb",
+    "sha256": "6b07c77b700a615642888a82ba92a7e7c429d04b9c8669c62b2263f15c4c4059",
+    "size": 31704,
+    "version": "2.1-6.1"
+  },
+  "libjpeg62-turbo": {
+    "path": "pool/main/libj/libjpeg-turbo/libjpeg62-turbo_2.1.5-2_amd64.deb",
+    "sha256": "95ec30140789a342add8f8371ed018924de51b539056522b66f207b25cba9cad",
+    "size": 166332,
+    "version": "1:2.1.5-2"
+  },
+  "libjxl0.7": {
+    "path": "pool/main/j/jpeg-xl/libjxl0.7_0.7.0-10+deb12u1_amd64.deb",
+    "sha256": "19e747c8b509af924d5d2b1602e9eb68ff60a93576e07e0dfd55ca1f857fdf65",
+    "size": 1045736,
+    "version": "0.7.0-10+deb12u1"
+  },
+  "liblapack3": {
+    "path": "pool/main/l/lapack/liblapack3_3.11.0-2_amd64.deb",
+    "sha256": "4cb4ba9c36ee0242d91c8bcd69286db59a6a0c86f8c522b72f5eb0053e127d7d",
+    "size": 2322744,
+    "version": "3.11.0-2"
+  },
+  "liblcms2-2": {
+    "path": "pool/main/l/lcms2/liblcms2-2_2.14-2+deb12u1_amd64.deb",
+    "sha256": "333efe13d165b8a98194d95e72fd10b502ebbee4dc2eb43fc2ab83e2b53e5f17",
+    "size": 153540,
+    "version": "2.14-2+deb12u1"
+  },
+  "liblerc4": {
+    "path": "pool/main/l/lerc/liblerc4_4.0.0+ds-2_amd64.deb",
+    "sha256": "771f5c47ca69f24ca61e4be0c98c5912b182ce442f921697d17a472f3ded5c9c",
+    "size": 170368,
+    "version": "4.0.0+ds-2"
+  },
+  "libmatio11": {
+    "path": "pool/main/libm/libmatio/libmatio11_1.5.23-2+deb12u1_amd64.deb",
+    "sha256": "d8ca016c6ea1fffd572522160c8db0243d2bed4b59b4c4269b94e253533f9030",
+    "size": 103436,
+    "version": "1.5.23-2+deb12u1"
+  },
+  "libmetis5": {
+    "path": "pool/main/m/metis/libmetis5_5.1.0.dfsg-7_amd64.deb",
+    "sha256": "6b6fa5da967d00d366df6853a8969ed1597d73ffbd18276f7afad0a4b13fead6",
+    "size": 171052,
+    "version": "5.1.0.dfsg-7"
+  },
+  "libnuma1": {
+    "path": "pool/main/n/numactl/libnuma1_2.0.16-1_amd64.deb",
+    "sha256": "639e1ab6bd66ead40db8a22c332d7199679fa22db261cac34444eb8eb4c17dda",
+    "size": 20964,
+    "version": "2.0.16-1"
+  },
+  "libopengl0": {
+    "path": "pool/main/libg/libglvnd/libopengl0_1.6.0-1_amd64.deb",
+    "sha256": "dc71cb5aaddeb8b09b3d63b8426fd651d8c79ad55b23dbe640c1abbc94c85013",
+    "size": 30644,
+    "version": "1.6.0-1"
+  },
+  "libpng16-16": {
+    "path": "pool/main/libp/libpng1.6/libpng16-16_1.6.39-2+deb12u5_amd64.deb",
+    "sha256": "a56d64bfaa9da12aafb83347909e62e6fd5fd251e6b34c194065911a30359978",
+    "size": 276660,
+    "version": "1.6.39-2+deb12u5"
+  },
+  "libqrupdate1": {
+    "path": "pool/main/q/qrupdate/libqrupdate1_1.1.2-4_amd64.deb",
+    "sha256": "9387d2b2ef209fe84e4258fea3063b489c99ca6f24e2f3b6dbec7d2a622fe55e",
+    "size": 37756,
+    "version": "1.1.2-4"
+  },
+  "libslicot0": {
+    "path": "pool/main/s/slicot/libslicot0_5.0+20101122-4_amd64.deb",
+    "sha256": "c91fe42e975d0db7c07fa28f69aac9f85dd84a74193f49fb26f42f1d1d85955c",
+    "size": 1007048,
+    "version": "5.0+20101122-4"
+  },
+  "libspqr2": {
+    "path": "pool/main/s/suitesparse/libspqr2_5.12.0+dfsg-2_amd64.deb",
+    "sha256": "1de1de751a5f760073aab29bbd2c8a6f1c626d9d1f6b6b48071b6aa03833e508",
+    "size": 82240,
+    "version": "1:5.12.0+dfsg-2"
+  },
+  "libsuitesparseconfig5": {
+    "path": "pool/main/s/suitesparse/libsuitesparseconfig5_5.12.0+dfsg-2_amd64.deb",
+    "sha256": "b371af0bf1c3aaa3b5e80abca522ecc3ae34a376255813ef15523b0d39b9e710",
+    "size": 23892,
+    "version": "1:5.12.0+dfsg-2"
+  },
+  "libsz2": {
+    "path": "pool/main/liba/libaec/libsz2_1.0.6-1+b1_amd64.deb",
+    "sha256": "a8513083422773f2862cff32e43feb4b2133b4aaad6f9633ba31eb34530580a9",
+    "size": 7804,
+    "version": "1.0.6-1+b1"
+  },
+  "libtiff6": {
+    "path": "pool/main/t/tiff/libtiff6_4.5.0-6+deb12u4_amd64.deb",
+    "sha256": "255cd1d9f204355c366638ee21756234a8d43c03a3de18a5af6cdd94765b5053",
+    "size": 316172,
+    "version": "4.5.0-6+deb12u4"
+  },
+  "libumfpack5": {
+    "path": "pool/main/s/suitesparse/libumfpack5_5.12.0+dfsg-2_amd64.deb",
+    "sha256": "a90c00c1c6271e67027614d799214176157863d0992b4409af703135e15c04b3",
+    "size": 244748,
+    "version": "1:5.12.0+dfsg-2"
+  },
+  "libwebp7": {
+    "path": "pool/main/libw/libwebp/libwebp7_1.2.4-0.2+deb12u1_amd64.deb",
+    "sha256": "7259b7ce46444694ce536360ad53acb68eb3b47a7ff81d7b1b8a3939b2ac9918",
+    "size": 285512,
+    "version": "1.2.4-0.2+deb12u1"
+  },
+  "libwebpmux3": {
+    "path": "pool/main/libw/libwebp/libwebpmux3_1.2.4-0.2+deb12u1_amd64.deb",
+    "sha256": "cc7d04d56ff8112ef5ed94050b0a440a9b4cea9d1d6f97e2a4016c8cc042c2f1",
+    "size": 109492,
+    "version": "1.2.4-0.2+deb12u1"
+  },
+  "libwmflite-0.2-7": {
+    "path": "pool/main/libw/libwmf/libwmflite-0.2-7_0.2.12-5.1_amd64.deb",
+    "sha256": "d8088e0c0865de02fa139111bb6b4cdaf07e5a5c440bcb18158517d449e19b61",
+    "size": 75164,
+    "version": "0.2.12-5.1"
+  },
+  "libx11-6": {
+    "path": "pool/main/libx/libx11/libx11-6_1.8.4-2+deb12u2_amd64.deb",
+    "sha256": "d88c973e79fd9b65838d77624142952757e47a6eb1a58602acf0911cf35989f4",
+    "size": 759544,
+    "version": "2:1.8.4-2+deb12u2"
+  },
+  "libx265-199": {
+    "path": "pool/main/x/x265/libx265-199_3.5-2+b1_amd64.deb",
+    "sha256": "9cd87d1b0c56f34f51bcbe8bdb55ebb45dd08ce6c0c6ff2dc77378bac3f64cc0",
+    "size": 1150056,
+    "version": "3.5-2+b1"
+  },
+  "libxau6": {
+    "path": "pool/main/libx/libxau/libxau6_1.0.9-1_amd64.deb",
+    "sha256": "679db1c4579ec7c61079adeaae8528adeb2e4bf5465baa6c56233b995d714750",
+    "size": 19720,
+    "version": "1:1.0.9-1"
+  },
+  "libxcb1": {
+    "path": "pool/main/libx/libxcb/libxcb1_1.15-1_amd64.deb",
+    "sha256": "fdc61332a3892168f3cc9cfa1fe9cf11a91dc3e0acacbc47cbc50ebaa234cc71",
+    "size": 144052,
+    "version": "1.15-1"
+  },
+  "libxdmcp6": {
+    "path": "pool/main/libx/libxdmcp/libxdmcp6_1.1.2-3_amd64.deb",
+    "sha256": "ecb8536f5fb34543b55bb9dc5f5b14c9dbb4150a7bddb3f2287b7cab6e9d25ef",
+    "size": 26344,
+    "version": "1:1.1.2-3"
+  },
+  "libxext6": {
+    "path": "pool/main/libx/libxext/libxext6_1.3.4-1+b1_amd64.deb",
+    "sha256": "504b7be9d7df4f6f4519e8dd4d6f9d03a9fb911a78530fa23a692fba3058cba6",
+    "size": 52932,
+    "version": "2:1.3.4-1+b1"
+  },
+  "octave": {
+    "path": "pool/main/o/octave/octave_7.3.0-2_amd64.deb",
+    "sha256": "04a1536a0751ff0edf24850f2cdb0c1a921233cb8421d8479c31c308a369db6c",
+    "size": 10249536,
+    "version": "7.3.0-2"
+  },
+  "octave-common": {
+    "path": "pool/main/o/octave/octave-common_7.3.0-2_all.deb",
+    "sha256": "4c46f7314b0bc471db63d4733ae4a798e9c2185d790d19862454d976ed071cbb",
+    "size": 6256908,
+    "version": "7.3.0-2"
+  },
+  "octave-jsonlab": {
+    "path": "pool/main/o/octave-jsonlab/octave-jsonlab_2.0-2_all.deb",
+    "sha256": "3923fccfbaa56dc491248263b02debbfa43ef0be3414bdee9fac52173fe3edb7",
+    "size": 81052,
+    "version": "2.0-2"
+  },
+  "octave-statistics": {
+    "path": "pool/main/o/octave-statistics/octave-statistics_1.5.3-2_amd64.deb",
+    "sha256": "eaba38c68cf28aeb7478aa5cb6cf24466d88fe879ac00b722a05c510fa429fa7",
+    "size": 591600,
+    "version": "1.5.3-2"
+  },
+  "octave-zmat": {
+    "path": "pool/main/z/zmat/octave-zmat_0.9.8+ds-8_amd64.deb",
+    "sha256": "e6970480494f1dfb1abc21ffe0648a9312a030ca2189a60b91c14aa9cc08ded1",
+    "size": 43788,
+    "version": "0.9.8+ds-8"
+  }
+}

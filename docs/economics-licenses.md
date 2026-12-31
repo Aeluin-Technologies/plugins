@@ -48,8 +48,10 @@ publisher or establish redistribution rights.
 The first three Pkg runs reported 74 BeforeIT, 44 ABCredit and 65 MacroModelling
 package trees, 129 distinct across profiles. Different versions of
 DataStructures, OrderedCollections and Parsers appear in different runs.
-The original FRBNY resolution adds 278 trees. The inventory includes
-a source notice for all 407 distinct trees, including parent-repository
+The original FRBNY resolution adds 278 trees. The proposed headless
+CalibrateBeforeIT resolution has 86 package trees, five additional to
+that union. The inventory includes a source notice for all 412 distinct
+trees, including parent-repository
 terms for MPIPreferences. Check the
 lock files in this checkout for uncovered packages with the following
 command. A successful check establishes lookup coverage only.
@@ -153,7 +155,8 @@ release images, downloads and shared artifact caches.
   explicitly say GPL-3.0-or-later. Treat the combined work as unresolved
   for distribution even if an SBOM lists Apache for BeforeIT.
 * [CalibrateBeforeIT 0.1.0](https://github.com/ViennaInstitute/CalibrateBeforeIT.jl/tree/66a442a01763d4b1a860d85441df26e1270ff972)
-  has AGPL v3 text. Its BeforeIT compat entry `0` does not select 0.6.0.
+  has AGPL v3 text. Its BeforeIT compat entry `0` permits multiple versions,
+  including 0.6.0.
   [ABCredit 0.1.3](https://github.com/bancaditalia/ABCredit.jl/blob/14d7d5a53c07142234b88812aadcad5464c9d628/LICENSE)
   also carries AGPL v3. Retain the calibration program's revision,
   imputations, input hashes and outputs separately. Running BeforeIT on
@@ -173,6 +176,33 @@ each binary's own `share/licenses` and the actual linked libraries.
 flags mixed SuiteSparse GPL/LGPL modules, GMP, MPFR and a libgit2
 linking exception. PackageCompiler sysimages need their own review.
 
+### Calibration database
+
+The [headless profile](../qualification/julia/calibrate.lock.json) omits
+Plots and Revise. Review this adaptation
+and the actual network boundary under the calibration program's AGPL
+terms before offering it as a service. The additions to the full set of
+reviewed package trees are DBInterface 2.8.0, FixedPointDecimals 0.6.5,
+QuackIO 0.1.5, DuckDB.jl 1.5.5 and DuckDB_jll 1.5.6+0. Their registry
+tree license blobs contain MIT terms for Julia code.
+
+The [Linux x86_64 glibc cxx11 archive](https://github.com/JuliaBinaryWrappers/DuckDB_jll.jl/blob/7ab9f211c04671120bd192b70da45406d3063be1/Artifacts.toml)
+is 54,488,387 bytes in the [release metadata](https://api.github.com/repos/JuliaBinaryWrappers/DuckDB_jll.jl/releases/tags/DuckDB-v1.5.6%2B0).
+The wrapper and release both declare SHA-256
+`3cd72d1ffb14c1c47a1c6155fd11c4e5487342c7fa367a373ee7e6738a8e712f`.
+The [build recipe](https://github.com/JuliaPackaging/Yggdrasil/blob/f105352b1dfc11a38327d3104c570e30bfd3e7b8/D/DuckDB/build_tarballs.jl)
+uses [DuckDB core under MIT](https://github.com/duckdb/duckdb/blob/069cc9f9b5be802405797faecc284961b07c70ef/LICENSE),
+requests Parquet, JSON and the shell, skips jemalloc and enables extension
+autoinstall and autoload. Keep qualification offline, verify
+[extension controls](https://duckdb.org/docs/stable/operations_manual/securing_duckdb/overview)
+and record any extensions separately. Preserve the core and Julia notices.
+Resolve the [third-party sources](https://github.com/duckdb/duckdb/tree/069cc9f9b5be802405797faecc284961b07c70ef/third_party)
+against the specific build. We checked the declared archive digest and
+[inventoried the binaries](../qualification/rights/README.md#separate-julia-calibration-archive).
+The archive includes 18 static libraries, the shell and libduckdb.so,
+without an identifiable standalone license file. Keep redistribution
+on hold pending notice reconciliation and review of embedded code.
+
 ## Other engines, scientific models and replication
 
 | Object | Evidence and scope |
@@ -181,7 +211,7 @@ linking exception. PackageCompiler sysimages need their own review.
 | [MacroModelling 0.3.1](https://github.com/thorek1/MacroModelling.jl/blob/9dd3026b713609f3e11294c03c306ff2ff6210d0/LICENSE) | MIT for engine source. Retain notice and grant. Imported equations, included scripts, calibration tables and exports need a lineage review. |
 | [Smets–Wouters 2007 Dynare implementation](https://github.com/JohannesPfeifer/DSGE_mod/blob/26c21f79e4c6a6b19b18e6330edc5b23489907a4/Smets_Wouters_2007/Smets_Wouters_2007.mod) | GPL-3.0-or-later expressly scoped to this implementation. Input SHA-256 `cd2790c33f253d6b8e6205423935642bf9b103a9217bfa261eb75b55be5de9c8`. Review transformed code and embedded source. The [original replication](https://doi.org/10.1257/aer.97.3.586), data and mode files need separate checks. The DynarePreprocessor 7.0.0+0 binary archive carries GPL v3 COPYING. Dynare.jl has a separate license row. |
 | [MMB EA_SW03](https://github.com/IMFS-MMB/mmb-rep/tree/26397a7a5ec97f2e4a63c4590411ccf612c572bf/EA_SW03) | No root redistribution grant established. Keep the scripts, workbook, plots and original matrices external. Compare independently derived equations with identified published statistics and record the [comparison protocol](../plugins/economics/src/galadril_plugins/economics/dsge/README.md). |
-| [Snowdrop](https://github.com/gumilevskij/Framework/blob/ec92f70f48f0fd54bbb4089656d75a92b41b393f/LICENSE) | GPL v3 text in the software repository. The CC BY 4.0 license on the [JOSS article](https://doi.org/10.21105/joss.08197) concerns the paper. |
+| [Snowdrop](https://github.com/gumilevskij/Framework/blob/ec92f70f48f0fd54bbb4089656d75a92b41b393f/LICENSE) | GPL v3 text conflicts with LGPL-3.0-or-later in [1.0.11 metadata](https://github.com/gumilevskij/Framework/blob/ec92f70f48f0fd54bbb4089656d75a92b41b393f/pyproject.toml). The [isolated comparison](../qualification/snowdrop/README.md) uses the upstream BinderPesaran.py pin `6eaab3e95df087945381cb7f5c77e18628b14b95fb7b4031f026ccc8c8eda36d`, verified against the source revision. Resolve terms with the rights holder before redistributing any extracted function. The [JOSS article](https://doi.org/10.21105/joss.08197) has separate CC BY 4.0 terms. |
 | [BEAR](https://github.com/european-central-bank/BEAR-toolbox/blob/8401f61f3081c87b205cc287be7b644c53a27896/BEAR%20End%20User%20Licence%20Agreement.pdf) | The ECB EULA §2 restricts execution to private or internal use and requires explicit permission for third-party distribution or transfer. Leave out of distributed and hosted profiles. |
 | [JDemetra+](https://github.com/jdemetra/jdplus-main/blob/fd8d0b311830414adfb8a3fa21b202cae839a53e/LICENSE) and [R BVAR 1.0.5](https://github.com/cran/BVAR/blob/aeb14b44b1ab037b3c00aa1d2b0b7035dead11dc/LICENSE) | EUPL 1.2 for jdplus-main. BVAR's LICENSE identifies GPL ≥3 for code and modified ODC-BY 1.0 for FRED-MD/QD. Reconcile package metadata and review database conditions separately. |
 | Other references | PyFRB/US, dyno.py, R gEcon, SFC libraries, Octave, MATLAB and their model collections remain unevaluated for redistribution here. Obtain exact revisions and separate evidence before use in a distributed profile. |
@@ -199,9 +229,11 @@ These are comparator observations, outside the base environment.
 ### Linux research wheels
 
 The [wheel metadata inventory](../qualification/license_economics_python.tsv)
-records 88 distinct package versions across the [gEconpy](../qualification/gecon/requirements.txt)
-(63), [household](../qualification/households/requirements.txt) (12) and
-[Ray](../qualification/abm/requirements_lock.txt) (17) test environments.
+records 100 distinct package versions across the [gEconpy](../qualification/gecon/requirements.txt)
+(63), [household](../qualification/households/requirements.txt) (15) and
+[Ray](../qualification/abm/requirements_lock.txt) (17) profiles and the
+[DynamicFactorMQ](../qualification/dynamic_factor/requirements.txt) (13)
+test environment.
 For each version we matched one CPython 3.13 Linux x86_64 compatible
 wheel digest listed in PyPI release metadata to an allowed hash in every
 named profile. The final two fields identify the separately fetched
@@ -214,9 +246,22 @@ of its native binaries requires separate execution evidence.
 * Keep gEconpy in its test environment. Check GPL scope of the worker,
   generated programs and copied example content before distribution.
   Separate research execution does not authorize bundling these files.
+* Statsmodels 0.15.0 reports BSD-3-Clause. Inspect the actual numerical
+  wheels used in the DynamicFactorMQ comparison alongside pandas 3.1.0
+  and Patsy's BSD notices. Record the selected license for dual-licensed
+  dependencies such as python-dateutil 2.9.0.post0.
 * Preserve MIT notices for Econpizza and Sequence-Jacobian if copied.
   Review JAXlib native dependencies, llvmlite's BSD and Apache terms
   with LLVM exception, and NumPy and SciPy native notices separately.
+* The household test profile also supports an energy comparison. We
+  verified three pure Python archives against the table hashes and
+  inspected their embedded notices. [NumPyro 0.23.0](https://pypi.org/project/numpyro/0.23.0/)
+  contains Apache 2.0 in LICENSE.md. Keep its license and any applicable
+  notices. [multipledispatch 1.0.0](https://pypi.org/project/multipledispatch/1.0.0/)
+  includes a three-clause BSD notice in LICENSE.txt. Preserve it and
+  observe non-endorsement. [tqdm 4.70.2](https://pypi.org/project/tqdm/4.70.2/)
+  declares `MPL-2.0 AND MIT`. Preserve LICENCE and review covered files,
+  modifications and source availability before distributing the environment.
 * [Ray 2.59.0](https://pypi.org/project/ray/2.59.0/#files) declares
   Apache 2.0. Inspect the bundled native worker, dashboard assets,
   vendored notices and dependencies before shipping it. Certifi declares
@@ -327,3 +372,12 @@ resolve the terms of a combined work. Keep the existing threshold, preserve
 the notices and obtain a binary-specific review before considering release.
 Repeat the scan for each Linux target and container. This result cannot
 qualify those distributions or the separate Julia research profiles.
+
+The [binary inventory and independent checks](../qualification/rights/README.md)
+cover a later scan of wheel `011bf57fc501f9e12d87c3734ad4cfc4fb90a1cbaa8bee20c0fbb0714a7b0b77`.
+All four alerts recurred. The macOS NumPy installation uses Accelerate
+without shipping GCC shared libraries. SciPy ships three runtime libraries.
+Both Linux x86_64 wheels carry OpenBLAS, libgfortran and libquadmath.
+The Linux arm64 wheels carry OpenBLAS and libgfortran. Both include
+quadmath notices without a corresponding standalone library or direct
+import. Keep all findings open for release review.

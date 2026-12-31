@@ -44,7 +44,9 @@ py_library(
         name = plugin,
         visibility = ["//evaluation:__pkg__"] if plugin == "contentieux_administratif" else [
             "//qualification/abm:__pkg__",
+            "//qualification/alternative_solvers:__pkg__",
             "//qualification/composition:__pkg__",
+            "//qualification/coupling:__pkg__",
             "//qualification/dsge:__pkg__",
             "//qualification/dynare:__pkg__",
             "//qualification/economics:__pkg__",
@@ -53,6 +55,8 @@ py_library(
             "//qualification/insee:__pkg__",
             "//qualification/julia:__pkg__",
             "//qualification/selection:__pkg__",
+            "//qualification/snowdrop:__pkg__",
+            "//qualification/trade:__pkg__",
         ] if plugin == "economics" else ["//visibility:private"],
         srcs = glob(["plugins/" + plugin + "/src/**/*.py"]),
         data = glob(["plugins/" + plugin + "/src/**/*"], exclude = ["**/*.py", "**/__pycache__/**"]),
@@ -222,7 +226,11 @@ exports_files(["sdk/SHA256SUMS"], visibility = ["//qualification/jvm:__pkg__"])
 filegroup(
     name = "abm_qualification_files",
     srcs = glob(["plugins/economics/src/galadril_plugins/economics/abm/*.jl"]) + ["//qualification/abm:scripts"],
-    visibility = ["//qualification/julia:__pkg__"],
+    visibility = [
+        "//qualification/abm:__pkg__",
+        "//qualification/calibration:__pkg__",
+        "//qualification/julia:__pkg__",
+    ],
 )
 
 filegroup(
@@ -236,5 +244,5 @@ py_library(
     testonly = True,
     srcs = glob(["plugins/economics/src/galadril_plugins/economics/energy/*.py"], exclude = ["plugins/economics/src/galadril_plugins/economics/energy/proposals.py"]),
     imports = ["plugins/economics/src"],
-    visibility = ["//qualification/gecon:__pkg__"],
+    visibility = ["//qualification/energy:__pkg__", "//qualification/gecon:__pkg__"],
 )

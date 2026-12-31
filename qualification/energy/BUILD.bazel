@@ -1,20 +1,23 @@
-load("@rules_python//python:defs.bzl", "py_test")
+load("@rules_python//python:defs.bzl", "py_library", "py_test")
+
+py_library(
+    name = "replay",
+    testonly = True,
+    srcs = ["replay.py"],
+    imports = ["."],
+    visibility = ["//qualification/gecon:__pkg__"],
+    deps = ["//:energy_primitives"],
+)
 
 py_test(
     name = "test_replay",
-    srcs = [
-        "replay.py",
-        "test_replay.py",
-    ],
+    srcs = ["test_replay.py"],
     data = ["france.csv"],
     imports = ["."],
-    deps = ["//:economics"],
+    deps = [":replay"],
 )
 
 exports_files(
-    [
-        "france.csv",
-        "replay.py",
-    ],
+    ["france.csv"],
     visibility = ["//qualification/gecon:__pkg__"],
 )

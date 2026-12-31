@@ -1,0 +1,19 @@
+"""Reviewed subset of Mesa 3.5.5 agent, model and activation interfaces."""
+
+from collections.abc import Callable
+from typing import Self
+
+class Agent[M]:
+    model: M
+    def __init__(self, model: M) -> None: ...
+
+class _HardKeyAgentSet[A]:
+    def do(self, method: Callable[[A], None]) -> Self: ...
+    def shuffle_do(self, method: Callable[[A], None]) -> Self: ...
+
+class Model[A, S]:
+    steps: int
+    def __init__(self, *, rng: int) -> None: ...
+    @property
+    def agents(self) -> _HardKeyAgentSet[A]: ...
+    def step(self) -> None: ...
