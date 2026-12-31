@@ -291,6 +291,44 @@ class ResearchScope(unittest.IsolatedAsyncioTestCase):
             )
         )
 
+    def test_official_reading_preserves_the_full_act_and_provenance(
+        self,
+    ) -> None:
+        key = "LEGIARTI000000000123"
+        body = "Texte officiel intégral. " * 300
+        record = consultation(
+            key,
+            {
+                "num": "R101",
+                "texte": body,
+                "etat": "VIGUEUR",
+                "dateDebut": "2020-01-01",
+                "nota": "Réserve",
+                "texteHtml": body * 2,
+            },
+        )
+        self.assertIs(piste_tools.reading(record), record)
+        version = official_version(record)
+        assert version is not None
+        record["official_version"] = version.model_dump(mode="json")
+        before = json.dumps(record)
+        view = piste_tools.reading(record)
+        self.assertEqual(json.dumps(record), before)
+        self.assertEqual(view["source_sha256"], record["sha256"])
+        self.assertNotIn("sha256", view)
+        self.assertEqual(view["official_version"], record["official_version"])
+        data = view["data"]
+        assert isinstance(data, dict)
+        article = data["article"]
+        assert isinstance(article, dict)
+        self.assertEqual(article["texte"], body)
+        self.assertEqual(article["nota"], "Réserve")
+        self.assertNotIn("texteHtml", article)
+        self.assertLess(len(json.dumps(view)), len(before))
+        self.assertIsNone(official_version(view))
+        wrong = record | {"sha256": "0" * 64}
+        self.assertIs(piste_tools.reading(wrong), wrong)
+
     async def test_search_requires_an_exact_consultation_and_records_throttling(
         self,
     ) -> None:

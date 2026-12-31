@@ -20,6 +20,7 @@ from galadril_plugins.contentieux_administratif.research.legal import (
     DecisionSearch,
     NormRead,
     NormSearch,
+    provider_identifier,
 )
 from galadril_plugins.contentieux_administratif.research.piste_api import (
     Fund,
@@ -35,7 +36,6 @@ _LEGIFRANCE_HOSTS = frozenset({"www.legifrance.gouv.fr", "legifrance.gouv.fr"})
 _OFFICIAL_ID = re.compile(r"(?:CETATEXT|JURITEXT|LEGIARTI|JORFTEXT)\d{12}")
 _NORMS = frozenset({"CODE_DATE", "LODA_DATE", "JORF"})
 _COURTS = {"CETAT": ("CE", "CAA", "TA"), "JURI": ("CC", "CA", "TJ", "TCOM")}
-_SEGMENT = re.compile(r"[\w.~:-]{1,256}")
 _LEGIFRANCE_NORM_ID = re.compile(
     r"(?:LEGI|JORF|KALI|CIRC)(?:ARTI|TEXT|SCTA)\d{12}"
 )
@@ -51,9 +51,7 @@ _DURATION = metrics.get_meter("galadril.mcp").create_histogram(
 
 
 def _segment(value: str) -> str:
-    if value in {".", ".."} or not _SEGMENT.fullmatch(value):
-        raise ValueError("Invalid LibreJustice source address")
-    return quote(value, safe="")
+    return quote(provider_identifier(value), safe="")
 
 
 def _public_path(url: str, kind: str) -> str:

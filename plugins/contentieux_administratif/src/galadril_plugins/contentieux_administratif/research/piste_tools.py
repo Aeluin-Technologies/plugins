@@ -41,6 +41,53 @@ def _retain_public_version(payload: str) -> None:
             raise OSError("Incomplete public version")
 
 
+def reading(record: dict[str, JsonValue]) -> dict[str, JsonValue]:
+    """Present a locally verified source once, without alternate renderings.
+
+    Keep the unabridged text, qualifications and version. The original digest
+    identifies the source, never this projection. Callers can request the
+    complete response, including navigation and related versions.
+    """
+    if not isinstance(record.get("official_version"), dict):
+        return record
+    version = official_version(record)
+    if version is None or version.model_dump(mode="json") != record.get(
+        "official_version"
+    ):
+        return record
+    data = record.get("data")
+    if not isinstance(data, dict):
+        return record
+    kind = "article" if version.identifier.startswith("LEGIARTI") else "text"
+    raw = data.get(kind)
+    if not isinstance(raw, dict):
+        return record
+    navigation = {
+        "texteHtml",
+        "textHtml",
+        "versions",
+        "liens",
+        "liensRelatifs",
+        "liensEntrants",
+        "liensSortants",
+        "articlesChrono",
+        "arborescence",
+    }
+    present = sorted(navigation.intersection(raw))
+    if not present:
+        return record
+    body: dict[str, JsonValue] = {
+        key: value for key, value in raw.items() if key not in navigation
+    }
+    return {
+        **{key: value for key, value in record.items() if key != "sha256"},
+        "operation": "reading",
+        "data": {**data, kind: body},
+        "source_sha256": record["sha256"],
+        "omitted_metadata": list[JsonValue](present),
+    }
+
+
 def research_tools() -> FunctionToolset[Dependencies]:
     result = MediatedToolset()
     result.replayable_names = (
@@ -217,10 +264,14 @@ def research_tools() -> FunctionToolset[Dependencies]:
 
     @result.tool
     async def consult_official_law(
-        ctx: RunContext[Dependencies], provider: Provider, identifier: str
+        ctx: RunContext[Dependencies],
+        provider: Provider,
+        identifier: str,
+        full_metadata: bool = False,
     ) -> dict[str, JsonValue]:
-        """Read the exact official decision or article. Verify identity, grounds, factual scope and temporal applicability separately."""
-        return await consult(ctx, provider, identifier)
+        """Read the exact official text. Request full_metadata for navigation, related versions or links. Check identity, grounds, facts and applicability separately."""
+        result = await consult(ctx, provider, identifier)
+        return result if full_metadata else reading(result)
 
     async def consult(
         ctx: RunContext[Dependencies],

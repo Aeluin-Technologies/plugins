@@ -53,6 +53,20 @@ class LegalContractTest(unittest.TestCase):
         ):
             DecisionSearch(query="injury", mode="semantic", sort="date_desc")
 
+    def test_norm_route_is_validated_before_delegation(self) -> None:
+        for value in ("code public", "R. 100", ".", "..", "a/b", "x%2fy"):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(
+                    ValidationError, "provider identifier"
+                ):
+                    NormRead(code=value)
+                with self.assertRaisesRegex(
+                    ValidationError, "provider identifier"
+                ):
+                    NormRead(code="code-test", article=value)
+        norm = NormRead(code="code-test", article="R100-2")
+        self.assertEqual(norm.article, "R100-2")
+
     def test_norm_read_requires_one_target(self) -> None:
         accepted = NormRead(code="civil", article="1240")
 

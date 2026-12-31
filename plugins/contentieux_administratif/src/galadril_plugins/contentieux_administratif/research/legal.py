@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import date
 from typing import Annotated, Literal, Self
 
@@ -105,6 +106,18 @@ class NormSearch(BaseModel):
     limit: int = Field(default=10, ge=1, le=20)
 
 
+def provider_identifier(value: str) -> str:
+    """Validate a single provider path segment without guessing a public key."""
+    if value in {".", ".."} or not re.fullmatch(r"[\w.~:-]{1,256}", value):
+        raise ValueError(
+            "Expected one provider identifier without spaces or slashes"
+        )
+    return value
+
+
+NormKey = Annotated[Filter, AfterValidator(provider_identifier)]
+
+
 class NormRead(BaseModel):
     """Addresses one public norm or article at an optional reference date."""
 
@@ -112,8 +125,14 @@ class NormRead(BaseModel):
 
     url: str | None = Field(default=None, min_length=1, max_length=2048)
     text_id: Filter | None = None
-    code: Filter | None = None
-    article: Filter | None = None
+    code: NormKey | None = Field(
+        default=None,
+        description="Provider code slug, without spaces. Use the canonical norm URL if unknown.",
+    )
+    article: NormKey | None = Field(
+        default=None,
+        description="Provider article identifier without spaces or slashes.",
+    )
     as_of: date | None = None
 
     @model_validator(mode="after")
