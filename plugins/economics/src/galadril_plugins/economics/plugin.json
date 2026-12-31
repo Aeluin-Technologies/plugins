@@ -932,7 +932,7 @@
         "additionalProperties": false,
         "description": "Uncompiled GOL input digests and scores for one supplied snapshot.",
         "properties": {
-          "artifact": {
+          "model_artifact_sha256": {
             "$ref": "#/$defs/Digest"
           },
           "contributor": {
@@ -995,7 +995,7 @@
           }
         },
         "required": [
-          "artifact",
+          "model_artifact_sha256",
           "contributor",
           "sha256",
           "acquired_at",

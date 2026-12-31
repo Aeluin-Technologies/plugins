@@ -20,7 +20,7 @@ from pydantic import JsonValue
 
 def _capture(snapshot: str) -> dict[str, JsonValue]:
     return dict(
-        artifact="a" * 64,
+        model_artifact_sha256="a" * 64,
         contributor="c" * 64,
         sha256=sha256(snapshot.encode()).hexdigest(),
         acquired_at="2026-01-01T00:00:00Z",
@@ -42,7 +42,9 @@ class ContributionTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_bound_candidate(self) -> None:
         raw = await compare(self.request, {})
+        self.assertNotIn("artifact", raw)
         result = ComparisonProposal.model_validate(raw)
+        self.assertEqual(result.model_artifact_sha256, "a" * 64)
         output, price = experiment()
         study = case(
             output,
@@ -87,11 +89,14 @@ class ContributionTests(unittest.IsolatedAsyncioTestCase):
         output = await compare(self.request, {})
         validate_parameters(validator, output)
         with self.assertRaises(ValueError):
+            validate_parameters(validator, output | {"artifact": "a" * 64})
+        with self.assertRaises(ValueError):
             validate_parameters(validator, output | {"authority": "publish"})
 
     async def test_invalid_inputs(self) -> None:
         for key, value in (
-            ("artifact", "unbound"),
+            ("model_artifact_sha256", "unbound"),
+            ("artifact", "a" * 64),
             ("contributor", "unbound"),
             ("sha256", "1" * 64),
             ("train", 320),

@@ -171,8 +171,10 @@ the numerical tolerances still passed.
 ## Isolated proposal
 
 The economics.energy binding accepts an object with no additional
-parameters. Fields artifact and contributor are the declared lowercase
-SHA-256 digests of the economics and external energy artifacts.
+parameters. The fields `model_artifact_sha256` and `contributor` carry the
+lowercase SHA-256 digests of the economics and external energy artifacts.
+Vision reserves the top-level `artifact` name for a separate binary
+channel. Reject that field in this inline proposal in both directions.
 The snapshot field is a UTF-8 JSON string, at most 131,072 characters,
 containing 13 to 512 ordered rows. Each row is an array of the period
 (e.g. "2025-Q4"), log real gross output, and log real import price, in that

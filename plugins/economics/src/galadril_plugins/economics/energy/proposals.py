@@ -20,7 +20,7 @@ _ROWS = TypeAdapter(_Table, config=ConfigDict(hide_input_in_errors=True))
 
 
 class _Provenance(ProposalContract):
-    artifact: Digest
+    model_artifact_sha256: Digest
     contributor: Digest
     sha256: Digest
     acquired_at: Clock
@@ -82,12 +82,12 @@ def _compare(data: JsonValue) -> ComparisonProposal:
         tuple(row[1] for row in rows),
         ImportedEnergy(tuple(row[2] for row in rows), capture.contributor),
         capture.train,
-        capture.artifact,
+        capture.model_artifact_sha256,
         capture.sha256,
     )
     result = study.comparison
     return ComparisonProposal(
-        artifact=capture.artifact,
+        model_artifact_sha256=capture.model_artifact_sha256,
         contributor=capture.contributor,
         sha256=capture.sha256,
         acquired_at=capture.acquired_at,
