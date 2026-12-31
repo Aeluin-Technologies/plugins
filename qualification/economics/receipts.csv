@@ -1,0 +1,7 @@
+file,acquired_at,sha256,size,url
+gdp21.csv,2026-12-30T22:46:05.552558+00:00,7188d18a1dde6240a50dccd30cfce9901b494e5faf95e78a088cea38de6d288b,27482,https://ec.europa.eu/eurostat/api/dissemination/sdmx/2.1/data/namq_10_gdp/Q.CLV20_MEUR.SCA.B1GQ.FR+EA21?format=SDMX-CSV
+industry21.csv,2026-12-30T22:46:05.978107+00:00,7b52b1deeb33fc38b599beaf440e7ed846e050f29ca4f90da8404cae63f169a5,68601,https://ec.europa.eu/eurostat/api/dissemination/sdmx/2.1/data/sts_inpr_m/M.PRD.B-D.SCA.I21.FR+EA21?format=SDMX-CSV
+unem.csv,2026-12-30T22:45:57.296923+00:00,976561bab57476792af7d6a13b7aadf2f005901bf23a5cc6fca7efb79182fb37,65400,https://ec.europa.eu/eurostat/api/dissemination/sdmx/2.1/data/une_rt_m/M.SA.TOTAL.PC_ACT.T.FR+EA21?format=SDMX-CSV
+hicp21.csv,2026-12-30T22:46:06.387806+00:00,010634f8872b2cb2afe1a5614a34f90dee5b91df8de248bc56b906bea1dc5579,53138,https://ec.europa.eu/eurostat/api/dissemination/sdmx/2.1/data/prc_hicp_minr/M.I25.TOTAL.FR+EA21?format=SDMX-CSV
+gdp.csv,2026-12-30T22:46:27.475363+00:00,96163b0f2e79d805606cf7fe7c89dfb2f15284543602382f214eb26f983da5bc,7262852,https://data-api.ecb.europa.eu/service/data/RTD/Q.S0.S.G_GDPM_TO_C.E?includeHistory=true&format=csvdata
+industrial.csv,2026-12-30T22:50:23.722207+00:00,9dc5723ce6fa3c53e26d8eb2c09ca707f7764122905d8001cbe0e94ea24d22ae,11012121,https://data-api.ecb.europa.eu/service/data/RTD/M.S0.Y.I_XCONS.X?includeHistory=true&startPeriod=2000-12&format=csvdata

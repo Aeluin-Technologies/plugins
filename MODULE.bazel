@@ -1,5 +1,6 @@
 module(name = "official_plugins")
 
+bazel_dep(name = "platforms", version = "1.1.0")
 bazel_dep(name = "toolchains_buildbuddy", version = "0.0.4")
 bazel_dep(name = "rules_python", version = "2.0.2")
 bazel_dep(name = "rules_java", version = "9.6.1")
@@ -100,3 +101,22 @@ node = use_extension("@rules_nodejs//nodejs:extensions.bzl", "node")
 node.toolchain(node_version = "26.5.1")
 use_repo(node, "nodejs_toolchains")
 register_toolchains("@nodejs_toolchains//:all")
+
+bazel_dep(name = "rules_cc", version = "0.2.17")
+quality_archive(
+    name = "worker_zlib",
+    build_file_content = """
+filegroup(
+    name = "sources",
+    srcs = glob(["*.c", "*.h"]),
+    visibility = ["//visibility:public"],
+)
+exports_files(["LICENSE", "zlib.map"])
+""",
+    sha256 = "02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584",
+    strip_prefix = "zlib-1.4",
+    urls = [
+        "https://www.zlib.net/zlib-1.4.tar.gz",
+        "https://www.zlib.net/fossils/zlib-1.4.tar.gz",
+    ],
+)

@@ -1,0 +1,724 @@
+// Economic statistics, accounts and scientific evidence. No embedded grants.
+ontology economics.macro version "0.1.0" {
+    // Instance timestamps use signed microseconds since the UTC Unix epoch.
+
+    security label EconomicData {
+        classification: Restricted;
+        compartments: [Economics];
+    }
+
+    enum PriceBasis { nominal, real, chain_linked, index, not_applicable, unknown }
+    enum ValueStatus { observed, missing, imputed, suppressed }
+    enum PositionKind { asset, liability }
+    enum FlowKind { transaction, revaluation, volume_change }
+    enum DistributionKind { quantiles, draws, density }
+    enum EvidenceKind { supports, challenges, inconclusive }
+
+    entity Territory {
+        field scheme: String @label(EconomicData);
+        field code: String @label(EconomicData);
+        field boundary_revision: Option<String> @label(EconomicData);
+        field valid_from: Option<String> @label(EconomicData);
+        field valid_until: Option<String> @label(EconomicData);
+    }
+
+    entity MonetaryUnion {
+        field code: String @label(EconomicData);
+        field currency: String @label(EconomicData);
+    }
+
+    entity Membership {
+        field territory: Ref<Territory> @label(EconomicData);
+        field monetary_union: Ref<MonetaryUnion> @label(EconomicData);
+        field valid_from: String @label(EconomicData);
+        field valid_until: Option<String> @label(EconomicData);
+    }
+
+    entity InstitutionalSector {
+        field scheme: String @label(EconomicData);
+        field code: String @label(EconomicData);
+    }
+
+    entity Industry {
+        field scheme: String @label(EconomicData);
+        field code: String @label(EconomicData);
+    }
+
+    entity Household {
+        field pseudonym: String @label(EconomicData);
+        field sector: Ref<InstitutionalSector> @label(EconomicData);
+        field territory: Ref<Territory> @label(EconomicData);
+    }
+
+    entity Enterprise {
+        field pseudonym: String @label(EconomicData);
+        field sector: Ref<InstitutionalSector> @label(EconomicData);
+        field territory: Ref<Territory> @label(EconomicData);
+        field industry: Ref<Industry> @label(EconomicData);
+    }
+
+    entity Bank {
+        field enterprise: Ref<Enterprise> @label(EconomicData);
+        field licence_jurisdiction: Ref<Territory> @label(EconomicData);
+    }
+
+    entity Administration {
+        field code: String @label(EconomicData);
+        field sector: Ref<InstitutionalSector> @label(EconomicData);
+        field territory: Ref<Territory> @label(EconomicData);
+    }
+
+    entity Indicator {
+        field concept: String @label(EconomicData);
+        field definition: String @label(EconomicData);
+        field unit: Option<String> @label(EconomicData);
+        field price_basis: PriceBasis @label(EconomicData);
+        field base_period: Option<String> @label(EconomicData);
+    }
+
+    entity DataStructure {
+        field agency: String @label(EconomicData);
+        field identifier: String @label(EconomicData);
+        field structure_version: String @label(EconomicData);
+        field payload_sha256: String @label(EconomicData);
+    }
+
+    entity Dimension {
+        field concept: String @label(EconomicData);
+        field code: String @label(EconomicData);
+        field codelist: Option<String> @label(EconomicData);
+        field codelist_version: Option<String> @label(EconomicData);
+    }
+
+    entity StatisticalSeries {
+        field dataflow: String @label(EconomicData);
+        field dimensions: List<Ref<Dimension>> @label(EconomicData);
+        field structure: Option<Ref<DataStructure>> @label(EconomicData);
+        field indicator: Ref<Indicator> @label(EconomicData);
+        field geography: Option<Ref<Territory>> @label(EconomicData);
+        field currency_area: Option<Ref<MonetaryUnion>> @label(EconomicData);
+        field frequency: Option<String> @label(EconomicData);
+        field seasonal_adjustment: Option<String> @label(EconomicData);
+        field unit: Option<String> @label(EconomicData);
+        field multiplier: Option<String> @label(EconomicData);
+        field transformations: List<String> @label(EconomicData);
+    }
+
+    entity Publication {
+        field provider: String @label(EconomicData);
+        field release_id: Option<String> @label(EconomicData);
+        field published_at_unix_us: Option<i64> @label(EconomicData);
+        field vintage: Option<String> @label(EconomicData);
+        field source_updated: Option<String> @label(EconomicData);
+    }
+
+    entity Capture {
+        field publication: Ref<Publication> @label(EconomicData);
+        field acquired_at_unix_us: i64 @label(EconomicData);
+        field structure_sha256: Option<String> @label(EconomicData);
+        field payload_sha256: String @label(EconomicData);
+    }
+
+    entity Observation {
+        field series: Ref<StatisticalSeries> @label(EconomicData);
+        field period: String @label(EconomicData);
+        field value: Option<String> @label(EconomicData);
+        field flag: Option<String> @label(EconomicData);
+        field source_revision: Option<String> @label(EconomicData);
+        field confidentiality: Option<String> @label(EconomicData);
+        field status: ValueStatus @label(EconomicData);
+        field capture: Ref<Capture> @label(EconomicData);
+    }
+
+    entity Revision {
+        field current: Ref<Observation> @label(EconomicData);
+        field prior: Option<Ref<Observation>> @label(EconomicData);
+        field revision: Option<String> @label(EconomicData);
+        field reason: Option<String> @label(EconomicData);
+    }
+
+    entity Imputation {
+        field estimate: Ref<Observation> @label(EconomicData);
+        field inputs: List<Ref<Observation>> @label(EconomicData);
+        field procedure: String @label(EconomicData);
+        field model: Option<Ref<EconomicModel>> @label(EconomicData);
+    }
+
+    entity Stock {
+        field sector: Ref<InstitutionalSector> @label(EconomicData);
+        field instrument: String @label(EconomicData);
+        field position: PositionKind @label(EconomicData);
+        field as_of: String @label(EconomicData);
+        field amount: Ref<Observation> @label(EconomicData);
+    }
+
+    entity Flow {
+        field sector: Ref<InstitutionalSector> @label(EconomicData);
+        field instrument: String @label(EconomicData);
+        field kind: FlowKind @label(EconomicData);
+        field amount: Ref<Observation> @label(EconomicData);
+    }
+
+    entity Transaction {
+        field debit: Ref<Flow> @label(EconomicData);
+        field credit: Ref<Flow> @label(EconomicData);
+        field transaction_code: String @label(EconomicData);
+    }
+
+    entity BalanceSheet {
+        field sector: Ref<InstitutionalSector> @label(EconomicData);
+        field territory: Ref<Territory> @label(EconomicData);
+        field as_of: String @label(EconomicData);
+        field stocks: List<Ref<Stock>> @label(EconomicData);
+        field consolidation: String @label(EconomicData);
+    }
+
+    entity EconomicModel {
+        field identifier: String @label(EconomicData);
+        field model_version: String @label(EconomicData);
+        field artifact_sha256: String @label(EconomicData);
+    }
+
+    entity Parameter {
+        field model: Ref<EconomicModel> @label(EconomicData);
+        field symbol: String @label(EconomicData);
+        field unit: String @label(EconomicData);
+        field lower_bound: Option<String> @label(EconomicData);
+        field upper_bound: Option<String> @label(EconomicData);
+    }
+
+    entity Estimate {
+        field parameter: Ref<Parameter> @label(EconomicData);
+        field estimate: String @label(EconomicData);
+        field method: String @label(EconomicData);
+    }
+
+    entity Calibration {
+        field model: Ref<EconomicModel> @label(EconomicData);
+        field inputs: List<Ref<Observation>> @label(EconomicData);
+        field estimates: List<Ref<Estimate>> @label(EconomicData);
+        field calibrated_at_unix_us: i64 @label(EconomicData);
+        field artifact_sha256: String @label(EconomicData);
+    }
+
+    entity Policy {
+        field instrument: String @label(EconomicData);
+        field jurisdiction: Ref<Territory> @label(EconomicData);
+        field authority: String @label(EconomicData);
+        field effective_from: String @label(EconomicData);
+        field effective_until: Option<String> @label(EconomicData);
+    }
+
+    entity Intervention {
+        field policy: Ref<Policy> @label(EconomicData);
+        field magnitude: String @label(EconomicData);
+        field unit: String @label(EconomicData);
+        field start_period: String @label(EconomicData);
+        field end_period: Option<String> @label(EconomicData);
+    }
+
+    entity Scenario {
+        field name: String @label(EconomicData);
+        field assumptions: List<Ref<Hypothesis>> @label(EconomicData);
+        field interventions: List<Ref<Intervention>> @label(EconomicData);
+    }
+
+    entity Forecast {
+        field calibration: Ref<Calibration> @label(EconomicData);
+        field scenario: Ref<Scenario> @label(EconomicData);
+        field series: Ref<StatisticalSeries> @label(EconomicData);
+        field information_cutoff_unix_us: i64 @label(EconomicData);
+        field issued_at_unix_us: i64 @label(EconomicData);
+        field target_period: String @label(EconomicData);
+        field point: Option<String> @label(EconomicData);
+        field distribution: Option<Ref<Distribution>> @label(EconomicData);
+        field artifact_sha256: String @label(EconomicData);
+    }
+
+    entity Distribution {
+        field representation: DistributionKind @label(EconomicData);
+        field unit: String @label(EconomicData);
+        field artifact_sha256: String @label(EconomicData);
+    }
+
+    entity Hypothesis {
+        field statement: String @label(EconomicData);
+        field scope: String @label(EconomicData);
+    }
+
+    entity Mechanism {
+        field description: String @label(EconomicData);
+        field hypotheses: List<Ref<Hypothesis>> @label(EconomicData);
+        field model: Ref<EconomicModel> @label(EconomicData);
+    }
+
+    entity ScientificResult {
+        field hypothesis: Ref<Hypothesis> @label(EconomicData);
+        field mechanism: Ref<Mechanism> @label(EconomicData);
+        field calibration: Ref<Calibration> @label(EconomicData);
+        field observations: List<Ref<Observation>> @label(EconomicData);
+        field forecasts: List<Ref<Forecast>> @label(EconomicData);
+        field disposition: EvidenceKind @label(EconomicData);
+        field metric: String @label(EconomicData);
+        field score: String @label(EconomicData);
+        field unit: String @label(EconomicData);
+        field evidence_sha256: String @label(EconomicData);
+    }
+
+    // BeforeIT 2019Q4 historical scenario. All rates use quarterly basis points.
+    entity SimulationRun {
+        field country: String @label(EconomicData);
+        field denominator: u32 @label(EconomicData);
+        field seed: u32 @label(EconomicData);
+        field quarters: u32 @label(EconomicData);
+        field response_bps: u32 @label(EconomicData);
+        field rate_shock_bps: i32 @label(EconomicData);
+    }
+
+    entity AdaptiveRule {
+        field response_bps: u32 @label(EconomicData);
+    }
+
+    invariant NationalCalibration on SimulationRun {
+        country == "FR" || country == "IT"
+    }
+    invariant AdmittedScale on SimulationRun {
+        denominator == 1 || denominator == 10 || denominator == 100 ||
+        denominator == 1000 || denominator == 10000
+    }
+    invariant SimulationBounds on SimulationRun {
+        quarters >= 1 && quarters <= 12 && response_bps <= 5000 &&
+        rate_shock_bps >= -100 && rate_shock_bps <= 100
+    }
+    invariant AdaptiveInvestmentReduction on AdaptiveRule {
+        response_bps >= 1 && response_bps <= 5000
+    }
+
+    invariant DatedForecast on Forecast {
+        information_cutoff_unix_us <= issued_at_unix_us
+    }
+    invariant LocatedObservation on Observation { period != "" }
+    invariant IdentifiedSeries on StatisticalSeries { dataflow != "" }
+    invariant ModelIdentity on EconomicModel {
+        identifier != "" && model_version != "" && artifact_sha256 != ""
+    }
+
+    // Gateway knowledge answers use reference-free partitions.
+    entity AvailabilityEvidence {
+        field payload_sha256: String @label(EconomicData);
+        field series_key: String @label(EconomicData);
+        field period: String @label(EconomicData);
+        field cutoff_unix_us: i64 @label(EconomicData);
+        field published_at_unix_us: Option<i64> @label(EconomicData);
+        field acquired_at_unix_us: i64 @label(EconomicData);
+        field vintage: Option<String> @label(EconomicData);
+        field source_revision: Option<String> @label(EconomicData);
+        field observations: String @label(EconomicData);
+    }
+
+    // Scope each evidence snapshot to one observation and one cutoff.
+    rules HistoricalEvidence on AvailabilityEvidence {
+        domain Candidate = Vintage;
+        input PublishedByCutoff(Candidate);
+        input AcquiredByCutoff(Candidate);
+        input ArchivedEdition(Candidate);
+        output Contemporaneous(Candidate);
+        rule dated: Contemporaneous(?x) :- PublishedByCutoff(?x), AcquiredByCutoff(?x), ArchivedEdition(?x);
+        rule lateRelease: !Contemporaneous(?x) :- !PublishedByCutoff(?x);
+        rule lateCapture: !Contemporaneous(?x) :- !AcquiredByCutoff(?x);
+        rule absentEdition: !Contemporaneous(?x) :- !ArchivedEdition(?x);
+    }
+
+    types ForecastShapes on Forecast {
+        module economics.macro version "0.1.0";
+        refine QuantileBps = i64[1..9999] @label(Restricted);
+        record Quantile { probability: QuantileBps; decimal: String; }
+    }
+
+    access PriceBasis {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+
+    access ValueStatus {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+
+    access PositionKind {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+
+    access FlowKind {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+
+    access DistributionKind {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+
+    access EvidenceKind {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+
+    access Territory {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+
+    access MonetaryUnion {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+
+    access Membership {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+
+    access InstitutionalSector {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+
+    access Industry {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+
+    access Household {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+
+    access Enterprise {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+
+    access Bank {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+
+    access Administration {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+
+    access Indicator {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+
+    access DataStructure {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+
+    access Dimension {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+
+    access StatisticalSeries {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+
+    access Publication {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+
+    access Capture {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+
+    access AvailabilityEvidence {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+
+    access SimulationRun {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+
+    access AdaptiveRule {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+
+    access Observation {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+
+    access Revision {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+
+    access Imputation {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+
+    access Stock {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+
+    access Flow {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+
+    access Transaction {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+
+    access BalanceSheet {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+
+    access EconomicModel {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+
+    access Parameter {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+
+    access Estimate {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+
+    access Calibration {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+
+    access Policy {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+
+    access Intervention {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+
+    access Scenario {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+
+    access Forecast {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+
+    access Distribution {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+
+    access Hypothesis {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+
+    access Mechanism {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+
+    access ScientificResult {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+}

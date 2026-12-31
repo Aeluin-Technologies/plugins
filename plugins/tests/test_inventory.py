@@ -22,6 +22,14 @@ class OfficialInventory(unittest.TestCase):
         with patch.dict(os.environ, GALADRIL_PLUGIN_ALLOWLIST=selection):
             return PluginRegistry.discover()
 
+    def test_economics_review_is_deferred_and_removable(self) -> None:
+        skills = self.discover("economics").skills()
+        self.assertEqual(len(skills), 1)
+        self.assertEqual(skills[0].capability.id, "economics.skill.review")
+        self.assertIn("vintage", skills[0].instructions)
+        self.assertIn("causal", skills[0].instructions)
+        self.assertEqual(self.discover("").skills(), ())
+
     def test_operator_selection(self) -> None:
         selections: tuple[tuple[str, set[str]], ...] = (
             ("", set()),
@@ -30,6 +38,7 @@ class OfficialInventory(unittest.TestCase):
             ("law," + _ADMIN, {"law", _ADMIN}),
             ("law," + _COURT, {"law", _COURT}),
             ("utils", {"utils"}),
+            ("economics", {"economics"}),
         )
         for selected, expected in selections:
             with self.subTest(selected=selected):

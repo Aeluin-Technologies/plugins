@@ -1,0 +1,14 @@
+load("@rules_python//python:defs.bzl", "py_test")
+
+py_test(
+    name = "test_inventory",
+    srcs = [
+        "inventory.py",
+        "test_inventory.py",
+    ],
+    data = [
+        "alerts.tsv",
+        "native.tsv",
+    ],
+    imports = ["."],
+)

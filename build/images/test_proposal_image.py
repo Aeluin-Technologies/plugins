@@ -113,9 +113,17 @@ def image() -> VerifiedImage:
     verified, config = verify_layout(layout, expected.digest)
 
     run_checked("/bin/bash", str(root / "load_proposal_linux.sh"), timeout=120)
+    check_loaded(verified, config, _IMAGE_TAG)
+    return verified
+
+
+def check_loaded(
+    verified: VerifiedImage, config: Configuration, image_tag: str
+) -> None:
+    """Verify image identity, layer order and the environment before activation."""
     assert (
         run_checked(
-            "docker", "image", "inspect", "--format", "{{.Id}}", _IMAGE_TAG
+            "docker", "image", "inspect", "--format", "{{.Id}}", image_tag
         ).strip()
         == verified.config
     )
@@ -141,7 +149,6 @@ def image() -> VerifiedImage:
         }
     ):
         pytest.fail("Unexpected baked proposal environment", pytrace=False)
-    return verified
 
 
 def _container(
@@ -179,6 +186,11 @@ def _container(
         "32",
         "--env",
         f"GALADRIL_PLUGIN_ALLOWLIST={allowlist}",
+        *(
+            ("--env", "OPENBLAS_NUM_THREADS=1")
+            if allowlist == "economics"
+            else ()
+        ),
         "--entrypoint",
         entrypoint,
         image.config,
@@ -283,6 +295,55 @@ def _run_peer(identifier: str, *, stdin: str | None = None) -> str:
     )
     assert run_checked("docker", "container", "wait", identifier).strip() == "0"
     return output
+
+
+def check_economics_imports(image: VerifiedImage) -> None:
+    """Load every approved factory and exercise the numerical runtime offline."""
+    script = """
+import sys
+sys.dont_write_bytecode = True
+sys.path.append('/site-packages')
+import asyncio
+from galadril_plugin_runtime import PluginRegistry
+from galadril_plugin_sdk.science import scientific_providers
+from galadril_plugins.economics.handlers import monetary
+registry=PluginRegistry.discover()
+providers=scientific_providers(registry.catalog)
+assert len(providers) == 8
+for provider in providers:
+    registry.proposal_contract(provider.capability.id, '0.1.0').load_factory()
+result=asyncio.run(monetary({'model':'sw03','shock_bp':25,'quarters':8},{}))
+assert len(result['output_gap_pct']) == 8
+"""
+    identifier = _container(
+        image,
+        ("-I", "-c", script),
+        entrypoint="/usr/bin/python3.13",
+        name="economics-imports-" + uuid4().hex,
+        allowlist="economics",
+    )
+    try:
+        _run_peer(identifier)
+    except subprocess.CalledProcessError:
+        raise AssertionError("Offline provider import failed") from None
+    finally:
+        _remove(identifier)
+
+
+def run_economics(
+    image: VerifiedImage, arguments: tuple[str, ...], stdin: str
+) -> str:
+    """Exercise only the fixed economics proposal launcher under confinement."""
+    identifier = _container(
+        image,
+        arguments,
+        name="economics-proposal-" + uuid4().hex,
+        allowlist="economics",
+    )
+    try:
+        return _run_peer(identifier, stdin=stdin)
+    finally:
+        _remove(identifier)
 
 
 def _frame(index: int, operation: dict[str, JsonValue]) -> str:
