@@ -11,6 +11,10 @@ from galadril_plugin_sdk.instances import (
 from galadril_plugins.contentieux_administratif.litigation.correspondence import (
     Source,
 )
+from galadril_plugins.contentieux_administratif.litigation.reads import (
+    authorized_rows,
+    revisions_match,
+)
 
 
 class PleadingRecords(Protocol):
@@ -134,13 +138,23 @@ class Evidence:
         ]
         if len(ids) != len(set(ids)) or len(ids) > 64:
             raise ValueError("Ambiguous or oversized target set")
-        return tuple([await self.entity(key, entity) for key in sorted(ids)])
+        ordered = sorted(ids)
+        missing = tuple(key for key in ordered if key not in self._selected)
+        if len(self._selected) + len(missing) > _MAX_PREVIEW_SOURCES:
+            raise ValueError("Too many pleading preview sources")
+        async for row in authorized_rows(self.store, missing):
+            self._select(row, entity, relation=False)
+        return tuple(
+            self._select(self._selected[key], entity, relation=False)
+            for key in ordered
+        )
 
     async def refresh(self) -> None:
         """Reauthorize the exact pinned rows before persisting a derived assessment."""
-        for row in self._selected.values():
-            if await self.store.get(row.instance_id) != row:
-                raise ValueError("Source changed during review")
+        if not await revisions_match(
+            self.store, tuple(self._selected.values())
+        ):
+            raise ValueError("Source changed during review")
 
     def sources(self) -> tuple[Source, ...]:
         """Retain the complete, validated preview in deterministic order."""

@@ -1,5 +1,6 @@
 """Authorized, deterministic generation from one filing and its supporting records."""
 
+import asyncio
 import json
 import unittest
 from dataclasses import replace
@@ -1577,6 +1578,96 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ValueError) as raised:
             await prepare_pleading(self.store, self.selection)
         self.assertNotIn("Confidential", str(raised.exception))
+
+    async def test_target_reads_are_bounded_ordered_and_reauthorized(
+        self,
+    ) -> None:
+        from galadril_plugins.contentieux_administratif.pleadings.graph import (
+            Evidence,
+        )
+
+        class Concurrent(Records):
+            active = 0
+            maximum = 0
+
+            async def get(self, instance_id: str) -> Instance:
+                self.active += 1
+                self.maximum = max(self.maximum, self.active)
+                try:
+                    await asyncio.sleep(0)
+                    return await super().get(instance_id)
+                finally:
+                    self.active -= 1
+
+        store = Concurrent()
+        ids = tuple(range(201, 214))
+        store.rows[uid(200)] = edge(
+            200, "CaseExhibits", source=199, target=tuple(reversed(ids))
+        )
+        for identifier in ids:
+            store.rows[uid(identifier)] = record(identifier, "Exhibit")
+        evidence = Evidence(store)
+        rows = await evidence.targets(
+            "CaseExhibits", "Exhibit", source=uid(199)
+        )
+        self.assertEqual([row.instance_id for row in rows], list(map(uid, ids)))
+        self.assertEqual(store.maximum, 4)
+        store.maximum = 0
+        await evidence.refresh()
+        self.assertEqual(store.maximum, 4)
+        store.revoked.update(rows[1].body.documents)
+        with self.assertRaises(PermissionError):
+            await evidence.refresh()
+        self.assertEqual(store.active, 0)
+        denied = Evidence(store)
+        with self.assertRaises(PermissionError):
+            await denied.targets("CaseExhibits", "Exhibit", source=uid(199))
+        self.assertEqual(store.active, 0)
+        self.assertEqual(len(denied.sources()), 1)
+        store.revoked.clear()
+        store.rows[uid(202)] = rows[1].model_copy(update={"revision": 2})
+        with self.assertRaisesRegex(ValueError, "Source changed"):
+            await evidence.refresh()
+
+    async def test_cancelled_evidence_load_joins_all_reads_without_caching(
+        self,
+    ) -> None:
+        from galadril_plugins.contentieux_administratif.litigation.reads import (
+            revisions_match,
+        )
+
+        started = asyncio.Event()
+        stopped = asyncio.Event()
+        pending: set[str] = set()
+
+        class Suspended(Records):
+            async def get(self, instance_id: str) -> Instance:
+                pending.add(instance_id)
+                if len(pending) == 4:
+                    started.set()
+                try:
+                    await stopped.wait()
+                    return await super().get(instance_id)
+                finally:
+                    pending.remove(instance_id)
+
+        store = Suspended()
+        pins = tuple(store.rows.values())
+        task = asyncio.create_task(revisions_match(store, pins))
+        try:
+            async with asyncio.timeout(3):
+                await started.wait()
+                task.cancel()
+                with self.assertRaises(asyncio.CancelledError):
+                    await task
+            self.assertFalse(pending)
+        finally:
+            stopped.set()
+            await asyncio.gather(task, return_exceptions=True)
+        self.assertTrue(await revisions_match(store, pins))
+        store.rows[pins[0].instance_id] = pins[1]
+        with self.assertRaisesRegex(ValueError, "Mismatched"):
+            await revisions_match(store, pins)
 
     async def test_preview_source_limit_counts_distinct_records(self) -> None:
         from galadril_plugins.contentieux_administratif.pleadings.graph import (

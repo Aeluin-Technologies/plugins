@@ -1,7 +1,5 @@
 """Attach authorized legal assessments to the installed Law ontology."""
 
-import asyncio
-from collections.abc import Awaitable
 from dataclasses import dataclass
 from datetime import date
 from typing import Protocol
@@ -12,13 +10,13 @@ from galadril_plugins.contentieux_administratif.litigation.inquiry import (
     Issue,
     PreparationRejected,
 )
+from galadril_plugins.contentieux_administratif.litigation.reads import (
+    ReadingPort as ReadingPort,
+)
+from galadril_plugins.contentieux_administratif.litigation.reads import (
+    revisions_match,
+)
 from pydantic import JsonValue
-
-
-class ReadingPort(Protocol):
-    """Use a fresh authorization check for every participant of the working record."""
-
-    def get(self, identifier: str, /) -> Awaitable[Instance]: ...
 
 
 class ResearchWriter(Protocol):
@@ -88,14 +86,8 @@ class WorkingRecord:
     async def _validate(
         self, store: ReadingPort, rows: tuple[Instance, ...]
     ) -> None:
-        pinned = self.anchors + rows
-        for start in range(0, len(pinned), 4):
-            group = pinned[start : start + 4]
-            current = await asyncio.gather(
-                *(store.get(row.instance_id) for row in group)
-            )
-            if tuple(current) != group:
-                raise ValueError("Changed or withdrawn research")
+        if not await revisions_match(store, self.anchors + rows):
+            raise ValueError("Changed or withdrawn research")
 
 
 async def record_inquiry(
