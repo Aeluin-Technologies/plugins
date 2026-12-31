@@ -89,6 +89,42 @@ def reading(record: dict[str, JsonValue]) -> dict[str, JsonValue]:
     }
 
 
+def _search_reading(record: dict[str, JsonValue]) -> dict[str, JsonValue]:
+    """Bind the preview to the same body as the official version receipt.
+
+    Return short judgments intact so the reasons following the procedural
+    history can be read on the last tool round. Keep large results bounded
+    and explicitly incomplete. Supplying text does not verify its meaning.
+    """
+    version = record.get("official_version")
+    data = record.get("data")
+    if not isinstance(version, dict) or not isinstance(data, dict):
+        return {}
+    identifier = version.get("identifier")
+    if not isinstance(identifier, str) or identifier != record.get("id"):
+        return {}
+    article = identifier.startswith("LEGIARTI")
+    raw = data.get("article" if article else "text")
+    if not isinstance(raw, dict) or not isinstance(
+        body := raw.get("texte"), str
+    ):
+        return {}
+    limit = 2200 if article else 16000
+    truncated = len(body) > limit
+    if os.environ.get("GALADRIL_E2E_QUALIFICATION") == "draft":
+        get_logger("galadril_scribe.plugin.research").info(
+            "scribe.context.preview",
+            kind="article" if article else "judgment",
+            truncated=int(truncated),
+        )
+    return {
+        "official_version": version,
+        "official_excerpt": body[:limit],
+        "excerpt_truncated": truncated,
+        "source_sha256": record["sha256"],
+    }
+
+
 def research_tools() -> FunctionToolset[Dependencies]:
     result = MediatedToolset()
     result.replayable_names = (
@@ -139,6 +175,7 @@ def research_tools() -> FunctionToolset[Dependencies]:
                 "official_version",
                 "official_excerpt",
                 "excerpt_truncated",
+                "source_sha256",
                 "identity_status",
             }
         }
@@ -182,16 +219,8 @@ def research_tools() -> FunctionToolset[Dependencies]:
                     if expected:
                         result["identity_status"] = "interrupted"
                     break
-                if "official_version" in first:
-                    result["official_version"] = first["official_version"]
-                    data = first.get("data")
-                    if isinstance(data, dict):
-                        raw = data.get("article") or data.get("text")
-                        if isinstance(raw, dict) and isinstance(
-                            body := raw.get("texte"), str
-                        ):
-                            result["official_excerpt"] = body[:2200]
-                            result["excerpt_truncated"] = len(body) > 2200
+                if preview := _search_reading(first):
+                    result.update(preview)
                     break
             else:
                 if expected:
@@ -248,7 +277,7 @@ def research_tools() -> FunctionToolset[Dependencies]:
         decision_date: date | None = None,
         decision_number: str | None = None,
     ) -> dict[str, JsonValue]:
-        """Search Légifrance and LibreJustice together by default. Use a short public legal question or keywords in French. Normative dated funds require at_date. Keep private case details out of the query. For a known judgment supply decision_date and decision_number together. Verify each citation against Légifrance."""
+        """Search Légifrance and LibreJustice together by default. Use a short public legal question or keywords in French. Normative dated funds require at_date. Keep private case details out of the query. For a known judgment supply decision_date and decision_number together. Read official_excerpt for the grounds. If excerpt_truncated is true, use consult_official_law before relying on omitted passages. Verify applicability separately."""
         expected = None
         if decision_date is not None or decision_number is not None:
             if (

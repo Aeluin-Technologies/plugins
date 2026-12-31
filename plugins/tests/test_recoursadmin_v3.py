@@ -142,6 +142,31 @@ def _text(root: Path) -> str:
 
 @unittest.skipUnless(_OFFLINE, "Requires cached Tectonic, Poppler and qpdf")
 class RenderTest(unittest.TestCase):
+    def test_last_request_stays_with_signature(self) -> None:
+        request = " ".join(
+            ["Prescrire une mesure utile avant la prochaine échéance."] * 9
+        )
+        for count in (1, 9):
+            with (
+                self.subTest(count=count),
+                tempfile.TemporaryDirectory() as tmp,
+            ):
+                root = Path(tmp)
+                result = _render(
+                    root,
+                    r"\NatureActe{requete}\begin{document}"
+                    r"Discussion.\par\vspace*{\dimexpr\textheight-18\baselineskip\relax}"
+                    r"\ParCesMotifs*\ConclusionsGOL{d’annuler la décision.\par "
+                    + (request + r"\par ") * count
+                    + r"de prononcer la mesure FINALE579.}\SignatureActe",
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                pages = _read(root, "pdftotext", "main.pdf", "-").split("\f")
+                page = next(p for p in pages if "COFFRE342" in p)
+                self.assertIn("FINALE579", page)
+                self.assertEqual("".join(pages).count("Prescrire"), count * 9)
+                self.assertNotIn("Overfull \\vbox", result.stderr)
+
     def test_structured_links_keep_ids_and_working_codes_out_of_the_pdf(
         self,
     ) -> None:

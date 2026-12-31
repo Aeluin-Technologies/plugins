@@ -245,6 +245,77 @@ class ResearchScope(unittest.IsolatedAsyncioTestCase):
                     else:
                         self.assertNotIn("official_excerpt", result)
 
+    async def test_long_judgment_requires_an_explicit_complete_read(
+        self,
+    ) -> None:
+        key = "CETATEXT000000000123"
+        body = "Texte. " * 3000 + "Fin de la décision."
+        source = consultation(
+            key,
+            {
+                "num": "220",
+                "juridiction": "Conseil d’État",
+                "dateTexte": "2003-02-01",
+                "texte": body,
+            },
+        )
+        lead: dict[str, JsonValue] = {
+            "data": {"results": [{"id": key}]},
+            "source_sha256": "untrusted",
+            "official_excerpt": "untrusted",
+            "excerpt_truncated": False,
+        }
+        async with httpx.AsyncClient() as client:
+            ctx = RunContext[Dependencies](
+                deps=Session(client, None), model=TestModel(), usage=RunUsage()
+            )
+            tools = piste_tools.research_tools()
+            available = await tools.get_tools(ctx)
+            search, read = "search_official_law", "consult_official_law"
+            output = TypeAdapter(dict[str, JsonValue])
+            with patch.object(
+                piste_tools,
+                "delegated_call",
+                side_effect=[
+                    lead,
+                    source,
+                    source,
+                    lead,
+                    source | {"sha256": "stale"},
+                ],
+            ):
+                preview = output.validate_python(
+                    await tools.call_tool(
+                        search, {"query": "220"}, ctx, available[search]
+                    )
+                )
+                self.assertIs(preview["excerpt_truncated"], True)
+                self.assertEqual(preview["official_excerpt"], body[:16000])
+                self.assertEqual(preview["source_sha256"], source["sha256"])
+                full = output.validate_python(
+                    await tools.call_tool(
+                        read,
+                        {"provider": "legifrance", "identifier": key},
+                        ctx,
+                        available[read],
+                    )
+                )
+                self.assertEqual(full["data"], source["data"])
+                missing = output.validate_python(
+                    await tools.call_tool(
+                        search, {"query": "220"}, ctx, available[search]
+                    )
+                )
+                self.assertFalse(
+                    {
+                        "official_version",
+                        "source_sha256",
+                        "official_excerpt",
+                        "excerpt_truncated",
+                    }
+                    & missing.keys()
+                )
+
     async def test_decision_identity_does_not_follow_first_homonymous_docket(
         self,
     ) -> None:
@@ -252,7 +323,7 @@ class ResearchScope(unittest.IsolatedAsyncioTestCase):
         common: dict[str, JsonValue] = {
             "num": "101",
             "juridiction": "Conseil d’État",
-            "texte": "Texte intégral",
+            "texte": "Procédure. " * 480 + "Motif décisif au point 8.",
         }
         wrong = consultation(first, common | {"dateTexte": "2021-01-02"})
         exact = consultation(
@@ -308,6 +379,13 @@ class ResearchScope(unittest.IsolatedAsyncioTestCase):
                         value = result.get("official_version")
                         assert isinstance(value, dict)
                         self.assertEqual(value["identifier"], second)
+                        self.assertEqual(
+                            result["official_excerpt"], common["texte"]
+                        )
+                        self.assertIs(result["excerpt_truncated"], False)
+                        self.assertEqual(
+                            result["source_sha256"], exact["sha256"]
+                        )
                         self.assertEqual(
                             value["label"],
                             "CE, Ass., 1er janvier 2000, Atelier, n° 101",

@@ -758,12 +758,14 @@
 \newcommand{\SignatureActe}{%
   \ifdefstring{\ra@position}{defendeur}{\ra@signature{respondent}{\ra@signataire}}{\ra@signature{claimant}{\ra@signataire}}}
 \newcommand{\ra@signature}[2]{%
- \par\ifGaladrilSignatureFields\needspace{\dimexpr\ra@signatureheight+5\baselineskip\relax}\fi
- \addvspace{1.45em}\ifdefempty{\ra@date}{}{\ifdefempty{\ra@ville}{Le}{Fait à \ra@ville{} le} \ra@date.\par}
- \ifGaladrilSignatureFields\else\vspace{1.4cm}\fi\hfill\begin{minipage}{.42\textwidth}
+ \par\nobreak
+ \vbox{%
+ \vskip1.45em\relax
+ \ifdefempty{\ra@date}{}{\ifdefempty{\ra@ville}{Le}{Fait à \ra@ville{} le} \ra@date.\par}
+ \ifGaladrilSignatureFields\else\vspace{1.4cm}\fi\noindent\hfill\begin{minipage}{.42\textwidth}
  \centering
  \ifGaladrilSignatureFields\GaladrilSignatureSlot{#1}{136bp}{\ra@signatureheight}\par\fi
- #2\end{minipage}\par}
+ #2\end{minipage}\par}}
 \newcommand{\SignatureCourrier}{%
  \par\addvspace{1.30em}\hfill
  \begin{minipage}{.42\textwidth}\centering
@@ -1008,7 +1010,9 @@
       {\ra@formule{\ra@formuleauto}}
   \fi
   \seq_set_split:Nnn \l_ra_rows_seq {\par} {#1}
-  \begin{conclusions}
+  % Keep the last request with the closing block while allowing long lists to split.
+  \begin{conclusions}[endpenalty=10000,midpenalty=500]
+    \interlinepenalty=5000\relax
     \seq_map_inline:Nn \l_ra_rows_seq
       {\ra@required{##1}\item {##1}}
   \end{conclusions}
