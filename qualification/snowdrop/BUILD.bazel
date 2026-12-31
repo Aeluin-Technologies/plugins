@@ -1,0 +1,67 @@
+load("@rules_python//python:defs.bzl", "py_binary", "py_test")
+
+py_binary(
+    name = "extract",
+    testonly = True,
+    srcs = ["source.py"],
+    main = "source.py",
+    tags = ["manual"],
+)
+
+genrule(
+    name = "reviewed_kernel",
+    testonly = True,
+    srcs = ["@snowdrop_binder//file"],
+    outs = ["verified_snowdrop_binder.py"],
+    cmd = "$(execpath :extract) $(location @snowdrop_binder//file) $@",
+    tags = [
+        "block-network",
+        "manual",
+    ],
+    tools = [":extract"],
+)
+
+py_test(
+    name = "test_source",
+    srcs = [
+        "replication.py",
+        "source.py",
+        "test_source.py",
+    ],
+    imports = ["."],
+    tags = [
+        "block-network",
+        "manual",
+    ],
+    deps = [
+        "//:economics",
+        "@pip//numpy",
+    ],
+)
+
+py_test(
+    name = "replication",
+    srcs = [
+        "replication.py",
+        "source.py",
+        ":reviewed_kernel",
+    ],
+    env = {
+        "OMP_NUM_THREADS": "1",
+        "OPENBLAS_NUM_THREADS": "1",
+    },
+    imports = ["."],
+    tags = [
+        "block-network",
+        "manual",
+    ],
+    target_compatible_with = [
+        "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
+    ],
+    deps = [
+        "//:economics",
+        "@pip//numpy",
+        "@pip//scipy",
+    ],
+)

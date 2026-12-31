@@ -1,0 +1,68 @@
+load("@rules_python//python:defs.bzl", "py_library", "py_test")
+
+exports_files(["runtime.lock.json"])
+
+py_library(
+    name = "inputs",
+    testonly = True,
+    srcs = ["runtime.py", "source.py"],
+    imports = ["."],
+    deps = ["@pip//pydantic"],
+)
+
+py_library(
+    name = "native_driver",
+    testonly = True,
+    srcs = ["replication.py"],
+    imports = ["."],
+    deps = ["//:economics"],
+)
+
+py_test(
+    name = "replication",
+    main_module = "replication",
+    args = [
+        "$(rootpath @dynare_linux//:bin/dynare-preprocessor)",
+        "$(rootpath @sw2007_model//file)",
+    ],
+    data = [
+        "@dynare_linux//:bin/dynare-preprocessor",
+        "@sw2007_model//file",
+    ],
+    env = {"OPENBLAS_NUM_THREADS": "1"},
+    tags = ["manual", "block-network"],
+    target_compatible_with = ["@platforms//cpu:x86_64", "@platforms//os:linux"],
+    deps = [":native_driver"],
+)
+
+py_test(
+    name = "octave",
+    srcs = ["octave.py"],
+    args = [
+        "$(rootpath @dynare_linux//:bin/dynare-preprocessor)",
+        "$(rootpath @sw2007_model//file)",
+        "$(rootpath replay.m)",
+        "$(rootpath runtime.lock.json)",
+        "$(rootpaths @octave_reference//:archives)",
+    ],
+    data = [
+        "replay.m",
+        "runtime.lock.json",
+        "@dynare_linux//:bin/dynare-preprocessor",
+        "@sw2007_model//file",
+        "@octave_reference//:archives",
+    ],
+    env = {"OPENBLAS_NUM_THREADS": "1"},
+    imports = ["."],
+    tags = ["manual", "block-network", "no-cache"],
+    target_compatible_with = ["@platforms//cpu:x86_64", "@platforms//os:linux"],
+    deps = [":inputs", ":native_driver", "//:economics"],
+)
+
+py_test(
+    name = "test_inputs",
+    srcs = ["test_inputs.py"],
+    imports = ["."],
+    tags = ["manual", "block-network"],
+    deps = [":inputs"],
+)

@@ -1,0 +1,64 @@
+package	notice_sha256	notice_labels
+dynare	a8bf581e864be695cbe11d40b72948a6252119d8f061655dbcd0235bde4c6eab	BSD-2-clause, BSD-2-clause or GPL-3+, CC-BY-SA-4.0, FSFAP, GFDL-NIV-1.3+, GPL-2+ with Autoconf exception, GPL-3+, GPL-3+ with Autoconf exception, LGPL-2.1+, LGPL-3+, permissive-lmmcp, public-domain-aim, public-domain-inversion-filter, public-domain-jrc, public-domain-occbin
+libaec0	d4db5de948df5daca9cffd24de298cda96616b0b9c66a967d0b20be664f0ebda	unstructured
+libamd2	1eb7d23ed3760d000726ab2185739120e7523af76a78df4c7595c1d4fb6167f5	Apache-2.0, BSD-2-clause, BSD-3-clause, GPL-2+, GPL-3+, LGPL-2.1+, LGPL-3+, LGPL-3+ or GPL-2+, permissive, permissive-2
+libaom3	eee66c2417bfa30107700b89144f2ec15701e4b0b36b2c7fc5dd96937679cee0	BSD-2-Clause, BSD-2-clause, BSD-3-clause, Expat, ISC, public-domain-md5
+libarpack2	ad019136ed1cb4a3f626b103473303a86570401629c9eb5feb10bd3b43a74e1c	BSD-3-clause
+libblas3	e7381ebec88ee34b83d4f33e7e32b24a438fef8915489a48c94557a17ac745f3	BSD-3-clause, BSD-3-clause-intel
+libcamd2	1eb7d23ed3760d000726ab2185739120e7523af76a78df4c7595c1d4fb6167f5	Apache-2.0, BSD-2-clause, BSD-3-clause, GPL-2+, GPL-3+, LGPL-2.1+, LGPL-3+, LGPL-3+ or GPL-2+, permissive, permissive-2
+libccolamd2	1eb7d23ed3760d000726ab2185739120e7523af76a78df4c7595c1d4fb6167f5	Apache-2.0, BSD-2-clause, BSD-3-clause, GPL-2+, GPL-3+, LGPL-2.1+, LGPL-3+, LGPL-3+ or GPL-2+, permissive, permissive-2
+libcholmod3	1eb7d23ed3760d000726ab2185739120e7523af76a78df4c7595c1d4fb6167f5	Apache-2.0, BSD-2-clause, BSD-3-clause, GPL-2+, GPL-3+, LGPL-2.1+, LGPL-3+, LGPL-3+ or GPL-2+, permissive, permissive-2
+libcolamd2	1eb7d23ed3760d000726ab2185739120e7523af76a78df4c7595c1d4fb6167f5	Apache-2.0, BSD-2-clause, BSD-3-clause, GPL-2+, GPL-3+, LGPL-2.1+, LGPL-3+, LGPL-3+ or GPL-2+, permissive, permissive-2
+libcxsparse3	1eb7d23ed3760d000726ab2185739120e7523af76a78df4c7595c1d4fb6167f5	Apache-2.0, BSD-2-clause, BSD-3-clause, GPL-2+, GPL-3+, LGPL-2.1+, LGPL-3+, LGPL-3+ or GPL-2+, permissive, permissive-2
+libdav1d6	d5dd978a1dfbc87e2e0c0cbf47974c435394f31d6e2c454e104d6d07b6144978	BSD-2-clause, ISC, ISC and BSD-2-clause, public-domain
+libde265-0	2dd8bb1cac96311447eeb3b66570ef262437fa7f47b1be667a4f82f3f22ab8be	BSD-4-clause, GPL-3+, LGPL-3+, other-1, public-domain-1
+libdeflate0	06b1e73b344fa5ad4c24a79547dd787623f3d118d681d6c9bd3fdc10a7070381	Expat
+libfftw3-double3	8da846cb9e375187ccee28953159c233ba788ec1e74b2089a63c27e75f5795d3	GPL-2+
+libfftw3-single3	8da846cb9e375187ccee28953159c233ba788ec1e74b2089a63c27e75f5795d3	GPL-2+
+libfontconfig1	b215a61cdd3e62b5b17cc28b1852c78acb3dd38be0fb30706f7efc050dba91db	unstructured
+libfreetype6	70a7a0a06e6440777417f6875476cb712b03943010abed1c32297798c8cc8ed8	BSD-3-Clause, BSL-1.0, FSFAP, FTL, FTL and MIT, GPL-2+, GPL-3+, MIT, OpenGroup-BSD-like, Public-Domain, Zlib
+libgfortran5	da8191658b3452ce9caf31638ba61dab31a38c619fa39df119812e050f592fd3	GPL-3+ with GCC Runtime Library Exception 3.1 (gcc-12-base)
+libgl1	cf246da9d8979f9be80e5b9c3ce0010c09786f11a55637ff3d09f1a36d269b25	Apache-2.0, BSD-1-clause, GPL, GPL-3+, MIT
+libgl2ps1.4	edb26d3091c346694ea52b27e86ef8898bd45449936a81e828d0fbcec0edc5cf	GPL-2+ or GL2PS-2+
+libglu1-mesa	7802232600641c113e2948fbc2feae6de45f26af59a43c28836e0ef846f8dd94	GPL-2, SGI-1.1, SGI-2
+libglvnd0	cf246da9d8979f9be80e5b9c3ce0010c09786f11a55637ff3d09f1a36d269b25	Apache-2.0, BSD-1-clause, GPL, GPL-3+, MIT
+libglx0	cf246da9d8979f9be80e5b9c3ce0010c09786f11a55637ff3d09f1a36d269b25	Apache-2.0, BSD-1-clause, GPL, GPL-3+, MIT
+libgraphicsmagick++-q16-12	0c5827bb766d5f571b56eee5d686962c91b5b4edcec0d9748ccb9602f81f69d4	unstructured
+libgraphicsmagick-q16-3	0c5827bb766d5f571b56eee5d686962c91b5b4edcec0d9748ccb9602f81f69d4	unstructured
+libgsl27	5d7ea09bf9e5b8459b67fb2a6d2e483db7d23e7365dcba5a98260d2b18475944	GPL
+libgslcblas0	5d7ea09bf9e5b8459b67fb2a6d2e483db7d23e7365dcba5a98260d2b18475944	GPL
+libhdf5-103-1	e818940033d22c7f70e8adb7e899481b03aae939b81cec07d8ccfebde0affcc9	BSD-3-clause, GPL-2+
+libheif1	578d9edcdb9297025b359d30084b8862b8085640c6b33a681f70526da1165060	BOOST-1.0, BSD-3-clause, BSD-4-clause, GPL-3+, LGPL-3+, MIT
+libhwy1	fd82ff294401d62244717374587aa9daa62934600096460a8565d215ff902f8c	Apache-2.0
+libjbig0	89ab20c324a191652e94598f2144a65442faed4f14f77bbd10516130ee20f05a	GPL-2+
+libjpeg62-turbo	3821184e23385bf2cdc01f56bd999b34036fc3aa03d5135d41680374eb81bf8a	BSD-3-clause, BSD-BY-LC-NE, Expat, NTP, Zlib
+libjxl0.7	cf449aae49be7e62803ac2ee7f4bd63d1156c1ace680908d24a3856215cd3329	BSD-3-clause-Google, ISC-License
+liblapack3	e7381ebec88ee34b83d4f33e7e32b24a438fef8915489a48c94557a17ac745f3	BSD-3-clause, BSD-3-clause-intel
+liblcms2-2	420fd2c72204652c08a48548a0d1002edab3d9b180d3c416578c61f74092f460	GPL-2+, GPL-3, IJG, MIT
+liblerc4	6c55caa8cb2c87c4f6fbe23c21e887a506455d81b5a8e98a7a62e6c81af39daf	Apache-2.0
+libmatio11	5340fdbde57e3823ad01d45d358e167dd234133a2925155d50e710d6840472c1	BSD-2-clause, BSD-3-clause, BSD-4-clause, BSD-4-clause and ISC, CC0-1.0, Expat, ISC, permissive
+libmetis5	3ecef0682ca19c33c3b86364184492bca7fbf657c19774b2e6e436a3df8c0234	Apache-2.0, BSD-3-clause, BSD-like, LGPL-2.1+
+libnuma1	179c34f5e56cd0b6b73dd7970a97357ee784e2236e8293826656c7ebb3bface7	unstructured
+libopengl0	cf246da9d8979f9be80e5b9c3ce0010c09786f11a55637ff3d09f1a36d269b25	Apache-2.0, BSD-1-clause, GPL, GPL-3+, MIT
+libpng16-16	68bd3997355bc44ccb97ff5e2bb146360e762c7d9c721945a4fabf77d1349e4a	Apache-2.0, BSD-3-clause, BSD-like-with-advertising-clause, GPL-2+, GPL-2+ or BSD-like-with-advertising-clause, expat, libpng, libpng OR Apache-2.0 OR BSD-3-clause
+libqrupdate1	115bec1a350ef756659fec022e3a7f6343cb3da4f06b96129c1ed278f18c2879	GPL-3+
+libslicot0	db94ed1ebc3b4a26f191fa9fb7248c12b2c27e03f8581d3b986d13abe3003a03	GPL-2+
+libspqr2	1eb7d23ed3760d000726ab2185739120e7523af76a78df4c7595c1d4fb6167f5	Apache-2.0, BSD-2-clause, BSD-3-clause, GPL-2+, GPL-3+, LGPL-2.1+, LGPL-3+, LGPL-3+ or GPL-2+, permissive, permissive-2
+libsuitesparseconfig5	1eb7d23ed3760d000726ab2185739120e7523af76a78df4c7595c1d4fb6167f5	Apache-2.0, BSD-2-clause, BSD-3-clause, GPL-2+, GPL-3+, LGPL-2.1+, LGPL-3+, LGPL-3+ or GPL-2+, permissive, permissive-2
+libsz2	d4db5de948df5daca9cffd24de298cda96616b0b9c66a967d0b20be664f0ebda	unstructured
+libtiff6	d73e31b03a0d7a515851601c19fee5792c7db03a312efacae146ddf9c91f86f1	Hylafax
+libumfpack5	1eb7d23ed3760d000726ab2185739120e7523af76a78df4c7595c1d4fb6167f5	Apache-2.0, BSD-2-clause, BSD-3-clause, GPL-2+, GPL-3+, LGPL-2.1+, LGPL-3+, LGPL-3+ or GPL-2+, permissive, permissive-2
+libwebp7	01eb328708a9454061dd13931b19135e1c2c6251a7e6a6d0efc4b9bc436109c7	unstructured
+libwebpmux3	01eb328708a9454061dd13931b19135e1c2c6251a7e6a6d0efc4b9bc436109c7	unstructured
+libwmflite-0.2-7	2aae520be0eb4905ed8986913c4e5934a44da98c385c30b66b4da1f86dd98382	AGPL-3, AGPL-3 with Font exception, GD, ISC, LGPL-2+, public-domain
+libx11-6	0b380a7fd5b2228f26e9585e56f14812efd3350f3df307507d2bc055dfd8de3e	unstructured
+libx265-199	993d16fbf3d32b7eeeae4081167e4a4b1d05bdb0e20b79b576113c0697c5f729	Expat, GPL-2+, ISC, LGPL-2.1+
+libxau6	118dd263a7b91c8f21c489f949bf13281dff9e766deea92b829dac4dce66601a	unstructured
+libxcb1	4f7cb9db6bf6542f5417e3d674c780d3a5fd12291a54d63054fb576ee0cfae80	unstructured
+libxdmcp6	1bcbb50f8603fe8b86d330bfa460b772ea04fbd3c70e4499f0768b5340b9fd6e	unstructured
+libxext6	bc57e445ca1d9fe082c8d54189dd411ff26caa8552c9c63d44ea06a982f32124	unstructured
+octave	bafe8ac87be0f2adcb01236f96e1e95c4452a7501350fa57099be7c3b956c6c1	BSD-2-clause, BSD-3-clause, Expat, FSFAP, FSFULLR, GPL-2, GPL-2+, GPL-3, GPL-3+, GPL-3+ and BSD-3-clause, GPL-3+ with Font exception, LGPL-2+, LGPL-2.1+, LGPL-3, LGPL-3 or GPL-2 or GPL-3, LGPL-3+, LGPL-3+ or GPL-2+, public-domain
+octave-common	bafe8ac87be0f2adcb01236f96e1e95c4452a7501350fa57099be7c3b956c6c1	BSD-2-clause, BSD-3-clause, Expat, FSFAP, FSFULLR, GPL-2, GPL-2+, GPL-3, GPL-3+, GPL-3+ and BSD-3-clause, GPL-3+ with Font exception, LGPL-2+, LGPL-2.1+, LGPL-3, LGPL-3 or GPL-2 or GPL-3, LGPL-3+, LGPL-3+ or GPL-2+, public-domain
+octave-jsonlab	12bb43e353104e54995513cae16b5930193ef9bdc2df5d90ef143b68b013b86b	BSD-2-clause, BSD-3-clause, GPL-3+, GPL-3+ or BSD-2-clause, GPL-3+ or BSD-2-clause or BSD-3-clause, GPL-3+ or BSD-3-clause
+octave-statistics	bf94b766fef1acc3fd9811ec32d9c2860f16b2542d957f0cd4f7010134d0b5cd	GPL-3+
+octave-zmat	785924171cbee95be7d22e660a4c33ea00a4ec32e309ea7f4591858091cd8cfc	BSD-2-clause, GPL-3, MIT, public-domain

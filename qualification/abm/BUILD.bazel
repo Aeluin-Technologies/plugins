@@ -1,0 +1,53 @@
+load("@rules_python//python:defs.bzl", "py_library", "py_test")
+
+exports_files([
+    "eu25.json",
+    "requirements_lock.txt",
+])
+
+filegroup(
+    name = "scripts",
+    srcs = glob(["*.jl"]),
+    visibility = ["//:__pkg__"],
+)
+
+py_library(
+    name = "ray_ensemble",
+    testonly = True,
+    srcs = ["ray_ensemble.py"],
+    imports = ["."],
+    visibility = ["//qualification/julia:__pkg__"],
+    deps = [
+        "//:economics",
+        "//qualification/julia:reference",
+        "@ray_profile//ray",
+    ],
+)
+
+py_test(
+    name = "micro",
+    size = "large",
+    args = [
+        "micro",
+        "$(rootpath @julia_linux_x86_64//file)",
+        "$(rootpaths //:abm_qualification_files)",
+        "$(rootpaths @julia_beforeit//:archives)",
+    ],
+    data = [
+        "//:abm_qualification_files",
+        "@julia_beforeit//:archives",
+        "@julia_linux_x86_64//file",
+    ],
+    main_module = "reference",
+    tags = ["manual", "block-network"],
+    target_compatible_with = ["@platforms//cpu:x86_64", "@platforms//os:linux"],
+    deps = ["//qualification/julia:reference"],
+)
+
+py_test(
+    name = "test_micro_report",
+    size = "small",
+    srcs = ["micro_report.py", "test_micro_report.py"],
+    imports = ["."],
+    main = "test_micro_report.py",
+)

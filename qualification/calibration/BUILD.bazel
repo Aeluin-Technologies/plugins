@@ -1,0 +1,114 @@
+load("@rules_python//python:defs.bzl", "py_library", "py_test")
+
+py_library(
+    name = "profile",
+    testonly = True,
+    srcs = ["replay.py"],
+    imports = ["."],
+    deps = ["//qualification/julia:runtime"],
+)
+
+py_library(
+    name = "archive_reader",
+    testonly = True,
+    srcs = ["snapshot.py"],
+    imports = ["."],
+)
+
+[
+    py_test(
+        name = target,
+        size = "large",
+        main_module = "replay",
+        args = [
+            "$(rootpath @julia_linux_x86_64//file)",
+            "$(rootpath :%s.jl)" % target,
+            "$(rootpaths @julia_beforeit//:archives)",
+        ],
+        data = [
+            "allocation.jl",
+            "checks.jl",
+            "farm_fallback.jl",
+            "farm_survey.jl",
+            "national.jl",
+            "national.tsv",
+            "replay.jl",
+            "source.jl",
+            "source.tsv",
+            "@julia_beforeit//:archives",
+            "@julia_linux_x86_64//file",
+        ],
+        tags = ["manual", "block-network"],
+        target_compatible_with = ["@platforms//cpu:x86_64", "@platforms//os:linux"],
+        deps = [":profile"],
+    )
+    for target in ["replay", "farm_survey", "farm_fallback"]
+]
+
+py_test(
+    name = "test_archive",
+    size = "small",
+    srcs = ["test_archive.py"],
+    imports = ["."],
+    main = "test_archive.py",
+    deps = [":archive_reader"],
+)
+
+py_library(
+    name = "raw_profile",
+    testonly = True,
+    srcs = ["raw.py"],
+    imports = ["."],
+    deps = [":archive_reader", ":profile", "//qualification/julia:runtime"],
+)
+
+[
+    py_test(
+        name = target,
+        size = "large",
+        timeout = "eternal",
+        args = [
+            "$(rootpath @julia_linux_x86_64//file)",
+            "$(rootpath @eurostat_raw//file)",
+            "$(rootpath :%s.jl)" % target,
+            "$(rootpaths @julia_calibrate//:archives)",
+        ],
+        data = [
+            "projection.jl",
+            "raw.jl",
+            "raw_projected.jl",
+            "raw_checksums.tsv",
+            "source.jl",
+            "source.tsv",
+            "//:abm_qualification_files",
+            "@eurostat_raw//file",
+            "@julia_calibrate//:archives",
+            "@julia_linux_x86_64//file",
+        ],
+        main_module = "raw",
+        tags = ["manual", "block-network"],
+        target_compatible_with = ["@platforms//cpu:x86_64", "@platforms//os:linux"],
+        deps = [":raw_profile"],
+    )
+    for target in ["raw", "raw_projected"]
+]
+
+py_test(
+    name = "business",
+    size = "large",
+    main_module = "replay",
+    args = [
+        "$(rootpath @julia_linux_x86_64//file)",
+        "$(rootpath :business.jl)",
+        "$(rootpaths @julia_beforeit//:archives)",
+    ],
+    data = [
+        "business.jl",
+        "business.tsv",
+        "@julia_beforeit//:archives",
+        "@julia_linux_x86_64//file",
+    ],
+    tags = ["manual", "block-network"],
+    target_compatible_with = ["@platforms//cpu:x86_64", "@platforms//os:linux"],
+    deps = [":profile"],
+)

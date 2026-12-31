@@ -1,0 +1,7 @@
+[tool.basedpyright]
+typeCheckingMode = "strict"
+pythonVersion = "3.13"
+extraPaths = ["../julia"]
+reportAny = "error"
+reportExplicitAny = "error"
+enableTypeIgnoreComments = false
