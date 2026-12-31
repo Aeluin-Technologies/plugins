@@ -1,0 +1,10 @@
+# Optional reference-only wheels for CPython 3.13 macOS arm64.
+# See README.md for the scoped import.
+casadi==3.8.2 --hash=sha256:7bd66af729e7984789142888607acfbdc1fe12f034a46b249faee3cffe759c1d
+ogcore==0.25.4 --hash=sha256:66363ec287050c3ce2c4e85f7426c8c9828656715865c675ce885590b18bf584
+annotated-types==0.9.0 --hash=sha256:aaec44242fa1ca64010f6ee8b9f5c19108ad9d0ffed1bdf51a6676c639261ed0
+numpy==2.5.4 --hash=sha256:7415db95818b39ec475a5eea54d9e3b6bc83e3912158e46da3438cdce399804d --hash=sha256:6d6a71b9d9a97c03633aa12565ef2825ffa036cc1d99cfd50dacf0f128af4fe2
+pydantic==2.14.4 --hash=sha256:653a2ad9f6d8858529c77c72717d0ea991d6c6837fe683246b2f4b2bbfc3fadc
+pydantic-core==2.50.5 --hash=sha256:639a51931869c0594d8723b2f529c547db1aa33dc9571d001dc205d896170c08
+typing-extensions==4.16.0 --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8
+typing-inspection==0.4.5 --hash=sha256:bc210535442b39e1bf2805e0c7a17dfd6a4ace760c84c7f7d16245d23a6b1c39

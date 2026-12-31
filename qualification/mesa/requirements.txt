@@ -1,0 +1,2 @@
+# Optional research overlay only. Requires the reviewed scientific base.
+mesa==3.5.5 --hash=sha256:2abc8012bba4dd86eb06e9f4ab5e1f40e89b3132caa10c1f47d578f18f29c011
