@@ -360,16 +360,18 @@ class ResearchScope(unittest.IsolatedAsyncioTestCase):
                         wrong,
                         exact,
                     ],
-                ),
+                ) as delegated,
             ):
                 for day in (date(2000, 1, 1), date(2001, 1, 1)):
                     result = TypeAdapter(dict[str, JsonValue]).validate_python(
                         await tools.call_tool(
                             name,
                             {
-                                "query": "101",
+                                "query": "principe et exception",
                                 "decision_date": day,
-                                "decision_number": "101",
+                                "decision_number": "n° 101"
+                                if day.year == 2000
+                                else "101",
                             },
                             ctx,
                             available[name],
@@ -397,6 +399,14 @@ class ResearchScope(unittest.IsolatedAsyncioTestCase):
                             result["identity_status"], "no_exact_match"
                         )
                 retain.assert_called_once()
+                self.assertEqual(
+                    [
+                        call.kwargs["arguments"]["query"]
+                        for call in delegated.await_args_list
+                        if call.kwargs["tool"] == "search"
+                    ],
+                    ["101", "101"],
+                )
 
     def test_digest_alone_cannot_validate_an_incomplete_version(self) -> None:
         article = "LEGIARTI000000000123"

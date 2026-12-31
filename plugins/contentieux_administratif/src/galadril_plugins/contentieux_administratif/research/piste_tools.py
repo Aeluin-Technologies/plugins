@@ -277,7 +277,7 @@ def research_tools() -> FunctionToolset[Dependencies]:
         decision_date: date | None = None,
         decision_number: str | None = None,
     ) -> dict[str, JsonValue]:
-        """Search Légifrance and LibreJustice together by default. Use a short public legal question or keywords in French. Normative dated funds require at_date. Keep private case details out of the query. For a known judgment supply decision_date and decision_number together. Read official_excerpt for the grounds. If excerpt_truncated is true, use consult_official_law before relying on omitted passages. Verify applicability separately."""
+        """Search Légifrance and LibreJustice together by default. Use a short public legal question or keywords in French. Normative dated funds require at_date. Keep private case details out of the query. For a known judgment supply decision_date and decision_number together. An exact numeric CETAT lookup uses the docket instead of keywords. Read official_excerpt for the grounds. If excerpt_truncated is true, use consult_official_law before relying on omitted passages. Verify applicability separately."""
         expected = None
         if decision_date is not None or decision_number is not None:
             if (
@@ -290,7 +290,18 @@ def research_tools() -> FunctionToolset[Dependencies]:
                 raise ValueError(
                     "Specify a date and docket for an official decision"
                 )
-            expected = (decision_date, decision_number.strip())
+            number = decision_number.strip()
+            if fund == "CETAT":
+                # All words must match a single indexed field. Commentary and
+                # informal case names can therefore exclude the requested act.
+                digits = number.removeprefix("n°").strip()
+                if (
+                    digits.isascii()
+                    and digits.isdecimal()
+                    and len(digits) <= 12
+                ):
+                    query = number = digits
+            expected = (decision_date, number)
         return await call(
             ctx,
             "search",
