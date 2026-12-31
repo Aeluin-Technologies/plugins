@@ -9,6 +9,9 @@ from galadril_plugins.contentieux_administratif.research.piste_references import
 )
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+_MAX_ISSUES = 10
+_MAX_AUTHORITIES_PER_ISSUE = 6
+
 type EvidenceKey = Annotated[str, Field(pattern=r"^[MD]\d{2,3}$")]
 type Statement = Annotated[str, Field(min_length=1, max_length=900)]
 type Question = Annotated[str, Field(min_length=2, max_length=180)]
@@ -67,7 +70,7 @@ class Issue(AnalysisRecord):
     both: list[EvidenceKey] = Field(default_factory=list, max_length=12)
     objection: Statement
     gap: str = Field(max_length=512)
-    authorities: list[str] = Field(max_length=6)
+    authorities: list[str] = Field(max_length=_MAX_AUTHORITIES_PER_ISSUE)
 
     def verify(
         self,
@@ -99,8 +102,12 @@ class Issue(AnalysisRecord):
 class Inquiry(AnalysisRecord):
     """Research can retain open questions. Filing cannot silently promote them."""
 
-    issues: list[Issue] = Field(min_length=4, max_length=10)
-    versions: list[OfficialVersion] = Field(default_factory=list, max_length=10)
+    issues: list[Issue] = Field(min_length=4, max_length=_MAX_ISSUES)
+    # The catalog is the union of per-issue citations, not one authority per issue.
+    versions: list[OfficialVersion] = Field(
+        default_factory=list,
+        max_length=_MAX_ISSUES * _MAX_AUTHORITIES_PER_ISSUE,
+    )
     questions: list[Question] = Field(default_factory=list, max_length=12)
 
     @classmethod

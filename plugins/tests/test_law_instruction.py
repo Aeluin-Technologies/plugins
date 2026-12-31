@@ -145,6 +145,67 @@ class InstructionTest(unittest.TestCase):
                     json.dumps({**data, "issues": [issue]})
                 ).validate_record({"D01", "M01"}, hashes, date(2024, 2, 1))
 
+    def test_verified_sources_span_all_propositions(self) -> None:
+        import json
+
+        from galadril_plugins.contentieux_administratif.litigation.inquiry import (
+            Inquiry,
+        )
+        from galadril_plugins.contentieux_administratif.research.piste_references import (
+            OfficialVersion,
+        )
+
+        day = date(2026, 1, 2)
+        versions = [
+            OfficialVersion(
+                identifier=f"LEGIARTI{i:012d}",
+                label=f"Article {i}",
+                start=day,
+                end=None,
+            )
+            for i in range(1, 61)
+        ]
+        topics = ["venue", "admissibility", "power", "merits", "relief"] * 2
+        issues = [
+            {
+                "topic": topic,
+                "rule": "Condition à vérifier",
+                "conditions": "État du dossier",
+                "on": day.isoformat(),
+                "support": ["D01"],
+                "against": [],
+                "objection": "Autre lecture",
+                "gap": "",
+                "authorities": [
+                    v.identifier for v in versions[6 * index : 6 * (index + 1)]
+                ],
+            }
+            for index, topic in enumerate(topics)
+        ]
+        raw = Inquiry.parse_response(json.dumps({"issues": issues}))
+        bound = raw.bind_consultations(versions)
+        receipts = {v.fingerprint(): "b" * 64 for v in versions}
+        bound.validate_record({"D01"}, receipts, day)
+        self.assertEqual(bound.versions, versions)
+        self.assertEqual(
+            Inquiry.model_validate_json(bound.model_dump_json()), bound
+        )
+        receipts.pop(versions[-1].fingerprint())
+        with self.assertRaisesRegex(ValueError, "missing_consultation"):
+            bound.validate_record({"D01"}, receipts, day)
+        for excess in (
+            issues + issues[:1],
+            [
+                {
+                    **issues[0],
+                    "authorities": [v.identifier for v in versions[:7]],
+                },
+                *issues[1:],
+            ],
+        ):
+            with self.assertRaises(ValueError):
+                Inquiry.parse_response(json.dumps({"issues": excess}))
+
     def test_official_version_receipt_excludes_search_results_and_wrong_ids(
         self,
     ) -> None:
