@@ -52,6 +52,7 @@ py_library(
             "//qualification/households:__pkg__",
             "//qualification/insee:__pkg__",
             "//qualification/julia:__pkg__",
+            "//qualification/selection:__pkg__",
         ] if plugin == "economics" else ["//visibility:private"],
         srcs = glob(["plugins/" + plugin + "/src/**/*.py"]),
         data = glob(["plugins/" + plugin + "/src/**/*"], exclude = ["**/*.py", "**/__pycache__/**"]),

@@ -81,6 +81,9 @@ checks 8,500 equations. The [French energy holdout](../../qualification/energy/R
 rejects adoption. Read the [two-sector HANK study](src/galadril_plugins/economics/heterogeneity/sectors.md)
 for distributional sensitivity and the [national calibration review](../../qualification/calibration/README.md)
 for the scope of the source and imputation checks.
+The [PyMC sensitivity analysis](../../qualification/gecon/PYMC_RESULTS.md)
+puts 49.02% posterior probability on a negative French price coefficient
+under its regression assumptions. It leaves the original rejection in place.
 
 ## Prospective rule for aggregate GDP
 
@@ -108,3 +111,10 @@ is nonpositive. Do not clip or redraw. Historical evaluation deliberately
 retains 16 impossible point estimates and 11 impossible draws at the 2020Q2
 origin, alongside all scored forecasts. Those failures disqualify an
 unconditional positive-support interpretation of the underlying models.
+
+The [nested evaluation](../../qualification/selection/README.md) of this
+specific selection rule issued only 336 of 632 planned predictions. The
+invalid 2020Q2 fit affected subsequent weight estimation through 2025Q3.
+All 16 country-horizon comparisons fell below the registered availability
+threshold. Retain the component forecasts for review and abstain from
+selecting a winner.

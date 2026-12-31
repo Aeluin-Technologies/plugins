@@ -10,3 +10,11 @@ py_test(
     imports = ["."],
     deps = ["//:economics"],
 )
+
+exports_files(
+    [
+        "france.csv",
+        "replay.py",
+    ],
+    visibility = ["//qualification/gecon:__pkg__"],
+)

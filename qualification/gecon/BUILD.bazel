@@ -34,3 +34,41 @@ py_test(
         "@gecon_pip//xarray_einstats",
     ],
 )
+
+py_test(
+    name = "pymc_followup",
+    size = "medium",
+    srcs = [
+        "arx.py",
+        "density.py",
+        "pymc_followup.py",
+        "//qualification/energy:replay.py",
+    ],
+    args = ["$(location //qualification/energy:france.csv)"],
+    data = ["//qualification/energy:france.csv"],
+    env = {
+        "MPLBACKEND": "Agg",
+        "NUMBA_NUM_THREADS": "1",
+        "OMP_NUM_THREADS": "1",
+        "OPENBLAS_NUM_THREADS": "1",
+        "PYTENSOR_FLAGS": "cxx=,mode=FAST_COMPILE,floatX=float64",
+    },
+    imports = ["."],
+    legacy_create_init = False,
+    tags = [
+        "block-network",
+        "manual",
+    ],
+    target_compatible_with = [
+        "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
+    ],
+    deps = [
+        "//:energy_primitives",
+        "@gecon_pip//arviz_base",
+        "@gecon_pip//arviz_stats",
+        "@gecon_pip//pymc",
+        "@gecon_pip//xarray",
+        "@gecon_pip//xarray_einstats",
+    ],
+)
