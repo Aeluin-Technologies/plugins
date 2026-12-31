@@ -1,0 +1,5 @@
+{
+  "extends": "../../pyproject.toml",
+  "stubPath": "typings",
+  "extraPaths": ["../../plugins/economics/src"]
+}

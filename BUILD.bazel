@@ -43,7 +43,12 @@ py_library(
     py_library(
         name = plugin,
         visibility = ["//evaluation:__pkg__"] if plugin == "contentieux_administratif" else [
+            "//qualification/composition:__pkg__",
             "//qualification/economics:__pkg__",
+            "//qualification/energy:__pkg__",
+            "//qualification/insee:__pkg__",
+            "//qualification/selection:__pkg__",
+            "//qualification/trade:__pkg__",
         ] if plugin == "economics" else ["//visibility:private"],
         srcs = glob(["plugins/" + plugin + "/src/**/*.py"]),
         data = glob(["plugins/" + plugin + "/src/**/*"], exclude = ["**/*.py", "**/__pycache__/**"]),
@@ -209,3 +214,11 @@ filegroup(
 )
 
 exports_files(["sdk/SHA256SUMS"], visibility = ["//qualification/jvm:__pkg__"])
+
+py_library(
+    name = "energy_primitives",
+    testonly = True,
+    srcs = glob(["plugins/economics/src/galadril_plugins/economics/energy/*.py"], exclude = ["plugins/economics/src/galadril_plugins/economics/energy/proposals.py"]),
+    imports = ["plugins/economics/src"],
+    visibility = ["//qualification/energy:__pkg__", "//qualification/gecon:__pkg__"],
+)

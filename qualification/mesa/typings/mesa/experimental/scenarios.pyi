@@ -1,0 +1,3 @@
+"""Scenario type parameter on Mesa 3.5.5 models."""
+
+class Scenario[M]: ...
