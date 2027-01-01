@@ -2,13 +2,17 @@
 
 import hashlib
 import json
+import re
+from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import date
 from typing import Literal, Self
 
 from galadril_plugin_sdk.instances import DocumentId, Instance
 from galadril_plugins.law.writing import FilingText, Passage, Record
 from pydantic import Field, model_validator
 
+from .details import written_date
 from .graph import Evidence, one, text
 from .prose import ExhibitCheck
 
@@ -165,3 +169,83 @@ def proof_issues(
     if supplied:
         issues.add("evidence.stale_review")
     return issues
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class DateGap:
+    """Private cue for an owner, never a finding of fact or a disclosure decision."""
+
+    ground: int
+    ordinal: int
+    day: date
+    reason: Literal["not_located", "page_unavailable", "year_not_explicit"]
+    other_documents: frozenset[str]
+
+
+type DatedEvent = tuple[date, tuple[str, ...]]
+type PageTexts = Mapping[tuple[str, int], str]
+
+
+def _date_patterns(day: date) -> tuple[re.Pattern[str], re.Pattern[str]]:
+    """Recognize full French civil and numeric dates, including line breaks."""
+    _, month, year = written_date(day).split()
+    number = f"0?{day.day}" if day.day < 10 else str(day.day)
+    numeric_month = f"0?{day.month}" if day.month < 10 else str(day.month)
+    ordinal = "0?1(?:er)?" if day.day == 1 else number
+    full = re.compile(
+        rf"(?<!\w)(?:{ordinal}\s+{month}\s+{year}|"
+        rf"{number}([./-]){numeric_month}\1(?:{year})|{day.isoformat()})(?!\w)",
+        re.IGNORECASE,
+    )
+    short = re.compile(
+        rf"(?<!\w){ordinal}\s+{month}(?!\w|\s+\d{{4}}\b)", re.IGNORECASE
+    )
+    return full, short
+
+
+def date_gaps(
+    targets: tuple[ProofTarget, ...],
+    events: tuple[DatedEvent, ...],
+    checks: tuple[ExhibitCheck, ...],
+    pages: PageTexts,
+) -> tuple[DateGap, ...]:
+    """Compare explicit event dates to the cited pages only.
+
+    The caller supplies owner-authorized page extractions keyed by original
+    fingerprint and one-based page number. Unreadable pages remain unknown.
+    A matching date is not evidence that the proposition is true. Other
+    records on the same day are leads, never proof or permission to cite.
+    """
+    dates: dict[date, set[str]] = {}
+    for day, documents in events:
+        dates.setdefault(day, set()).update(documents)
+    patterns = {day: _date_patterns(day) for day in sorted(dates)}
+    pins = {item.exhibit: item.fingerprint for item in checks}
+    gaps: list[DateGap] = []
+    for target in targets:
+        paragraph = target.passage
+        cited = [
+            pages.get((pins[page.exhibit], page.page), "")
+            if page.exhibit in pins
+            else ""
+            for page in paragraph.pages
+        ]
+        for day, (pattern, short) in patterns.items():
+            if not pattern.search(paragraph.text) or any(
+                pattern.search(text) for text in cited
+            ):
+                continue
+            gaps.append(
+                DateGap(
+                    target.ground,
+                    target.ordinal,
+                    day,
+                    "page_unavailable"
+                    if any(not value.strip() for value in cited)
+                    else "year_not_explicit"
+                    if any(short.search(value) for value in cited)
+                    else "not_located",
+                    frozenset(dates[day].difference(target.documents)),
+                )
+            )
+    return tuple(gaps)

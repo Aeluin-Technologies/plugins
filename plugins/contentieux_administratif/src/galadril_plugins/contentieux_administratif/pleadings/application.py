@@ -19,6 +19,7 @@ from galadril_plugins.contentieux_administratif.pleadings.details import (
     challenged,
     check_pleading_text,
     chronology,
+    event_day,
     inventory,
     parties,
     print_paragraphs,
@@ -42,7 +43,16 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue, TypeAdapter
 
 from ..litigation.calendar import Measure
 from .opening import Opening
-from .proof import ProofReview, ProofTarget, proof_issues, proof_targets
+from .proof import (
+    DatedEvent,
+    DateGap,
+    PageTexts,
+    ProofReview,
+    ProofTarget,
+    date_gaps,
+    proof_issues,
+    proof_targets,
+)
 
 
 class Selection(BaseModel):
@@ -91,6 +101,13 @@ class Pleading:
     literal_body: str
     review_issues: tuple[str, ...] = ()
     proofs: tuple[ProofTarget, ...] = ()
+    dated_events: tuple[DatedEvent, ...] = ()
+
+    def date_gaps(self, pages: PageTexts) -> tuple[DateGap, ...]:
+        """Review the current owner's cited originals without modifying the filing."""
+        return date_gaps(
+            self.proofs, self.dated_events, self.selection.exhibit_checks, pages
+        )
 
     def compare_documents(
         self, ground: int, assessed: frozenset[str]
@@ -331,6 +348,15 @@ async def prepare_pleading(
         text(filing, "body"),
         tuple(sorted(issues)),
         proofs,
+        tuple(
+            (
+                event_day(event),
+                event.body.documents,
+            )
+            for event in events
+        )
+        if proofs
+        else (),
     )
 
 

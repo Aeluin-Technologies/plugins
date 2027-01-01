@@ -293,6 +293,104 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
                 documents=required.documents,
             )
 
+    async def test_date_review_is_private_and_bound_to_cited_pages(
+        self,
+    ) -> None:
+        from galadril_plugins.contentieux_administratif.pleadings.prose import (
+            ExhibitCheck,
+        )
+        from galadril_plugins.law.writing import (
+            FilingText,
+            Ground,
+            Page,
+            Passage,
+        )
+
+        del self.store.rows[uid(30)]
+        evidence = "a" * 64
+        private = "c" * 32
+        self.store.rows[uid(10)] = record(
+            10, "Exhibit", number="1", title="Acte", fingerprint=evidence
+        )
+        self.store.rows[uid(65)] = record(65, "TimelineEntry").model_copy(
+            update={
+                "body": InstanceBody(
+                    fields={
+                        "occurred_on": "2025-03-01",
+                        "description": "Source privée",
+                    },
+                    documents=(private,),
+                )
+            }
+        )
+        self.store.rows[uid(66)] = edge(
+            66, "CaseTimeline", source=1, proceeding=2, filing=3, target=65
+        )
+        page = Page(exhibit=uid(10), page=2)
+        selection = self.selection.model_copy(
+            update={
+                "exhibit_checks": (
+                    ExhibitCheck(
+                        exhibit=page.exhibit, pages=2, fingerprint=evidence
+                    ),
+                ),
+                "consulted_pages": frozenset({page}),
+            }
+        )
+        passage = Passage(
+            text="Notification le 1er mars 2025 et délai au 2 mai 2025 [p1].",
+            pages=(page,),
+        )
+        self.store.rows[uid(3)] = record(
+            3,
+            "Filing",
+            title="Annulation de la mesure",
+            kind="requete",
+            revision_number="1",
+            body=FilingText(
+                grounds=(Ground(heading="Délai", paragraphs=(passage,)),)
+            ).encode(),
+        )
+        draft = await prepare_pleading(self.store, selection)
+        (gap,) = draft.date_gaps({(evidence, 2): "Le 11 mars 2025"})
+        self.assertEqual(
+            (gap.ground, gap.ordinal, gap.day), (1, 1, date(2025, 3, 1))
+        )
+        self.assertEqual(gap.other_documents, frozenset({private}))
+        self.assertEqual(gap.reason, "not_located")
+        self.assertNotIn(private, repr(gap))
+        self.assertNotIn(private, str(draft.variables))
+        self.assertNotIn("Source privée", str(draft.variables))
+        (short,) = draft.date_gaps(
+            {(evidence, 2): "Mars 2025. Envoi le 1er\nmars à 10 h."}
+        )
+        self.assertEqual(short.reason, "year_not_explicit")
+        (different_year,) = draft.date_gaps(
+            {(evidence, 2): "Le 1er mars 2024."}
+        )
+        self.assertEqual(different_year.reason, "not_located")
+        (extra_digit,) = draft.date_gaps({(evidence, 2): "Le 001 mars 2025."})
+        self.assertEqual(extra_digit.reason, "not_located")
+        for spelling in (
+            "01/03/2025",
+            "1.3.2025",
+            "2025-03-01",
+            "1er\u00a0MARS 2025",
+            "1 mars\n2025",
+        ):
+            self.assertFalse(draft.date_gaps({(evidence, 2): spelling}))
+        for pages in (
+            {(evidence, 1): "2025-03-01"},
+            {("b" * 64, 2): "2025-03-01"},
+            {(evidence, 2): " "},
+        ):
+            (gap,) = draft.date_gaps(pages)
+            self.assertEqual(gap.reason, "page_unavailable")
+        self.assertIn("evidence.review_required", draft.review_issues)
+        self.store.revoked.add(private)
+        with self.assertRaises(PermissionError):
+            await prepare_pleading(self.store, selection)
+
     async def test_source_review_is_private_and_bound_to_the_actual_paragraph(
         self,
     ) -> None:

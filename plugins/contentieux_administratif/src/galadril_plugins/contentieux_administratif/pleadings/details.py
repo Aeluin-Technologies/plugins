@@ -230,6 +230,11 @@ def _date(value: str) -> date:
     return parsed
 
 
+def event_day(entry: Instance) -> date:
+    """Parse a canonical calendar date without exposing the source on failure."""
+    return _date(text(entry, "occurred_on"))
+
+
 def challenged(acts: tuple[Instance, ...], procedure: str) -> str:
     """Require the challenged act for annulment and suspension requests."""
     if not acts and procedure in {"rep", "suspension"}:
@@ -369,7 +374,7 @@ def chronology(
             row.instance_id,
         ),
     ):
-        _date(text(entry, "occurred_on"))
+        event_day(entry)
         description = text(entry, "description")
         if not entry.body.documents:
             raise ValueError("Missing timeline evidence")
