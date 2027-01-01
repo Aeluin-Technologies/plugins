@@ -2397,6 +2397,32 @@ class MonitoringTest(unittest.IsolatedAsyncioTestCase):
             <= codes("InstructionMeasure")
         )
 
+    def test_known_documents_do_not_starve_strong_attachment_leads(
+        self,
+    ) -> None:
+        from galadril_plugins.contentieux_administratif.litigation.inquiry import (
+            attachment_leads,
+        )
+
+        known = frozenset(f"prior-{i}" for i in range(24))
+        queues = [
+            [(f"prior-{n}", "known"), (f"prior-{n + 12}", "known")]
+            + [("prior-0", "repeat")] * 3
+            + [(f"new-{n}", "hit"), ("too-deep", "tail")]
+            for n in range(12)
+        ]
+        leads = attachment_leads(queues, known)
+        self.assertEqual(list(leads), [f"new-{n}" for n in range(12)])
+        self.assertEqual(
+            attachment_leads(
+                [[("a", "hit")] * 8 + [("b", "tail")]], frozenset()
+            ),
+            {"a": ["hit"], "b": ["tail"]},
+        )
+        self.assertEqual(len(attachment_leads(queues, frozenset())), 24)
+        with self.assertRaises(ValueError):
+            attachment_leads(queues * 2, known)
+
     def test_follow_up_questions_have_distinct_slots_without_implied_reads(
         self,
     ) -> None:

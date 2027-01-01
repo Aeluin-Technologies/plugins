@@ -5,6 +5,7 @@ from collections.abc import Iterable, Iterator, Mapping, Sequence, Set
 from dataclasses import dataclass
 from datetime import date
 from hashlib import sha256
+from itertools import zip_longest
 from typing import Annotated, Literal
 
 from galadril_plugins.contentieux_administratif.research.piste_references import (
@@ -121,6 +122,38 @@ def passage_key(document: str, text: str) -> PassageKey:
     if not document or not text.strip():
         raise ValueError("Missing document or passage")
     return document, sha256(text.encode()).digest()
+
+
+def attachment_leads(
+    rankings: Sequence[Iterable[tuple[str, str]]],
+    available: frozenset[str],
+) -> dict[str, list[str]]:
+    """Identify candidate parents independently from passage reuse.
+
+    Keep the first 24 distinct hits across questions. If some are already
+    available, spend their unused parent slots on hits within the same top
+    six per question as mail search. Never infer delivery from a match.
+    The host must authorize the corpus and meter every new parent separately.
+    """
+    if len(rankings) > 12:
+        raise ValueError("Too many research questions")
+    seen: set[str] = set()
+    leads: dict[str, list[str]] = {}
+    for depth, hits in enumerate(zip_longest(*rankings)):
+        for hit in hits:
+            if depth >= 6 and len(seen) >= 24:
+                return leads
+            if hit is None:
+                continue
+            document, passage = hit
+            if document in seen:
+                continue
+            seen.add(document)
+            if document not in available:
+                leads[document] = [passage]
+                if len(leads) == 24:
+                    return leads
+    return leads
 
 
 def complementary_passages(
