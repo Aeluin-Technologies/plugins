@@ -45,6 +45,37 @@ la rédaction. Le visa signale `exhibits.page_not_consulted` sur les anciens
 brouillons sans attestation. Les contrôles d’accès, d’empreinte et de date
 de communication restent indépendants.
 
+### Vérifier la portée des pièces
+
+Pour un brouillon structuré, `prepare_pleading` renvoie dans `Pleading.proofs`
+les paragraphes à confronter aux originaux. Le cabinet peut appeler
+`compare_documents` avec les documents de l’appréciation privée du moyen
+(numéroté à partir de 1, faits à 0). Distinguer une source figurant ailleurs
+dans les pièces chargées de celle qui manque à cet inventaire. Une alerte
+appelle un examen. Une preuve contraire ou un renseignement de travail
+peut rester interne.
+
+Le titulaire renseigne `Selection.proof_reviews` hors contexte du modèle.
+Pour chaque clé, confronter **toutes** les affirmations aux pages citées.
+Indiquer dans `documents` les identifiants Library effectivement nécessaires
+au soutien du passage. Ne jamais les préremplir à partir des renvois.
+Si un courriel décisif manque, demander une décision sur sa production
+ou reprendre le passage. Aucune pièce privée n’est ajoutée automatiquement.
+
+- `supported` exige la concordance des sources et des renvois.
+- `no_documentary_claim` réserve un passage sans renvoi à une proposition
+  qui ne dépend d’aucune preuve documentaire.
+- `identity_unresolved` réserve au titulaire le rapprochement des qualités
+  et des identités sur les originaux. Des initiales peuvent résulter du masquage.
+- `unsupported` suspend la validation.
+
+Un avis manquant ou périmé bloque la remise au coffre. Le contrôle lie l’avis
+à la rédaction, aux pages, à leurs empreintes et au périmètre autorisé. Il
+ne peut pas apprécier à la place du relecteur la vérité d’une phrase. Les clés
+et les avis ne sont transmis ni au modèle ni au document.
+
+### Conserver la prose
+
 Le corps public est le JSON canonique `law.prose/1` produit par
 `FilingText.encode()` et conservé dans `Filing.body`. Un paragraphe narratif
 peut réunir plusieurs événements. Les repères locaux `[p1]` et `[a1]`

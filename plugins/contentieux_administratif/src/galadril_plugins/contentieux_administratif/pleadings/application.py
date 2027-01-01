@@ -37,6 +37,8 @@ from galadril_plugins.contentieux_administratif.pleadings.prose import (
 from galadril_plugins.law.writing import FilingText, Page
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
+from .proof import ProofReview, ProofTarget, proof_issues, proof_targets
+
 
 class Selection(BaseModel):
     """The signer confirms the place independently of the court and private address."""
@@ -51,11 +53,22 @@ class Selection(BaseModel):
     signed_on: date
     exhibit_checks: tuple[ExhibitCheck, ...] = ()
     consulted_pages: frozenset[Page] = frozenset()
+    proof_reviews: tuple[ProofReview, ...] = Field(
+        default=(), repr=False, max_length=1024
+    )
     signature_city: str | None = Field(
         default=None,
         max_length=128,
         pattern=r"^\p{L}(?:[\p{L}\p{M}0-9 .’'()-]*[\p{L}\p{M}0-9.)])?$",
     )
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class SourceGap:
+    """Private candidates for review, not a decision to disclose or a defect."""
+
+    elsewhere: frozenset[str]
+    outside_inventory: frozenset[str]
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -71,6 +84,30 @@ class Pleading:
     sources: tuple[Source, ...]
     literal_body: str
     review_issues: tuple[str, ...] = ()
+    proofs: tuple[ProofTarget, ...] = ()
+
+    def compare_documents(
+        self, ground: int, assessed: frozenset[str]
+    ) -> SourceGap:
+        """Compare a retained assessment to its own discussion or the facts (zero).
+
+        Only the authorized owner supplies the reviewed document set. A source
+        can inform private strategy without being necessary in the final text.
+        This comparison never fetches a document or expands the inventory.
+        """
+        focus = tuple(p for p in self.proofs if p.ground == ground)
+        if not focus:
+            raise ValueError("Unknown ground")
+        missing = assessed.difference(doc for p in focus for doc in p.documents)
+        inventory = {
+            doc
+            for row in self.sources
+            if row.definition.symbol == "Exhibit"
+            for doc in row.documents
+        }
+        return SourceGap(
+            missing.intersection(inventory), missing.difference(inventory)
+        )
 
 
 async def prepare_pleading(
@@ -182,6 +219,7 @@ async def prepare_pleading(
         pinpoints,
     )
     events = await evidence.targets("CaseTimeline", "TimelineEntry", **scope)
+    proofs: tuple[ProofTarget, ...] = ()
     if prose:
         if prose.unconsulted(selection.consulted_pages):
             issues.add("exhibits.page_not_consulted")
@@ -202,6 +240,15 @@ async def prepare_pleading(
             pinpoints,
             issues,
         )
+        proofs = await proof_targets(
+            evidence,
+            filing,
+            selection.case_id,
+            proceeding_id,
+            selection.author_id,
+            prose,
+            selection.exhibit_checks,
+        )
     else:
         body = print_paragraphs(
             raw, labels, {text(item, "number") for item in exhibits}
@@ -209,6 +256,7 @@ async def prepare_pleading(
         facts = chronology(events, exhibits)
         if events:
             issues.add("facts.require_public_narrative")
+    issues.update(proof_issues(proofs, selection.proof_reviews))
     variables = {
         **details,
         "court": text(court, "name"),
@@ -240,6 +288,7 @@ async def prepare_pleading(
         evidence.sources(),
         text(filing, "body"),
         tuple(sorted(issues)),
+        proofs,
     )
 
 

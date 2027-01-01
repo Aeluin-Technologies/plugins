@@ -239,6 +239,171 @@ class MemoryWriter:
 
 
 class PleadingsTest(unittest.IsolatedAsyncioTestCase):
+    async def test_removing_a_citation_cannot_bypass_the_review(self) -> None:
+        from galadril_plugins.contentieux_administratif.pleadings import (
+            ProofReview,
+        )
+        from galadril_plugins.law.writing import FilingText, Ground, Passage
+
+        self._complete_public_addresses()
+        del self.store.rows[uid(30)]
+        paragraph = Passage(text="Le demandeur en déduit une irrégularité.")
+        prose = FilingText(
+            grounds=(Ground(heading="Portée", paragraphs=(paragraph,)),)
+        )
+        self.store.rows[uid(3)] = record(
+            3,
+            "Filing",
+            title="Contestations sur la procédure",
+            kind="replique",
+            revision_number="1",
+            body=prose.encode(),
+        )
+        preview = await prepare_pleading(self.store, self.selection)
+        self.assertIn("evidence.review_required", preview.review_issues)
+        key = preview.proofs[0].key
+        covered = ProofReview(key=key, result="no_documentary_claim")
+        selected = self.selection.model_copy(
+            update={"proof_reviews": (covered,)}
+        )
+        self.assertFalse(
+            (await prepare_pleading(self.store, selected)).review_issues
+        )
+        with self.assertRaisesRegex(ValueError, "Duplicate"):
+            await prepare_pleading(
+                self.store,
+                selected.model_copy(
+                    update={"proof_reviews": (covered, covered)}
+                ),
+            )
+        required = ProofReview(
+            key=key, result="supported", documents=(f"{75:032x}",)
+        )
+        scoped = await prepare_pleading(
+            self.store,
+            selected.model_copy(update={"proof_reviews": (required,)}),
+        )
+        self.assertIn("evidence.uncited_source", scoped.review_issues)
+        with self.assertRaises(ValueError):
+            ProofReview(
+                key=key,
+                result="no_documentary_claim",
+                documents=required.documents,
+            )
+
+    async def test_source_review_is_private_and_bound_to_the_actual_paragraph(
+        self,
+    ) -> None:
+        from galadril_plugins.contentieux_administratif.pleadings import (
+            ProofReview,
+        )
+        from galadril_plugins.contentieux_administratif.pleadings.prose import (
+            ExhibitCheck,
+        )
+        from galadril_plugins.law.writing import (
+            FilingText,
+            Ground,
+            Page,
+            Passage,
+        )
+
+        self._complete_public_addresses()
+        del self.store.rows[uid(30)]
+        row = self.store.rows[uid(10)]
+        self.store.rows[uid(10)] = record(
+            10, "Exhibit", number="1", title="Registre", fingerprint="a" * 64
+        )
+        page = Page(exhibit=uid(10), page=1)
+        selection = self.selection.model_copy(
+            update={
+                "exhibit_checks": (
+                    ExhibitCheck(
+                        exhibit=page.exhibit, pages=2, fingerprint="a" * 64
+                    ),
+                ),
+                "consulted_pages": frozenset({page}),
+            }
+        )
+
+        def file(text: str) -> None:
+            prose = FilingText(
+                grounds=(
+                    Ground(
+                        heading="Publicité",
+                        paragraphs=(Passage(text=text, pages=(page,)),),
+                    ),
+                )
+            )
+            self.store.rows[uid(3)] = record(
+                3,
+                "Filing",
+                title="Annulation de la mesure",
+                kind="requete",
+                revision_number="1",
+                body=prose.encode(),
+            )
+
+        file("Publication et transmission sont établies [p1].")
+        preview = await prepare_pleading(self.store, selection)
+        self.assertIn("evidence.review_required", preview.review_issues)
+        self.assertEqual(len(preview.proofs), 1)
+        target = preview.proofs[0]
+        self.assertEqual(target.documents, row.body.documents)
+        outside = f"{500:032x}"
+        uncited = f"{11:032x}"
+        gap = preview.compare_documents(
+            1, frozenset((*target.documents, uncited, outside))
+        )
+        self.assertEqual(gap.outside_inventory, frozenset({outside}))
+        self.assertEqual(gap.elsewhere, frozenset({uncited}))
+        with self.assertRaisesRegex(ValueError, "Unknown ground"):
+            preview.compare_documents(2, frozenset({outside}))
+        with self.assertRaisesRegex(ValueError, "evidence.review_required"):
+            await reviewed_pleading(self.store, preview, self.bindings)
+
+        async def review(finding: ProofReview):
+            return await prepare_pleading(
+                self.store,
+                selection.model_copy(update={"proof_reviews": (finding,)}),
+            )
+
+        private = f"{500:032x}"
+        depends = ProofReview(
+            key=target.key,
+            result="supported",
+            documents=(*target.documents, private),
+        )
+        incomplete = await review(depends)
+        self.assertIn("evidence.uncited_source", incomplete.review_issues)
+        self.assertNotIn(private, str(incomplete.variables))
+        self.assertNotIn(private, repr(depends))
+        identity = ProofReview(key=target.key, result="identity_unresolved")
+        self.assertIn(
+            "evidence.identity_unresolved",
+            (await review(identity)).review_issues,
+        )
+        file("La publication est établie [p1].")
+        self.assertIn(
+            "evidence.stale_review", (await review(depends)).review_issues
+        )
+        fresh = await prepare_pleading(self.store, selection)
+        verified = ProofReview(
+            key=fresh.proofs[0].key,
+            result="supported",
+            documents=target.documents,
+        )
+        checked = await review(verified)
+        self.assertFalse(checked.review_issues)
+        self.assertNotIn(
+            verified.key,
+            str(await reviewed_pleading(self.store, checked, self.bindings)),
+        )
+        with self.assertRaises(ValueError):
+            ProofReview(key=target.key, result="supported")
+        self.store.revoked.add(target.documents[0])
+        with self.assertRaises(PermissionError):
+            await reviewed_pleading(self.store, checked, self.bindings)
+
     def setUp(self) -> None:
         self.store = Records()
         self.selection = Selection(
