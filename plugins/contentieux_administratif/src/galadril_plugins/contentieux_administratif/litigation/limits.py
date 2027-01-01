@@ -14,6 +14,7 @@ from .conditions import Record
 _MONTHS: Sequence[str] = (
     "janvier février mars avril mai juin juillet août septembre octobre novembre décembre".split()
 )
+_WEEKDAYS = "lundi mardi mercredi jeudi vendredi samedi dimanche".split()
 _NUMBERS = {
     word: i
     for i, word in enumerate(
@@ -36,11 +37,11 @@ _DATE = re.compile(
     r"\b(?:au plus tard (?:le|au)|jusqu['’]au|(?:reportée?|prolongée?|prorogée?|fixée?) au|pour le|date (?:limite|butoir) *:? *(?:le)?|"
     r"(?:clôture|clôturée?|échéance|expir(?:e|ant)|avant|fixée?) +(?:de l['’]instruction +)?(?:est +)?(?:fixée? +)?(?:au|le)|"
     r"(?:répondre|produire|communiquer|transmettre) le)\s+"
-    r"(?:(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche) +)?"
+    r"(?:(?P<weekday>" + "|".join(_WEEKDAYS) + r") +)?"
     r"(?P<day>\d{1,2})(?:er)?[ ./-](?P<month>\d{1,2}|"
     + "|".join(_MONTHS)
     + r")[ ./-](?P<year>\d{4})\b"
-    r"(?:\s*,?\s*(?:à\s*)?(?P<hour>\d{1,2})\s*(?:h(?:eures?)?|:)\s*(?P<minute>\d{2})?)?",
+    r"(?:\s*,?\s*(?:à\s*)?(?P<hour>\d{1,2})\s*(?P<separator>h(?:eures?)?|:)\s*(?P<minute>\d{1,})?)?",
     re.I,
 )
 _PERIOD = re.compile(
@@ -112,6 +113,23 @@ def _fixed(match: re.Match[str], zone: ZoneInfo | None) -> Limit:
         int(month) if month.isdigit() else _MONTHS.index(month) + 1,
         int(match["day"]),
     )
+    weekday = match["weekday"]
+    if weekday and _WEEKDAYS[day.weekday()] != weekday.lower():
+        return Limit(
+            clauses=(clause,), basis="review", review="weekday_mismatch"
+        )
+    minute = match["minute"]
+    tail = match.string[match.end() :].lstrip()
+    if match["hour"] and (
+        (match["separator"] == ":" and not minute)
+        or (minute and len(minute) != 2)
+        or re.match(
+            r"(?:[:+−-]\s*\d|UTC|GMT|CET|CEST|heure\b|\(heure\b)", tail, re.I
+        )
+    ):
+        return Limit(
+            clauses=(clause,), basis="review", review="check_explicit_time"
+        )
     if clause.lower().startswith("avant "):
         return Limit(
             clauses=(clause,), basis="review", review="exclusive_boundary"
@@ -149,7 +167,6 @@ def _relative(
     if (
         not n
         or (extra and int(extra[1]) != n)
-        or match["special"]
         or re.match(
             r"(?:à (?:compter|partir) (?!de (?:la |sa |cette |la présente )?(?:réception|notification)\b)|dès |suivant |après |avant )",
             tail,
@@ -157,6 +174,10 @@ def _relative(
     ):
         return Limit(
             clauses=(match[0],), basis="review", review="check_counting_rule"
+        )
+    if match["special"]:
+        return Limit(
+            clauses=(match[0],), basis="review", review="check_special_unit"
         )
     if start is None:
         return Limit(
@@ -309,10 +330,10 @@ def extract(
         and len(value.clauses) == 1
         and _matches(regime, value.clauses[0])
         and value.review
-        in ("verify_counting_and_extensions", "check_counting_rule")
+        in ("verify_counting_and_extensions", "check_special_unit")
     ):
         if not re.search(
-            r"\b(?:après|avant|suivant|à compter (?!de (?:la )?(?:réception|notification)))",
+            r"\b(?:après|avant|suivant|à (?:compter|partir) (?!de (?:la |sa |cette |la présente )?(?:réception|notification)\b))",
             text,
             re.I,
         ):

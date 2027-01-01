@@ -10,6 +10,7 @@ from ..pleadings.graph import PleadingRecords
 from .calendar import Act, Kind, schedule
 from .conditions import Record
 from .exchange import identifier
+from .limits import court_clock
 from .monitor import CabinetScope, restore_history
 
 
@@ -78,6 +79,10 @@ async def reminders(
     plan: dict[str, Reminder] = {}
     for deadline in schedule(history, now):
         act = entries[deadline.event]
+        zone = court_clock(act.court_zone)
+        release_day = (
+            act.available.astimezone(zone) if zone else act.available
+        ).date()
 
         def add(
             on: date,
@@ -100,10 +105,10 @@ async def reminders(
                 plan[key] = Reminder(key=key, on=on, purpose=purpose)
 
         if act.duty in ("unknown", "opponent"):
-            add(act.available.date(), "review")
+            add(release_day, "review")
             continue
         if deadline.review or deadline.day is None:
-            add(act.available.date(), "review")
+            add(release_day, "review")
         if deadline.day:
             lead = preferences.preparation_days
             if act.kind in (
@@ -115,11 +120,11 @@ async def reminders(
             ):
                 lead = max(lead, preferences.critical_days)
             add(
-                max(act.available.date(), deadline.day - timedelta(days=lead)),
+                max(release_day, deadline.day - timedelta(days=lead)),
                 "prepare",
             )
             for offset in preferences.offsets:
                 on = deadline.day - timedelta(days=offset)
-                if on >= act.available.date():
+                if on >= release_day:
                     add(on, "alert")
     return tuple(sorted(plan.values(), key=lambda entry: (entry.on, entry.key)))

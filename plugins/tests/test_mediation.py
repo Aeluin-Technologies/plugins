@@ -59,6 +59,9 @@ SCOPE = CabinetScope(
 class Review:
     """Synthetic confidential findings, deliberately different from the owner's choice."""
 
+    def __init__(self, expected: str = "2026-01-22") -> None:
+        self.expected = expected
+
     @property
     def results(self) -> dict[str, TaskResult]:
         return {}
@@ -69,7 +72,7 @@ class Review:
 
     async def run(self, spec: TaskSpec) -> TaskResult:
         if spec.role == "suivi-instance":
-            if "2026-01-22" not in spec.prompt:
+            if self.expected not in spec.prompt:
                 raise AssertionError("Missing due date")
             answer = """{"status":"potential","rule":"À vérifier","conditions":"Accord","facts":"Proposition","uncertainty":"Coût","benefit":"Délai","risk":"Retard","action":"Consulter","mediation":{"merits":"Faiblesse secrète","evidence":"Preuves faibles","objectives":"Calendrier","judgment":"Injonction incertaine","concessions":"Droits disponibles à vérifier","prospects":"Faibles","outcome":"Réexamen possible","constraints":"Urgence et coût","recommendation":"decline","reason":"Marge de négociation faible"}}"""
         elif spec.role == "coordination":
@@ -153,6 +156,103 @@ class Monitoring(unittest.IsolatedAsyncioTestCase):
                 self.assertIsNone(record.remaining_seconds)
                 self.assertTrue(record.review)
                 self.assertIsNone(receipt.act.due)
+
+    async def test_reminders_use_the_court_day_when_utc_is_still_yesterday(
+        self,
+    ) -> None:
+        from galadril_plugins.contentieux_administratif.litigation.reminders import (
+            Preferences,
+        )
+
+        release = datetime(2026, 1, 21, 23, 30, tzinfo=UTC)
+        cabinet = tools()
+        item = Incoming(
+            "late",
+            Notice(
+                kind=Kind.NOTIFICATION,
+                mediation="proposal",
+                at=release,
+                available=release,
+                court_zone="Europe/Paris",
+                duty="recipient",
+            ),
+            "Répondre au plus tard le 22 janvier 2026.",
+        )
+        result = await cabinet.accept(
+            Review(), self.store, self.writer, SCOPE, item, release
+        )
+        alerts = await cabinet.reminders(
+            self.store, SCOPE, (result.instance_id,), release, Preferences()
+        )
+        self.assertEqual({alert.on for alert in alerts}, {date(2026, 1, 22)})
+
+    async def test_extension_requires_fresh_approval_and_keeps_proposal_date(
+        self,
+    ) -> None:
+        cabinet = tools()
+        start = Notice(
+            kind=Kind.NOTIFICATION, mediation="proposal", at=AT, available=AT
+        )
+        initial = await cabinet.accept(
+            Review(),
+            self.store,
+            self.writer,
+            SCOPE,
+            Incoming(
+                "offer",
+                start,
+                "Répondre pour le 22 janvier 2026.",
+                documents=("f" * 32,),
+            ),
+            AT,
+        )
+        history = await cabinet.restore_history(
+            self.store, SCOPE, (initial.instance_id,), AT
+        )
+        old = Authorization(
+            assessment=initial.instance_id,
+            revision=initial.revision,
+            choice="extend",
+        )
+        later = AT + timedelta(days=2)
+        extension = Notice(
+            kind=Kind.NOTIFICATION,
+            mediation="proposal",
+            at=later,
+            available=later,
+            replaces=history[0].event,
+        )
+        current = await cabinet.accept(
+            Review("2026-02-03"),
+            self.store,
+            self.writer,
+            SCOPE,
+            Incoming(
+                "extension",
+                extension,
+                "Le terme du 22 janvier 2026 est prolongé au 3 février 2026.",
+                history=history,
+            ),
+            later,
+        )
+        with self.assertRaises(ValueError):
+            await cabinet.draft_mediation(
+                self.store, self.writer, SCOPE, old, later
+            )
+        approval = Authorization(
+            assessment=current.instance_id,
+            revision=current.revision,
+            choice="clarify",
+        )
+        draft = await cabinet.draft_mediation(
+            self.store, self.writer, SCOPE, approval, later
+        )
+        self.assertIn("7 janvier 2026", str(draft.body.fields["body"]))
+        self.store.revoked.add("f" * 32)
+        with self.assertRaises(PermissionError):
+            await cabinet.draft_mediation(
+                self.store, self.writer, SCOPE, approval, later
+            )
 
     async def test_private_advice_and_public_choice(self) -> None:
         cabinet = tools()
@@ -376,6 +476,37 @@ class Monitoring(unittest.IsolatedAsyncioTestCase):
                 reminder.legal_day,
                 date(2026, 1, expected + 10) if expected else None,
             )
+
+    def test_ambiguous_premises_never_establish_a_due_date(self) -> None:
+        from galadril_plugins.contentieux_administratif.litigation.limits import (
+            Regime,
+            extract,
+        )
+
+        rule = Regime(rule="Ordre", version="1", unit="days", count=10)
+        for passage in (
+            "Répondre sous dix (15) jours.",
+            "Répondre sous dix jours à partir de l’audience.",
+            "Répondre sous dix jours à compter du dépôt.",
+            "Répondre sous dix jours dès la remise du dossier.",
+        ):
+            with self.subTest(passage=passage):
+                limit = extract(passage, AT, "Europe/Paris", None, regime=rule)
+                self.assertIsNone(limit.legal_day)
+                self.assertIsNone(limit.day)
+                self.assertEqual(limit.confidence, "uncertain")
+                self.assertTrue(limit.review)
+        for passage in (
+            "Répondre pour le lundi 10 février 2026 à 12 h 30.",
+            "Répondre pour le 10 février 2026 à 12 h 3.",
+            "Répondre pour le 10 février 2026 à 12:.",
+            "Répondre pour le 10 février 2026 à 12 h 30 UTC.",
+        ):
+            with self.subTest(passage=passage):
+                limit = extract(passage, AT, "Europe/Paris", None)
+                self.assertIsNone(limit.instant)
+                self.assertIsNone(limit.legal_day)
+                self.assertTrue(limit.review)
 
     def test_calendar_boundaries(self) -> None:
         from galadril_plugins.contentieux_administratif.litigation.limits import (

@@ -66,7 +66,7 @@ py_library(
     for plugin, deps in {
         "law": [],
         "contentieux_judiciaire": [":law"],
-        "contentieux_administratif": [":law", "@pip//pydantic_ai_slim", "@pip//httpx", "@pip//mcp", "@pip//structlog", "@pip//opentelemetry_api"],
+        "contentieux_administratif": [":law", "@pip//pydantic_ai_slim", "@pip//httpx", "@pip//mcp", "@pip//structlog", "@pip//opentelemetry_api", "@pip//tzdata"],
         "economics": ["@pip//numpy", "@pip//scipy"],
         "utils": ["@pip//httpx", "@pip//dnspython", "@pip//fastapi", "@pip//cryptography", "@pip//markdown_it_py", "@pip//structlog", "@pip//uvicorn", "@pip//opentelemetry_api"],
     }.items()

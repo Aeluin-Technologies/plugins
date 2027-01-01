@@ -195,7 +195,10 @@ async def _trigger(evidence: Evidence, scope: CabinetScope, act: Act) -> str:
         )
     )
     for role, expected in (
-        ("request", act.request),
+        (
+            "request",
+            act.replaces if act.mediation == "proposal" else act.request,
+        ),
         ("decision", act.decision),
         ("filing", act.court_copy),
     ):
@@ -445,6 +448,10 @@ async def admit(
         )
     if notice.request:
         roles["request"] = await _request(evidence, scope, notice)
+    elif notice.mediation == "proposal" and notice.replaces:
+        roles["request"] = await evidence.entity(
+            notice.replaces, "TimelineEntry"
+        )
     if notice.decision:
         roles["decision"] = await _decision(evidence, scope, notice)
         if notice.judgment_sections:
@@ -608,6 +615,42 @@ async def restore_history(
     return tuple(history)
 
 
+async def _proposed_on(
+    evidence: Evidence, scope: CabinetScope, trigger: Act
+) -> date:
+    """Follow only this recipient's verified extensions to the original invitation."""
+    issued = trigger.at
+    parent = trigger.replaces
+    visited = {trigger.event}
+    while parent:
+        if parent in visited or len(visited) >= 64:
+            raise ValueError("Check proposal chain")
+        visited.add(parent)
+        row = await evidence.entity(parent, "TimelineEntry")
+        link = one(
+            await evidence.links(
+                "CaseTimeline",
+                target=parent,
+                source=scope.case,
+                proceeding=scope.proceeding,
+                recipient=scope.party,
+            )
+        )
+        stamp = datetime.fromisoformat(text(row, "event_at"))
+        ancestor = link.body.roles.get("request", ())
+        if (
+            row.body.fields.get("items") != ["mediation/proposal"]
+            or text(row, "step") != Kind.NOTIFICATION
+            or stamp.utcoffset() is None
+            or stamp > issued
+            or len(ancestor) > 1
+        ):
+            raise ValueError("Inconsistent original proposal")
+        issued = stamp
+        parent = next(iter(ancestor), None)
+    return issued.date()
+
+
 async def mediation_letter(
     evidence: Evidence, scope: CabinetScope, approval: Authorization, on: date
 ) -> tuple[str, str, str, str]:
@@ -644,6 +687,7 @@ async def mediation_letter(
         for target in link.body.roles.get("target", ()):
             answer = await evidence.entity(target, "TimelineEntry")
             if answer.body.fields.get("items") in (
+                ["mediation/proposal"],
                 ["mediation/accept"],
                 ["mediation/decline"],
             ):
@@ -656,7 +700,8 @@ async def mediation_letter(
         approval.model_dump(),
         review.trigger.event,
     )
-    return (*approval.public_text(written_date(review.trigger.at.date())), pin)
+    issued = await _proposed_on(evidence, scope, review.trigger)
+    return (*approval.public_text(written_date(issued)), pin)
 
 
 async def draft_mediation(
