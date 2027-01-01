@@ -164,8 +164,13 @@ L’aperçu ne confère aucun droit d’accès aux pièces ni au coffre.
    références révisées de `party_name` et `party_address`. Le client relit
    les sources et refuse toute divergence, y compris un changement de pièce
    jointe. Le champ `document.sources` contient chaque identifiant GOL et sa
-   révision, affaire comprise. Les identifiants de fichiers restent dans le
-   dossier. La relecture et la compilation constituent deux opérations distinctes.
+   révision, affaire comprise. Jusqu’à 64 sources, il reste une liste d’objets.
+   De 65 à 256 sources, il contient le nombre total `count` et les `pages`
+   de couples `[identifiant, révision]` classés par identifiant croissant.
+   Chaque page en contient 64, sauf la dernière qui peut être plus courte.
+   Toutes les pages sont envoyées ensemble. Une passerelle antérieure refuse
+   ce format. Ne jamais tronquer la liste ni fractionner la demande.
+   Les identifiants de fichiers restent dans le dossier.
 4. Adresser directement le résultat à `POST /plugin-vault/v1` dans cette
    session. Gateway contrôle l’affaire, le modèle et les références.
    La requête est limitée à 32 Kio. Aucun texte LaTeX de substitution

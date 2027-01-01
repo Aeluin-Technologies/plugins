@@ -10,6 +10,7 @@ from galadril_plugin_sdk.instances import (
     InstanceSearch,
 )
 from galadril_plugins.contentieux_administratif.litigation.correspondence import (
+    MAX_REVIEWED_SOURCES,
     Source,
 )
 from galadril_plugins.contentieux_administratif.litigation.reads import (
@@ -58,9 +59,6 @@ def text(row: Instance, key: str, *, optional: bool = False) -> str:
     return value
 
 
-_MAX_PREVIEW_SOURCES = 256
-
-
 @dataclass(frozen=True, slots=True)
 class Targets:
     """One relation and its expected target type under the supplied scope."""
@@ -75,7 +73,7 @@ class Evidence:
 
     Each additional record must share the first record's full SDK scope
     before its fields or endpoints can be used. Keep every revision for
-    review. The separate vault request still rejects oversized pin sets.
+    review. The vault also checks the total encoded request size.
 
     Context responses can omit edges. Search each relation by its endpoint
     and reject a saturated page instead of silently truncating the filing.
@@ -99,7 +97,7 @@ class Evidence:
         ):
             raise ValueError("Invalid or changed pleading source")
         if row.instance_id not in self._selected:
-            if len(self._selected) >= _MAX_PREVIEW_SOURCES:
+            if len(self._selected) >= MAX_REVIEWED_SOURCES:
                 raise ValueError("Too many pleading preview sources")
             anchor = next(iter(self._selected.values()), None)
             if (
@@ -162,7 +160,7 @@ class Evidence:
             if expected.setdefault(identifier, symbol) != symbol:
                 raise ValueError("Ambiguous target type")
         missing = tuple(key for key in expected if key not in self._selected)
-        if len(self._selected) + len(missing) > _MAX_PREVIEW_SOURCES:
+        if len(self._selected) + len(missing) > MAX_REVIEWED_SOURCES:
             raise ValueError("Too many pleading preview sources")
         async for row in authorized_rows(self.store, missing):
             self._select(row, expected[row.instance_id], relation=False)

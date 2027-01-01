@@ -7,6 +7,8 @@ from importlib.resources import files
 from galadril_plugin_sdk import PluginManifest
 from galadril_plugin_sdk.instances import InstanceId, VaultReference
 from galadril_plugins.contentieux_administratif.litigation.correspondence import (
+    MAX_REVIEWED_SOURCES,
+    SOURCE_PAGE_SIZE,
     CaseRecords,
     RegistryLetter,
     Source,
@@ -56,6 +58,24 @@ async def reviewed_request(
     )
 
 
+def _source_payload(pins: dict[str, int]) -> JsonValue:
+    """Preserve the short wire format and send larger sets as one atomic request."""
+    rows = sorted(pins.items())
+    if len(rows) <= SOURCE_PAGE_SIZE:
+        return [
+            {"instance_id": identifier, "instance_revision": revision}
+            for identifier, revision in rows
+        ]
+    pages: list[JsonValue] = []
+    for start in range(0, len(rows), SOURCE_PAGE_SIZE):
+        page: list[JsonValue] = [
+            [identifier, revision]
+            for identifier, revision in rows[start : start + SOURCE_PAGE_SIZE]
+        ]
+        pages.append(page)
+    return {"count": len(rows), "pages": pages}
+
+
 async def document_request(
     case_id: str,
     sources: tuple[Source, ...],
@@ -65,7 +85,11 @@ async def document_request(
 ) -> dict[str, JsonValue]:
     """Serialize a reviewed case document without secret values or TeX overrides."""
     pins = {row.instance_id: row.revision for row in sources}
-    if len(pins) != len(sources) or len(pins) > 64 or case_id not in pins:
+    if (
+        len(pins) != len(sources)
+        or len(pins) > MAX_REVIEWED_SOURCES
+        or case_id not in pins
+    ):
         raise ValueError("Invalid reviewed source set")
     resource = files("galadril_plugins.contentieux_administratif").joinpath(
         "plugin.json"
@@ -83,10 +107,7 @@ async def document_request(
             },
             "instance_id": case_id,
             "instance_revision": pins[case_id],
-            "sources": [
-                {"instance_id": identifier, "instance_revision": revision}
-                for identifier, revision in sorted(pins.items())
-            ],
+            "sources": _source_payload(pins),
             "template_id": bindings.template_id,
             "template_version": bindings.template_version,
             "bindings": [

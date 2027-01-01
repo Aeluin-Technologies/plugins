@@ -2801,6 +2801,61 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
             await evidence.entity(uid(357), "Exhibit")
         self.assertEqual(len(evidence.sources()), 256)
 
+    async def test_request_pagination_preserves_count_scope_and_size_limit(
+        self,
+    ) -> None:
+        from galadril_plugins.contentieux_administratif.litigation.correspondence import (
+            Source,
+        )
+        from galadril_plugins.contentieux_administratif.litigation.letter_request import (
+            document_request,
+        )
+
+        root = self.store.rows[uid(1)]
+        rows = tuple(
+            Source(uid(i), i, root.definition, ()) for i in range(1, 258)
+        )
+
+        async def send(
+            pins: tuple[Source, ...], body: str = ""
+        ) -> dict[str, JsonValue]:
+            return await document_request(
+                root.instance_id,
+                pins,
+                root.workspace_id,
+                {"body": body},
+                self.bindings,
+            )
+
+        for count in (64, 65, 86, 128, 129, 256):
+            submitted = await send(tuple(reversed(rows[:count])))
+            doc = submitted["document"]
+            assert isinstance(doc, dict)
+            sources = doc["sources"]
+            if count == 64:
+                self.assertIsInstance(sources, list)
+                continue
+            self.assertEqual(
+                sources,
+                {
+                    "count": count,
+                    "pages": [
+                        [
+                            [pin.instance_id, pin.revision]
+                            for pin in rows[start : min(count, start + 64)]
+                        ]
+                        for start in range(0, count, 64)
+                    ],
+                },
+            )
+        for invalid in (rows, rows[1:], (*rows[:65], rows[0])):
+            with self.assertRaisesRegex(
+                ValueError, "Invalid reviewed source set"
+            ):
+                await send(invalid)
+        with self.assertRaisesRegex(ValueError, "vault request limit"):
+            await send(rows[:256], "é" * 12000)
+
     async def test_preview_keeps_all_pins_across_context_pages(self) -> None:
         for number in (6, 15):
             self.store.rows[uid(number)] = record(
@@ -2829,8 +2884,15 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
         pins = [source.instance_id for source in draft.sources]
         self.assertGreater(len(pins), 64)
         self.assertEqual(pins, sorted(self.store.rows))
-        with self.assertRaisesRegex(ValueError, "Invalid reviewed source set"):
-            await reviewed_pleading(self.store, draft, self.bindings)
+        wire = await reviewed_pleading(self.store, draft, self.bindings)
+        doc = wire["document"]
+        assert isinstance(doc, dict)
+        expected = [[key, self.store.rows[key].revision] for key in pins]
+        self.assertEqual(
+            doc["sources"],
+            {"count": len(pins), "pages": [expected[:64], expected[64:]]},
+        )
+        self.assertEqual(doc["variables"], draft.variables)
 
         late = self.store.rows[uid(154)]
         self.store.rows[uid(154)] = late.model_copy(update={"revision": 2})
