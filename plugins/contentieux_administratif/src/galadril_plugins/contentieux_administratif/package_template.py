@@ -72,17 +72,18 @@ def main() -> None:
         json.dumps(letter, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
+    assets_for_filing = [
+        {"path": path.name, "data": path.read_text(encoding="utf-8")}
+        for path in (
+            source / "recoursadmin.cls",
+            *sorted(source.joinpath("pleadings").glob("*.tex")),
+        )
+    ]
     pleading = {
         "name": "Écritures contentieuses — dossier",
         "description": "Requête, mémoire, demande d’instruction ou note en délibéré provenant des données vérifiées du dossier. Identité du signataire fournie par le coffre.",
         "entrypoint": "main.tex",
-        "assets": [
-            {"path": path.name, "data": path.read_text(encoding="utf-8")}
-            for path in (
-                source / "recoursadmin.cls",
-                *sorted(source.joinpath("pleadings").glob("*.tex")),
-            )
-        ],
+        "assets": assets_for_filing,
         "variables": {
             key: {"kind": "text", "required": key != "brief_number"}
             for key in (
@@ -113,6 +114,27 @@ def main() -> None:
     }
     root.joinpath("pleadings.json").write_text(
         json.dumps(pleading, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+    # Assemble a separate static template. Never rewrite a signed or served file.
+    field = r"\GaladrilEnableSignatureFields"
+    passive = r"\hypersetup{pdfstartpage={},pdfstartview={}}"
+    copies: list[dict[str, str]] = []
+    for asset in assets_for_filing:
+        if asset["path"] == "main.tex":
+            if asset["data"].count(field) != 1:
+                raise ValueError("Unexpected signature setup")
+            asset = {**asset, "data": asset["data"].replace(field, passive)}
+        copies.append(asset)
+    archive = {
+        **pleading,
+        "name": "Écritures contentieuses — copie de consultation",
+        "description": "Exemplaire sans formulaire de signature ni ouverture automatique. Conserver séparément tout original communiqué ou signé.",
+        "assets": copies,
+    }
+    root.joinpath("pleadings_copy.json").write_text(
+        json.dumps(archive, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
 

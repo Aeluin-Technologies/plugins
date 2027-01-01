@@ -194,3 +194,12 @@ Un contrôle probatoire favorable ne vaut pas autorisation de publier. Vérifier
 aussi la fidélité des nuances, la loyauté et les omissions avant de choisir
 `publication="suitable"` pour le paragraphe relu. Les contrôles automatiques
 ne garantissent ni l’exhaustivité de l’analyse ni la détection des paraphrases.
+
+## Copie de consultation
+
+Pour préparer un PDF destiné à la bibliothèque, choisir la révision installée de
+`pleadings_copy.json` avant la compilation. Le contenu, les liens et les contrôles
+des variables sont communs avec `pleadings.json`, qui conserve ses champs de
+signature. La copie a sa propre empreinte. Elle ne remplace jamais un original
+déjà communiqué ou signé. Si l’original est refusé à l’import, conserver ce refus
+et demander un contrôle humain avant de lui attribuer une valeur probatoire.

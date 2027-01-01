@@ -51,6 +51,25 @@ class CatalogTest(unittest.TestCase):
                     },
                 )
 
+    def test_library_copy_removes_only_the_interactive_controls(self) -> None:
+        original = _assets("pleadings.json")
+        passive = _assets("pleadings_copy.json")
+        self.assertIn(r"\GaladrilEnableSignatureFields", original["main.tex"])
+        self.assertNotIn(r"\GaladrilEnableSignatureFields", passive["main.tex"])
+        self.assertIn(
+            r"\hypersetup{pdfstartpage={},pdfstartview={}}", passive["main.tex"]
+        )
+        self.assertEqual(
+            passive,
+            {
+                **original,
+                "main.tex": original["main.tex"].replace(
+                    r"\GaladrilEnableSignatureFields",
+                    r"\hypersetup{pdfstartpage={},pdfstartview={}}",
+                ),
+            },
+        )
+
     def test_class_commands_are_available_in_the_distributed_guide(
         self,
     ) -> None:

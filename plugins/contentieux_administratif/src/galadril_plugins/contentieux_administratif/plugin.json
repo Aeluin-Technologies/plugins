@@ -1075,7 +1075,8 @@
   "document_templates": [
     "recoursadmin.json",
     "dossier.json",
-    "pleadings.json"
+    "pleadings.json",
+    "pleadings_copy.json"
   ],
   "ontologies": [
     {

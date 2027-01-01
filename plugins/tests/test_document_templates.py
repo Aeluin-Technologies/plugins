@@ -280,7 +280,12 @@ Autre extrait.
         ]
         self.assertCountEqual(
             [entry["key"] for entry in templates],
-            ["recoursadmin.json", "dossier.json", "pleadings.json"],
+            [
+                "recoursadmin.json",
+                "dossier.json",
+                "pleadings.json",
+                "pleadings_copy.json",
+            ],
         )
         letter = next(
             entry["template"]
