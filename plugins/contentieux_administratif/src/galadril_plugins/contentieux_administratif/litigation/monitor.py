@@ -27,6 +27,7 @@ from .incidents import (
     Acknowledgment,
     Decision,
     InstructionPlan,
+    RemedyReply,
     ReviewDraft,
     Revision,
 )
@@ -729,6 +730,7 @@ async def receive(
             + "Examine les règles et exceptions sur le reçu et son historique. Signale les recherches à faire vérifier. Sans appui suffisant, qualifie potential. Si utile, propose une initiative motivée au juge et ses vérifications préalables.\n"
             + prompt,
         ),
+        before_send=evidence.refresh if lodged else None,
     )
     finding = draft.bind(sources)
     finding.verify(act, receipt.verified, has_previous=bool(prior))
@@ -745,18 +747,50 @@ async def receive(
     tasks = [report.id, arbitration.id]
     effects: list[Acknowledgment] = []
     for alert in decision.alerts:
-        result, effect = await run_json(
-            graph,
-            Acknowledgment,
-            task(
-                alert.role,
+        if alert.role == appeal:
+            copies = tuple(lodged.values())
+            material = json.dumps(
+                {
+                    "client": scope.side,
+                    "alerte": alert.message,
+                    "jugement": receipt.projection,
+                    "examen_provisoire": review_data[
+                        "revue_provisoire_obligatoire"
+                    ],
+                    "déposé": copies,
+                },
+                ensure_ascii=False,
+                separators=(",", ":"),
+            )
+            result, reading = await run_json(
+                graph,
+                RemedyReply,
+                task(
+                    alert.role,
+                    RemedyReply,
+                    "Confronte toi-même le texte judiciaire transmis aux écritures déposées, sans présumer un recours. "
+                    "Donne dans impact les conséquences et dans objection la meilleure objection ou limite. "
+                    "Cite un extrait bref, exact et non ambigu du jugement et de chaque dépôt dans l’ordre. "
+                    "Un extrait incomplet ne prouve pas une omission. Aucun envoi.\n"
+                    + material,
+                ),
+                before_send=evidence.refresh,
+            )
+            reading.verify(receipt.projection, copies)
+            effects.append(reading)
+        else:
+            result, effect = await run_json(
+                graph,
                 Acknowledgment,
-                "Indique l’effet sur ta mission et, si utile, une initiative à soumettre au juge. Aucun envoi.\n"
-                + alert.message,
-            ),
-        )
+                task(
+                    alert.role,
+                    Acknowledgment,
+                    "Indique l’effet sur ta mission et, si utile, une initiative à soumettre au juge. Aucun envoi.\n"
+                    + alert.message,
+                ),
+            )
+            effects.append(effect)
         tasks.append(result.id)
-        effects.append(effect)
     await evidence.refresh()
     revision = Revision(
         history_digest=_history_digest(receipt.history, act),

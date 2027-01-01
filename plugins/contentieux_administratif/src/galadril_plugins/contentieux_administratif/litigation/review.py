@@ -2,6 +2,7 @@
 
 import json
 import re
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Literal, Protocol, runtime_checkable
 
@@ -36,9 +37,15 @@ async def _run(graph: TaskGraph, spec: TaskSpec) -> TaskResult:
 
 
 async def run_json[T: BaseModel](
-    graph: TaskGraph, model: type[T], spec: TaskSpec
+    graph: TaskGraph,
+    model: type[T],
+    spec: TaskSpec,
+    *,
+    before_send: Callable[[], Awaitable[None]] | None = None,
 ) -> tuple[TaskResult, T]:
-    """Retry malformed JSON once under a new checkpoint with unchanged grants."""
+    """Retry malformed JSON once, renewing scoped reads before each dispatch."""
+    if before_send is not None:
+        await before_send()
     result = await _run(graph, spec)
     try:
         return result, model.model_validate_json(result.content)
@@ -53,6 +60,8 @@ async def run_json[T: BaseModel](
             + spec.prompt,
         }
     )
+    if before_send is not None:
+        await before_send()
     result = await _run(graph, retry)
     try:
         return result, model.model_validate_json(result.content)

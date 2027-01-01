@@ -372,3 +372,100 @@ class SignalTests(unittest.TestCase):
         )
         with self.assertRaises(ValueError):
             finding.verify(changed, frozenset((source,)), has_previous=False)
+
+    def test_remedy_reading_matches_the_judgment_and_each_filing_in_order(
+        self,
+    ) -> None:
+        from galadril_plugins.contentieux_administratif.litigation.incidents import (
+            Acknowledgment,
+            RemedyReply,
+        )
+
+        judgment = "Article 1. Les demandes sont rejetées."
+        copies = ("Nous demandons l'annulation.", "Nous maintenons la demande.")
+        reply = RemedyReply(
+            impact="Vérifier la réponse aux deux écritures",
+            objection="Aucune notification jointe",
+            judgment_excerpt="Les demandes sont rejetées.",
+            filing_excerpts=("demandons l'annulation", "maintenons la demande"),
+        )
+        reply.verify(judgment, copies)
+        for text, submissions in (
+            (judgment, copies[::-1]),
+            (judgment, copies[:1]),
+            (judgment, (*copies, copies[0])),
+            ("La demande est accueillie.", copies),
+            (judgment, ("Note privée", copies[1])),
+            (judgment * 2, copies),
+        ):
+            with (
+                self.subTest(submissions=submissions),
+                self.assertRaises(ValueError),
+            ):
+                reply.verify(text, submissions)
+        with self.assertRaises(ValueError):
+            RemedyReply.model_validate_json(
+                Acknowledgment(impact="Lu").model_dump_json()
+            )
+        with self.assertRaises(ValueError):
+            Acknowledgment.model_validate_json(reply.model_dump_json())
+
+
+class ReleaseTests(unittest.IsolatedAsyncioTestCase):
+    async def test_revocation_stops_the_first_send_or_a_malformed_reply_retry(
+        self,
+    ) -> None:
+        from galadril_plugin_sdk.scribe import Question, TaskResult, TaskSpec
+        from galadril_plugins.contentieux_administratif.litigation.incidents import (
+            RemedyReply,
+        )
+        from galadril_plugins.contentieux_administratif.litigation.review import (
+            run_json,
+        )
+
+        class RevokingGraph:
+            def __init__(self) -> None:
+                self.granted = True
+                self.sent: list[str] = []
+                self.results: dict[str, TaskResult] = {}
+                self.waiting: dict[str, float] = {}
+
+            async def check(self) -> None:
+                if not self.granted:
+                    raise PermissionError("Revoked court copy")
+
+            async def run(self, spec: TaskSpec) -> TaskResult:
+                self.sent.append(spec.id)
+                self.granted = False
+                return TaskResult(
+                    id=spec.id, content='{"impact":"No excerpts"}'
+                )
+
+            async def run_many(
+                self, specs: tuple[TaskSpec, ...]
+            ) -> tuple[TaskResult, ...]:
+                raise AssertionError
+
+            async def investigate(
+                self,
+                questions: tuple[Question, ...],
+                workers: dict[str, tuple[str, ...]],
+                *,
+                coordinator_calls: int = 0,
+            ) -> tuple[TaskResult, ...]:
+                raise AssertionError
+
+        spec = TaskSpec(
+            id="remedy",
+            skill_ids=("contentieux_administratif.skill.appel",),
+            role="appel",
+            prompt="Approved text",
+        )
+        for granted in (True, False):
+            graph = RevokingGraph()
+            graph.granted = granted
+            with self.assertRaises(PermissionError):
+                await run_json(
+                    graph, RemedyReply, spec, before_send=graph.check
+                )
+            self.assertEqual(graph.sent, ["remedy"] if granted else [])

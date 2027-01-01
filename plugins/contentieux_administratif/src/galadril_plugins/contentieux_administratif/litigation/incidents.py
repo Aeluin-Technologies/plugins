@@ -198,6 +198,31 @@ class Acknowledgment(Record):
     initiative: InstructionPlan | None = Field(default=None, exclude_if=_absent)
 
 
+type Passage = Annotated[str, Field(min_length=1, max_length=240)]
+
+
+class RemedyReply(Acknowledgment):
+    """Bind the remedy specialist's comparison to the exact authorized text projections."""
+
+    judgment_excerpt: Passage
+    filing_excerpts: tuple[Passage, ...] = Field(min_length=1, max_length=32)
+    objection: Statement
+
+    def verify(self, judgment: str, copies: tuple[str, ...]) -> None:
+        """Reject missing, misattributed and ambiguous excerpts before private persistence."""
+        if len(copies) != len(self.filing_excerpts):
+            raise ValueError("Incomplete remedy review")
+        for text, excerpt in zip(
+            (judgment, *copies),
+            (self.judgment_excerpt, *self.filing_excerpts),
+            strict=True,
+        ):
+            if text.find(excerpt) < 0 or text.find(excerpt) != text.rfind(
+                excerpt
+            ):
+                raise ValueError("Unbound remedy excerpt")
+
+
 class Revision(Record):
     """Append-only Position.argument under the client party without a filing role."""
 
@@ -209,5 +234,5 @@ class Revision(Record):
     calendar: Calendar
     finding: Finding
     decision: Decision
-    acknowledgments: tuple[Acknowledgment, ...]
+    acknowledgments: tuple[RemedyReply | Acknowledgment, ...]
     tasks: tuple[str, ...]
