@@ -190,6 +190,15 @@ def _paragraph(
         normalized = block[1] + " " + pages[paragraph.pages[0]].display
     rendered = ANCHOR.sub(expand, normalized)
     result = print_paragraphs(rendered, local, numbers)
+    if paragraph.featured and not result.startswith("||C|"):
+        link = pages[paragraph.pages[paragraph.featured - 1]].display
+        match = re.fullmatch(r"\[piece:(\d+):(\d+)\]", link)
+        if not match:
+            raise ValueError("Unbound principal exhibit")
+        tag = f"|{match[1]}|{match[2]}||"
+        if result.count("||P" + tag) != 1:
+            raise ValueError("Ambiguous principal exhibit locator")
+        result = result.replace("||P" + tag, "||I" + tag)
     for key in paragraph.authorities:
         if f"|{key}|" not in result:
             raise ValueError("Unprinted authority")

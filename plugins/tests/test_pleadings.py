@@ -379,6 +379,32 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn("evidence.uncited_source", incomplete.review_issues)
         self.assertNotIn(private, str(incomplete.variables))
         self.assertNotIn(private, repr(depends))
+        selected_row = self.store.rows[uid(3)]
+        selected_text = FilingText.decode(str(selected_row.body.fields["body"]))
+        assert selected_text is not None
+        ground = selected_text.grounds[0]
+        marked = ground.paragraphs[0].model_copy(update={"featured": 1})
+        structured = selected_text.model_copy(
+            update={
+                "grounds": (
+                    ground.model_copy(update={"paragraphs": (marked,)}),
+                )
+            }
+        )
+        self.store.rows[uid(3)] = selected_row.model_copy(
+            update={
+                "body": InstanceBody(
+                    fields={
+                        **selected_row.body.fields,
+                        "body": structured.encode(),
+                    }
+                )
+            }
+        )
+        emphasized = await prepare_pleading(self.store, selection)
+        self.assertIn("||I|1|1||", emphasized.variables["body"])
+        self.assertNotEqual(emphasized.proofs[0].key, target.key)
+        self.store.rows[uid(3)] = selected_row
         identity = ProofReview(key=target.key, result="identity_unresolved")
         self.assertIn(
             "evidence.identity_unresolved",

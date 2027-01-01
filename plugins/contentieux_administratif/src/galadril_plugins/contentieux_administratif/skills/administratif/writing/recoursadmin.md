@@ -23,7 +23,7 @@ Déclare chaque clé une seule fois. Cite dans la phrase avec `\Arret{clé}` ou 
 \DeclarerPiece{1}{Décision attaquée}
 ~~~
 
-En contexte, emploie `\Norme{contenu}` ou `(\Arret[pt~8]{eden})` si la proposition le justifie. Numérote les pièces en continu à partir de 1, sans renuméroter celles déjà produites. Utilise `\DeclarerPiece{numéro}{intitulé}[date]` seulement avec la date de production établie, jamais celle du document par défaut. Après le paragraphe, `\CitePiece[p.~2]{1}` met en valeur l’appui principal. Dans la phrase, `\RefPiece{1}` suffit. Pour une citation exacte, remplace le renvoi par cette attribution, puis explique le passage.
+En contexte, emploie `\Norme{contenu}` ou `(\Arret[pt~8]{eden})` si la proposition le justifie. Numérote les pièces en continu à partir de 1, sans renuméroter celles déjà produites. Utilise `\DeclarerPiece{numéro}{intitulé}[date]` seulement avec la date de production établie, jamais celle du document par défaut. Dans un paragraphe, réserve `\CitationPiece` à l’appui décisif avec son intitulé et sa page. En GOL, désigne cette page par `featured` ou le repère `[p7:3!]` du rédacteur, sans TeX. Après le paragraphe, `\CitePiece[p.~2]{1}` met en valeur l’appui principal. Dans la phrase, `\RefPiece{1}` suffit. Pour une citation exacte, remplace le renvoi par cette attribution, puis explique le passage.
 
 ~~~tex
 \begin{citationjuridique}[{\CitePiece[p.~2]{1}}]

@@ -931,6 +931,12 @@
  {
   \str_case:nnF {#1}
    {
+    {I}{
+      \ra@check{\A[1-9][0-9]{0,3}\Z}{#2}
+      \ra@check{\A[1-9][0-9]{0,4}\Z}{#3}
+      \group_begin:\RecoursCitationAttributiontrue
+      \CitationPiece[p.\nobreakspace{}#3]{#2}\group_end:
+    }
     {P}{
       \ra@check{\A[1-9][0-9]{0,3}\Z}{#2}
       \tl_if_blank:nTF {#3}
@@ -973,7 +979,7 @@
         \regex_match:nnTF {\A C\| [0-9]+ \| ([0-9]+|-) \| [^|]+ \Z} {##2}
          {\ra_print_evidence_quote:w ##2\q_stop}
          {
-          \regex_match:nnTF {\A [PNA]\| [A-Z0-9]+ \| [^|]* \Z} {##2}
+          \regex_match:nnTF {\A [PINA]\| [A-Z0-9]+ \| [^|]* \Z} {##2}
            {\ra_print_ref:w ##2\q_stop}
            {\ClassError{recoursadmin}{Invalid~reference}{Check~the~projection.}}
          }

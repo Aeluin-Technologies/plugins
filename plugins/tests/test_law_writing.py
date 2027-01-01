@@ -367,6 +367,17 @@ class CompositionTests(unittest.TestCase):
         self.assertEqual(len(point.paragraphs), 2)
         self.assertEqual(point.paragraphs[1].pages, (page,))
         self.assertEqual(point.paragraphs[0].authorities, (law,))
+        (focus,) = binder.narrate("Le registre [p3:2!] l’établit.")
+        self.assertEqual(
+            (focus.featured, focus.text, focus.pages),
+            (1, "Le registre [p1] l’établit.", (page,)),
+        )
+        with self.assertRaises(ValueError):
+            binder.narrate("Page sans reçu [p3:7!].")
+        with self.assertRaises(ValueError):
+            binder.narrate("Deux appuis [p3:2!] et [p3:2!].")
+        with self.assertRaises(ValueError):
+            Passage(text="Sans pièce.", featured=1)
         for text in (
             "Sans source.",
             "Autre page [p3:1].",

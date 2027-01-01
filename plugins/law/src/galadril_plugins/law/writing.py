@@ -53,11 +53,21 @@ class Page(Record):
         return hash((self.filing, self.exhibit, self.page))
 
 
+def _unmarked(value: int | None) -> bool:
+    return value is None
+
+
 class Passage(Record):
     """One unit of reasoning. No fixed sequence of rhetorical moves is imposed."""
 
     text: str
     pages: tuple[Page, ...] = ()
+    featured: int | None = Field(
+        default=None,
+        ge=1,
+        exclude_if=_unmarked,
+        description="Ordinal of the decisive current exhibit page to name at its anchor.",
+    )
     authorities: tuple[AuthorityId, ...] = ()
     locators: tuple[
         Annotated[
@@ -72,6 +82,12 @@ class Passage(Record):
     @model_validator(mode="after")
     def placements(self) -> "Passage":
         literal(ANCHOR.sub("", self.text))
+        if self.featured is not None and (
+            self.featured > len(self.pages)
+            or self.pages[self.featured - 1].filing is not None
+            or self.text.count(f"[p{self.featured}]") != 1
+        ):
+            raise ValueError("Expected one current principal exhibit anchor")
         if self.locators and len(self.locators) != len(self.authorities):
             raise ValueError("Unbound pinpoint")
         if any(ANCHOR.search(q[0]) for q in re.finditer("«[^»]+»", self.text)):

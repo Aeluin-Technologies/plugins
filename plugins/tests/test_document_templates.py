@@ -65,7 +65,7 @@ Autre extrait.
 \CitationPiece[p.~7]{17}
 \NumeroterParagraphes
 \ChronologieGOL{0|Premier fait.\par 0|Second fait.}
-\DiscussionGOL{[moyen]Sur la preuve\par Premier argument.\par Seconde proposition.}
+\DiscussionGOL{[moyen]Sur la preuve\par Premier argument (||I|17|8||) puis la suite.\par Seconde proposition.}
 \end{document}
 """,
                 encoding="utf-8",
@@ -86,6 +86,10 @@ Autre extrait.
             self.assertEqual(
                 re.findall(r"(?m)^\s*(\d+)\.\s+(?:Premier|Second)", pdf_text),
                 ["1", "2", "3", "4"],
+            )
+            self.assertRegex(
+                " ".join(pdf_text.split()),
+                r"Premier argument \(Pièce n[ᵒº°o] 17 : Lettre du maire \(p\. 8\)\) puis la suite\.",
             )
             for suffix in (" (p. 4)", " (pp. 5–6)", "", " (p. 7)"):
                 self.assertRegex(
