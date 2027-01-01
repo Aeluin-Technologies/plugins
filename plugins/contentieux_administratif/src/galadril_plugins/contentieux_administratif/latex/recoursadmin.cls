@@ -945,10 +945,27 @@
 % as text by the document renderer. Never retokenize a GOL value.
 \seq_new:N \l_ra_inline_seq
 \tl_new:N \l_ra_print_label_tl
+% Replace only unambiguous French number labels, never the possessive "nos".
+% Operate on escaped tokens without scanning them back as TeX.
+\cs_new_protected:Npn \ra_number_labels:N #1
+ {
+  \tl_replace_all:Nnn #1 {n°~}{\no\nobreakspace{}}
+  \tl_replace_all:Nnn #1 {n°s~}{\nos\nobreakspace{}}
+  \tl_if_in:NnT #1 {nos~}
+   {\regex_replace_all:nnN {\b (instances|affaires|requêtes|dossiers) \s+ nos \s+ ([0-9])}
+     {\1\c{nobreakspace}\c{nos}\c{nobreakspace}\2} #1}
+ }
+\cs_new_protected:Npn \ra_print_text:n #1
+ {
+  \tl_set:Nn \l_ra_print_label_tl {#1}
+  \ra_number_labels:N \l_ra_print_label_tl
+  \tl_use:N \l_ra_print_label_tl
+ }
 \cs_new_protected:Npn \ra_print_label:n #1
  {
   \tl_set:Nn \l_ra_print_label_tl {#1}
-  \clist_map_inline:nn {art.,R.,L.,D.,A.,n°,pt,pts,pt.,pts.}
+  \ra_number_labels:N \l_ra_print_label_tl
+  \clist_map_inline:nn {art.,R.,L.,D.,A.,pt,pts,pt.,pts.}
     {\tl_replace_all:Nnn \l_ra_print_label_tl {##1~}{##1\nobreakspace{}}}
   \tl_use:N \l_ra_print_label_tl
  }
@@ -995,7 +1012,7 @@
     {\ClassError{recoursadmin}{Incomplete~reference}{Check~the~projection.}}
   \seq_map_indexed_inline:Nn \l_ra_inline_seq
    {
-    \int_if_odd:nTF {##1} {##2}
+    \int_if_odd:nTF {##1} {\ra_print_text:n{##2}}
      {
       \regex_match:nnTF {\A [QB]\| .+ \Z} {##2}
        {\ra_print_quote:w ##2\q_stop}
@@ -1052,7 +1069,7 @@
   \begin{conclusions}[beginpenalty=10000,endpenalty=10000,midpenalty=500]
     \interlinepenalty=5000\relax
     \seq_map_inline:Nn \l_ra_rows_seq
-      {\ra@required{##1}\item {##1}}
+      {\ra@required{##1}\item {\ra_print_text:n{##1}}}
   \end{conclusions}
  }
 

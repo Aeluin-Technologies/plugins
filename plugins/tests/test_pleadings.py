@@ -1157,7 +1157,17 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
             review=uid(45),
             revision=1,
             authorization="owner-authorization",
-            explanation="Les deux délibérations ont été adoptées au cours de la même séance. L’examen du procès-verbal commun éclairera les deux recours sans en retarder le jugement.",
+            common_issue=(
+                "Les deux recours portent sur des délibérations adoptées au cours de la même séance. "
+                "Pour chacune, il faut déterminer si le président a signé le texte effectivement "
+                "soumis au vote ou s’il en a modifié la portée."
+            ),
+            explanation=(
+                "La réponse suppose de rapprocher les deux actes des mentions du même procès-verbal. "
+                "Un examen commun permettrait de reconstituer une seule fois le déroulement de la séance "
+                "et de distinguer, pour chaque texte, ce qui a été voté de ce qui a été signé. "
+                "Chacun des recours conserverait ainsi son objet propre."
+            ),
         )
         selection = self.selection.model_copy(update={"joinder": request})
         with self.assertRaises(ValueError):
@@ -1170,6 +1180,27 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
         )
         draft = await prepare_pleading(self.store, selection)
         self.assertTrue(draft.variables["body"].startswith("[jonction]"))
+        discussion = draft.variables["body"]
+        self.assertIn(
+            "||Q|dans l’intérêt d’une bonne administration de la justice||",
+            discussion,
+        )
+        self.assertIn(
+            f"{request.common_issue}\n\n{request.explanation}", discussion
+        )
+        self.assertNotIn("sans en retarder", discussion)
+        for issue in (
+            "",
+            request.explanation,
+            "Private tactics",
+            r"\input{file}",
+        ):
+            with self.subTest(issue=issue), self.assertRaises(ValueError):
+                invalid = request.model_copy(update={"common_issue": issue})
+                await prepare_pleading(
+                    self.store,
+                    selection.model_copy(update={"joinder": invalid}),
+                )
         self.assertIn("CETATEXT000031360879", draft.variables["body"])
         self.assertIn("Joindre les instances", draft.variables["relief"])
         self.assertNotIn("Private tactics", str(draft.variables))

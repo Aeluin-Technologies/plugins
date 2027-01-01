@@ -18,7 +18,16 @@ class JoinderRequest(Record):
     review: InstanceId
     revision: int = Field(gt=0)
     authorization: str = Field(min_length=1, max_length=256, repr=False)
-    explanation: str = Field(min_length=1, max_length=4096)
+    common_issue: str = Field(
+        min_length=1,
+        max_length=4096,
+        description="Public paragraph identifying the question to resolve in each proceeding.",
+    )
+    explanation: str = Field(
+        min_length=1,
+        max_length=4096,
+        description="Public paragraph explaining the concrete benefit of joint examination.",
+    )
 
 
 async def _case(reads: LinkReview, docket: str) -> str:
@@ -124,6 +133,12 @@ async def project_request(
     evidence: Evidence, source: str, request: JoinderRequest
 ) -> tuple[str, str]:
     """Build paired discussion and procedural relief from one approved request."""
+    issue = literal(request.common_issue.strip())
+    benefit = literal(request.explanation.strip())
+    if issue.casefold() == benefit.casefold():
+        raise ValueError(
+            "Explain why hearing the shared issue together is useful"
+        )
     reads = LinkReview(evidence.store)
     row = await reads.get(request.review, "JoinderReview")
     review = JoinderReview.from_body(row.body)
@@ -132,7 +147,8 @@ async def project_request(
         or review.source != source
         or review.status != "recommended"
         or not request.authorization.strip()
-        or review.rationale.casefold() in request.explanation.casefold()
+        or review.rationale.strip().casefold()
+        in f"{issue} {benefit}".casefold()
     ):
         raise ValueError("No current authorization to seek joinder")
     await check_joinder(reads, review)
@@ -141,15 +157,16 @@ async def project_request(
     await reads.recheck()
     evidence.pin_production(tuple(reads.rows.values()))
     cases = f"les instances nos {a} et {b}"
-    paragraph = literal(request.explanation)
     # This fixed procedural reference is part of the reviewed compiler contract.
     authority = (
         "||A|CETATEXT000031360879|CE, Sect., 23 octobre 2015, n° 370251, pt 3||"
     )
     body = (
         "[jonction]\n\n"
-        f"Les instances nos {a} et {b} opposent les mêmes parties. {paragraph}\n\n"
-        f"Il appartient au juge d’apprécier l’opportunité de les joindre dans l’intérêt d’une bonne administration de la justice ({authority}). "
-        "Pour ces raisons, leur jonction est sollicitée."
+        f"Les instances nos {a} et {b} opposent les mêmes parties. {issue}\n\n"
+        f"{benefit}\n\n"
+        "Le juge administratif peut joindre plusieurs affaires "
+        "||Q|dans l’intérêt d’une bonne administration de la justice|| "
+        f"({authority}). La jonction des deux instances est sollicitée à ce titre."
     )
     return body, f"Joindre {cases} pour y statuer par une seule décision."

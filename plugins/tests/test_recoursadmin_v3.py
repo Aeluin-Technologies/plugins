@@ -171,6 +171,28 @@ def _text(root: Path) -> str:
 
 @unittest.skipUnless(_OFFLINE, "Requires cached Tectonic, Poppler and qpdf")
 class RenderTest(unittest.TestCase):
+    def test_joinder_uses_babel_numbers_and_csquotes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            result = _render(
+                root,
+                r"\NatureActe{requete}\begin{document}"
+                r"\let\originalNo\no\let\originalNos\nos\let\originalQuote\enquote"
+                r"\renewcommand{\no}{SINGULIER\originalNo}"
+                r"\renewcommand{\nos}{PLURIEL\originalNos}"
+                r"\renewcommand{\enquote}[1]{CITATION\originalQuote{#1}}"
+                r"\DiscussionGOL{Les instances nos 260001 et 260002 concernent nos 3 demandes. Dans ces affaires nos clients agissent. "
+                r"||Q|une question commune|| (||A|CETATEXT000031360879|CE, n° 370251, pt 3||).}"
+                r"\ParCesMotifs*\ConclusionsGOL{Joindre les instances nos 260001 et 260002.}",
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            text = _text(root)
+            self.assertEqual(text.count("PLURIEL"), 2, text)
+            self.assertIn("SINGULIERno 370251", text)
+            self.assertIn("CITATION", text)
+            self.assertIn("nos 3 demandes", text)
+            self.assertIn("nos clients", text)
+
     def test_last_request_stays_with_signature(self) -> None:
         request = " ".join(
             ["Prescrire une mesure utile avant la prochaine échéance."] * 9
