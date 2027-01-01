@@ -12,7 +12,15 @@ from pydantic import JsonValue
 
 from ..pleadings.authoring import Writer
 from ..pleadings.graph import Evidence, PleadingRecords, one, text
-from .calendar import DATED_STEPS, Act, Kind, Notice, detect
+from .calendar import (
+    DATED_STEPS,
+    Act,
+    Kind,
+    Notice,
+    check_production,
+    detect,
+    production_progress,
+)
 from .conditions import Record, Source
 from .exchange import identifier
 from .incidents import (
@@ -353,6 +361,7 @@ async def admit(
     ):
         raise ValueError("Invalid delivery")
     detect(item.history, now)
+    check_production(item.history, notice)
     evidence = Evidence(store)
     case, proceeding, party = await _scope(evidence, scope)
     roles = {"source": case, "proceeding": proceeding, "recipient": party}
@@ -567,6 +576,15 @@ async def receive(
         raise ValueError("Projection mismatch")
     prior, lodged = await _prior(evidence, scope, receipt, projections)
     versions = sorted(item.model_dump_json() for item in receipt.verified)
+    production: dict[str, object] = {}
+    if act.request and any(
+        prior_act.event == act.request and "production" in prior_act.measures
+        for prior_act in receipt.history
+    ):
+        progress = production_progress((*receipt.history, act), act.request)
+        production = {
+            "production_déclarée_non_vérifiée": progress.model_dump(mode="json")
+        }
     prompt = json.dumps(
         {
             "client": scope.side,
@@ -574,6 +592,7 @@ async def receive(
             "instruction": timeline_fields(act),
             "décision_liée": act.decision is not None,
             "demande_liée": act.request is not None,
+            **production,
             "calendrier": calendar.model_dump(mode="json"),
             "antécédents": prior,
             "déposé": lodged,

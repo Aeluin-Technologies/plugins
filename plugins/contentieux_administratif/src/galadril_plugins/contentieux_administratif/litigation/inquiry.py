@@ -1,6 +1,8 @@
 """Validate legal propositions independently from the prose of a pleading."""
 
 import re
+from collections.abc import Mapping, Set
+from dataclasses import dataclass
 from datetime import date
 from typing import Annotated, Literal
 
@@ -43,6 +45,71 @@ class PreparationRejected(ValueError):
     def __init__(self, reason: Rejection) -> None:
         self.reason = reason
         super().__init__(reason)
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class AttachmentDirectory:
+    """Ephemeral leads, rebuilt from the host's ordered, currently authorized originals."""
+
+    parents: tuple[tuple[str, ...], ...]
+    mail_count: int
+
+    @classmethod
+    def scoped(
+        cls,
+        admitted: tuple[str, ...],
+        selected: tuple[str, ...],
+        permitted: Mapping[str, Set[str]],
+    ) -> "AttachmentDirectory":
+        """Keep neither raw identifiers nor links outside the authorized intersection."""
+        keys = admitted + selected
+        if (
+            not all(keys)
+            or len(keys) != len(set(keys))
+            or max(len(admitted), len(selected)) > 999
+        ):
+            raise PreparationRejected("ambiguous_original")
+        parents = tuple(
+            tuple(
+                f"M{number:02}"
+                for number, key in enumerate(admitted, 1)
+                if key in permitted.get(document, frozenset())
+            )
+            for document in selected
+        )
+        return cls(parents, len(admitted))
+
+    def leads(self, delivered: set[str]) -> dict[str, list[str]]:
+        """Only point from a transmitted message to a selected attachment. Never issue receipts."""
+        result: dict[str, list[str]] = {}
+        for number, parents in enumerate(self.parents, 1):
+            for parent in parents:
+                if parent in delivered:
+                    result.setdefault(parent, []).append(f"D{number:02}")
+        return result
+
+    def review(
+        self, used: set[str], delivered: set[str], listed: set[str]
+    ) -> dict[str, dict[str, str]]:
+        """Expose gaps for private review. A listed attachment need not prove a mail assertion."""
+        messages = {f"M{n:02}" for n in range(1, self.mail_count + 1)}
+        documents = {f"D{n:02}" for n in range(1, len(self.parents) + 1)}
+        if not delivered <= messages | documents or not listed <= documents:
+            raise PreparationRejected("stale_scope")
+        if not (used | listed) <= delivered:
+            raise PreparationRejected("evidence_not_delivered")
+        links = self.leads(delivered)
+        return {
+            parent: {
+                key: "listed"
+                if key in listed
+                else "delivered_only"
+                if key in delivered
+                else "unread"
+                for key in links.get(parent, ())
+            }
+            for parent in sorted(used & messages)
+        }
 
 
 class AnalysisRecord(BaseModel):

@@ -179,6 +179,56 @@ class Act(Notice):
     digest: str = Field(pattern=r"^[a-f0-9]{64}$")
 
 
+class ProductionProgress(Record):
+    """Match declared items within one request, without attesting delivery or probative value."""
+
+    reported: tuple[str, ...]
+    refused: tuple[str, ...]
+    outstanding: tuple[str, ...]
+
+
+def production_progress(
+    events: tuple[Act, ...], request: InstanceId
+) -> ProductionProgress:
+    """Retain historical refusals even when a later response supplies the item."""
+    order = next((e for e in events if e.event == request), None)
+    if order is None or "production" not in order.measures:
+        raise ValueError("Missing production request")
+    reported: set[str] = set()
+    refused: set[str] = set()
+    for reply in events:
+        if reply.request != request or "production" not in reply.measures:
+            continue
+        if reply.kind == Kind.RESPONSE:
+            reported.update(reply.items)
+        elif reply.kind == Kind.REFUSAL:
+            refused.update(reply.items)
+    return ProductionProgress(
+        reported=tuple(i for i in order.items if i in reported),
+        refused=tuple(i for i in order.items if i in refused),
+        outstanding=tuple(i for i in order.items if i not in reported),
+    )
+
+
+def check_production(history: tuple[Act, ...], notice: Notice) -> None:
+    """A partial answer, refusal or unrelated submission cannot clear a production clock."""
+    for order in history:
+        if (
+            order.event not in notice.satisfies
+            or "production" not in order.measures
+        ):
+            continue
+        if (
+            notice.request != order.event
+            or notice.kind != Kind.RESPONSE
+            or not set(order.measures).issubset(notice.measures)
+        ):
+            raise ValueError("Unrelated production response")
+        pending = production_progress(history, order.event).outstanding
+        if not set(pending).issubset(notice.items):
+            raise ValueError("Incomplete production response")
+
+
 class Calendar(Record):
     """Read-only indications. Only the court can settle disputed effects."""
 
@@ -320,10 +370,13 @@ def detect(events: tuple[Act, ...], now: datetime) -> Calendar:
         raise ValueError("Invalid clock or duplicate receipt")
     clock = _Clock()
     signals: set[str] = set()
-    for event in sorted(events, key=lambda e: e.at):
+    ordered = tuple(sorted(events, key=lambda e: e.at))
+    for index, event in enumerate(ordered):
         if not event.at <= event.available <= now:
             raise ValueError("Future or premature act")
         clock.checks.clear()
+        if event.satisfies:
+            check_production(ordered[:index], event)
         clock.advance(event)
         if event == events[-1]:
             signals.update(clock.checks)

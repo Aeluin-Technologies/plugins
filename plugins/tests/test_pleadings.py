@@ -2299,6 +2299,122 @@ class MonitoringTest(unittest.IsolatedAsyncioTestCase):
             <= codes("InstructionMeasure")
         )
 
+    def test_attachment_leads_are_not_transmission_or_support(self) -> None:
+        from galadril_plugins.contentieux_administratif.litigation.inquiry import (
+            AttachmentDirectory,
+            PreparationRejected,
+        )
+
+        mail = ("a", "b", "c")
+        docs = ("x", "y", "z", "w")
+        links = {
+            "x": {"a", "b"},
+            "y": {"a", "foreign"},
+            "z": {"foreign"},
+            "private": {"b"},
+            "w": {"a"},
+        }
+        index = AttachmentDirectory.scoped(mail, docs, links)
+        self.assertEqual(index.leads({"M01"}), {"M01": ["D01", "D02", "D04"]})
+        self.assertEqual(index.leads({"M02", "M03"}), {"M02": ["D01"]})
+        self.assertEqual(index.leads({"D02"}), {})
+        delivered = {"M01", "M03", "D01", "D04"}
+        before = set(delivered)
+        self.assertEqual(
+            index.review({"M01", "M03"}, delivered, {"D04"}),
+            {
+                "M01": {
+                    "D01": "delivered_only",
+                    "D02": "unread",
+                    "D04": "listed",
+                },
+                "M03": {},
+            },
+        )
+        self.assertEqual(delivered, before)
+        with self.assertRaises(PreparationRejected):
+            index.review({"M02"}, delivered, set())
+        with self.assertRaises(PreparationRejected):
+            index.review({"M01"}, delivered, {"D02"})
+        for invalid in (("a", "a"), ("x",)):
+            with self.assertRaises(PreparationRejected):
+                AttachmentDirectory.scoped(invalid, docs, links)
+
+    def test_partial_production_requires_distinct_receipts(self) -> None:
+        from datetime import UTC, datetime, timedelta
+
+        from galadril_plugins.contentieux_administratif.litigation.calendar import (
+            Act,
+            Kind,
+            detect,
+            production_progress,
+        )
+
+        at = datetime(2026, 1, 1, tzinfo=UTC)
+        due = at + timedelta(days=7)
+        order = Act(
+            event=uid(22),
+            digest="a" * 64,
+            kind=Kind.INQUIRY,
+            at=at,
+            available=at,
+            due=due,
+            measures=("production",),
+            items=("Registre", "Annexe"),
+        )
+        first = Act(
+            event=uid(23),
+            digest="b" * 64,
+            kind=Kind.RESPONSE,
+            at=due,
+            available=due,
+            request=order.event,
+            measures=("production",),
+            items=("Registre",),
+        )
+        refused = first.model_copy(
+            update={
+                "kind": Kind.REFUSAL,
+                "event": uid(24),
+                "items": ("Annexe",),
+            }
+        )
+        prefix = (order, first, refused)
+        status = production_progress(prefix, order.event)
+        self.assertEqual(status.reported, ("Registre",))
+        self.assertEqual(status.refused, ("Annexe",))
+        self.assertEqual(status.outstanding, ("Annexe",))
+        self.assertIn(order.event, detect(prefix, due).deadlines)
+        for act in (
+            first,
+            refused,
+            first.model_copy(update={"items": ("Autre",)}),
+            first.model_copy(update={"request": None, "items": order.items}),
+            first.model_copy(
+                update={"kind": Kind.HEARING, "request": None, "measures": ()}
+            ),
+        ):
+            with self.assertRaises(ValueError):
+                detect(
+                    (
+                        order,
+                        act.model_copy(update={"satisfies": (order.event,)}),
+                    ),
+                    due,
+                )
+        last = first.model_copy(update={"event": uid(25), "items": ("Annexe",)})
+        self.assertIn(order.event, detect((*prefix, last), due).deadlines)
+        complete = last.model_copy(update={"satisfies": (order.event,)})
+        self.assertFalse(detect((*prefix, complete), due).deadlines)
+        self.assertEqual(
+            production_progress((*prefix, complete), order.event).refused,
+            ("Annexe",),
+        )
+        self.assertEqual(
+            production_progress((*prefix, complete), order.event).outstanding,
+            (),
+        )
+
     async def test_native_procedural_receipts_and_decision_are_distinct(
         self,
     ) -> None:
