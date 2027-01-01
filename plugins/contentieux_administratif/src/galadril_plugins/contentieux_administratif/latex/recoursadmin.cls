@@ -1018,6 +1018,7 @@
    {
     \str_case:nnF {##1}
      {
+      {[jonction]}{\SousTitre{Sur~la~jonction~des~instances}}
       {[recevabilite]}{\Recevabilite}
       {[competence]}{\Competence}
       {[instruction]}{\Instruction}

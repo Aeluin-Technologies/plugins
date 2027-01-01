@@ -30,11 +30,13 @@ from .monitor import (
     receive,
     restore_history,
 )
+from .workspace import Workspace
 
 
 class Cabinet(WorkflowToolset):
     """Offer the host a separate, explicitly selected, always provisional text path."""
 
+    linked_proceedings = Workspace
     instruction_options = staticmethod(instruction_options)
     restore_history = staticmethod(restore_history)
     defer_skill_references = True

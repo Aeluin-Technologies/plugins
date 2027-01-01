@@ -5,7 +5,7 @@
   "origin": "official",
   "icon": "document",
   "category": "Legal",
-  "compatibility": "Law 0.5.0 with law.core 0.9.0",
+  "compatibility": "Law 0.5.0 with law.core 0.10.0",
   "features": [
     "Case opening proposals for human review",
     "Proceedings, participation and representation",

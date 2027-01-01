@@ -14,7 +14,7 @@ jurisdiction, forum, tradition or procedural role is assigned by default.
    The command writes a candidate catalog to standard output. Review it
    before installation. Changing a pinned image requires a new release.
 2. Approve and activate `law.algorithm.open_case` for the intended tenant.
-   Publish `law.core` 0.9.0 with its platform time dependency. Bind the
+   Publish `law.core` 0.10.0 with its platform time dependency. Bind the
    workflow to that publication and provision the required resource access.
    Access to the Studio pages does not grant instance or Library access.
 3. The application works on its own. Publish optional ontology packages
@@ -49,6 +49,13 @@ and request UUIDs. Submit the Vision result via `commit_proposal` with
 `output_key="case_proposal"` and the approved command. An uncertain outcome
 requires reconciliation with the same identifiers and identical input.
 Neither a reference nor a repeated title is a deduplication key.
+
+## Linked proceedings
+
+Use the [linked proceedings contract](ontologies/README.md#linked-proceedings)
+to propose a connection and handle selection, production and service separately.
+Suggestions are private. Re-read the authorized original before each use.
+The open-case worker never retrieves related matters or transfers a file.
 
 ## Extend the record
 

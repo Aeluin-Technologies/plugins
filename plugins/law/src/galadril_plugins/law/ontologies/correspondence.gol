@@ -1,9 +1,9 @@
 // Case evidence may point to a protected message without copying its contents.
 
-ontology law.correspondence version "1.3.0" {
-    import law.core version "0.9.0" as Cases;
-    import law.evidence version "0.9.0" as Evidence;
-    import law.arguments version "0.9.0" as Arguments;
+ontology law.correspondence version "1.4.0" {
+    import law.core version "0.10.0" as Cases;
+    import law.evidence version "0.10.0" as Evidence;
+    import law.arguments version "0.10.0" as Arguments;
     import communication.delivery version "1.0.0" as Mailbox;
     import documents.attachments version "1.0.0" as Attachments;
     import type gal.time::Instant version "1.0.0";

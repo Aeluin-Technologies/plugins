@@ -140,7 +140,7 @@ async def record_draft(
         row.definition.symbol != symbol
         or row.state != "active"
         or row.definition.ontology_id != "law.core"
-        or row.definition.module_version != "0.9.0"
+        or row.definition.module_version not in {"0.9.0", "0.10.0"}
         for symbol, records in resources
         for row in records
     ):

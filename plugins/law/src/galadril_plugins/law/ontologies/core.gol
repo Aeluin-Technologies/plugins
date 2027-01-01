@@ -1,6 +1,6 @@
 // Authored GOL contract; security identities remain external.
 
-ontology law.core version "0.9.0" {
+ontology law.core version "0.10.0" {
     import type gal.time::Instant version "1.0.0";
     security label LegalData {
         classification: Restricted;
@@ -13,6 +13,7 @@ ontology law.core version "0.9.0" {
     enum ProceedingDegree { original, appellate, further_review, other }
     enum ProceedingStatus { planned, pending, stayed, closed }
     entity Proceeding {
+        field opened_on: Option<String> @label(LegalData);
         field number: Option<String> @label(LegalData);
         field procedure: Option<String> @label(LegalData);
         field degree: Option<ProceedingDegree> @label(LegalData);
@@ -26,12 +27,15 @@ ontology law.core version "0.9.0" {
     enum PartyKind { natural_person, legal_person, other }
     enum PartyRepresentation { self_represented, counsel, agent, statutory_representative, other }
     entity Party {
+        field official_identifier: Option<String> @label(LegalData);
         field party_kind: Option<PartyKind> @label(LegalData);
         field name: String @label(LegalData);
         field public_postal_address: Option<String> @label(LegalData);
     }
     enum JudicialDecisionKind { judgment, ruling, order, opinion, award, other }
     entity JudicialDecision {
+        field reasons: Option<String> @label(LegalData);
+        field formal_joinder: Option<bool> @label(LegalData);
         field number: Option<String> @label(LegalData);
         field date: Option<String> @label(LegalData);
         field kind: Option<JudicialDecisionKind> @label(LegalData);
@@ -105,6 +109,7 @@ ontology law.core version "0.9.0" {
         field representation: Option<PartyRepresentation> @label(LegalData);
     }
     entity Filing {
+        field joinder_requested: Option<bool> @label(LegalData);
         field requested_measures: Option<List<InstructionMeasure>> @label(LegalData);
         field title: String @label(LegalData);
         field kind: String @label(LegalData);
@@ -112,7 +117,21 @@ ontology law.core version "0.9.0" {
         field brief_number: Option<u32> @label(LegalData);
         field body: Option<String> @label(LegalData);
     }
+    enum SourceCommunication { unknown, pending, communicated }
     entity Exhibit {
+        field proceeding: Option<Ref<Proceeding>> @label(LegalData);
+        field party: Option<Ref<Party>> @label(LegalData);
+        field source_revision: Option<String> @label(LegalData);
+        field production_receipt: Option<String> @label(LegalData);
+        field communicated_by: Option<String> @label(LegalData);
+        field communicated_at: Option<String> @label(LegalData);
+        field communication_receipt: Option<String> @label(LegalData);
+        field communicated_to: Option<List<Ref<Party>>> @label(LegalData);
+        field author: Option<String> @label(LegalData);
+        field document_date: Option<String> @label(LegalData);
+        field source_communication: Option<SourceCommunication> @label(LegalData);
+        field restrictions: Option<String> @label(LegalData);
+        field page_count: Option<u32> @label(LegalData);
         field produced_on: Option<String> @label(LegalData);
         field number: String @label(LegalData);
         field title: String @label(LegalData);
@@ -273,12 +292,255 @@ ontology law.core version "0.9.0" {
         role applying_decision: JudicialDecision [0..1];
     }
     entity ContestedAct {
+        field official_identifier: Option<String> @label(LegalData);
         field title: String @label(LegalData);
         field date: Option<String> @label(LegalData);
     }
     relation ProceedingContestedActs {
         role source: Proceeding [1..1];
         role target: ContestedAct [1..*];
+    }
+
+    // Source is the working proceeding. Target retains its own independent record.
+    enum ProceedingLinkKind { appeal_of, cassation_of, execution_of, remand_of, formally_joined_with, connected_to, evidentiary_dependency, same_administrative_act, reference_only }
+    enum LinkOrigin { manual, automatic }
+    enum LinkReason { docket_reference, decision_reference, court_order, shared_act, shared_document, ground_dependency, manual_review }
+    enum LinkCertainty { low, medium, high }
+    enum LinkStatus { proposed, confirmed, rejected, replaced }
+    enum ReferenceStage { selected, produced, communicated }
+    entity ProceedingLink {
+        field source: Ref<Proceeding> @label(LegalData);
+        field target: Ref<Proceeding> @label(LegalData);
+        field kind: ProceedingLinkKind @label(LegalData);
+        field origin: LinkOrigin @label(LegalData);
+        field author: String @label(LegalData);
+        field reason: LinkReason @label(LegalData);
+        field certainty: LinkCertainty @label(LegalData);
+        field recorded_at: String @label(LegalData);
+        field status: LinkStatus @label(LegalData);
+        field position: Option<Ref<Position>> @label(LegalData);
+        field order_decision: Option<Ref<JudicialDecision>> @label(LegalData);
+        field replaces: Option<Ref<ProceedingLink>> @label(LegalData);
+        field reviewed_by: Option<String> @label(LegalData);
+        field reviewed_at: Option<String> @label(LegalData);
+    }
+    // A locator in the source revision, never an excerpt or a new document.
+    entity ExhibitReference {
+        field source: Ref<Proceeding> @label(LegalData);
+        field target: Ref<Proceeding> @label(LegalData);
+        field link: Ref<ProceedingLink> @label(LegalData);
+        field source_exhibit: Ref<Exhibit> @label(LegalData);
+        field document_id: String @label(LegalData);
+        field fingerprint: String @label(LegalData);
+        field author: String @label(LegalData);
+        field document_date: String @label(LegalData);
+        field source_revision: String @label(LegalData);
+        field page_start: u32 @label(LegalData);
+        field page_end: u32 @label(LegalData);
+        field start_offset: Option<u32> @label(LegalData);
+        field end_offset: Option<u32> @label(LegalData);
+        field source_communication: SourceCommunication @label(LegalData);
+        field restrictions: String @label(LegalData);
+        field stage: ReferenceStage @label(LegalData);
+        field selected_by: String @label(LegalData);
+        field selected_at: String @label(LegalData);
+        field target_number: Option<String> @label(LegalData);
+        field produced_by: Option<String> @label(LegalData);
+        field produced_at: Option<String> @label(LegalData);
+        field production_receipt: Option<String> @label(LegalData);
+        field communicated_by: Option<String> @label(LegalData);
+        field communicated_at: Option<String> @label(LegalData);
+        field communicated_to: Option<List<Ref<Party>>> @label(LegalData);
+        field communication_receipt: Option<String> @label(LegalData);
+    }
+    invariant ValidReferencePages on ExhibitReference {
+        page_start > 0 && page_end >= page_start
+    }
+    enum DocumentStage { available, consulted, excluded, selected, draft, produced, communicated }
+    enum DocumentPurpose { adverse, chronology, uncertain, strategy, other }
+    enum JoinderStatus { considered, recommended, requested, effective, dismissed, moot }
+    enum JoinderFinding { reasons, operative_part }
+    // Private review history. A produced copy is governed by its own Exhibit and Library ACL.
+    entity WorkDocument {
+        field proceeding: Ref<Proceeding> @label(LegalData);
+        field party: Ref<Party> @label(LegalData);
+        field document_id: String @label(LegalData);
+        field fingerprint: String @label(LegalData);
+        field title: String @label(LegalData);
+        field purpose: DocumentPurpose @label(LegalData);
+        field registered_by: String @label(LegalData);
+        field registered_at: String @label(LegalData);
+        field link: Option<Ref<ProceedingLink>> @label(LegalData);
+        field source_proceeding: Option<Ref<Proceeding>> @label(LegalData);
+        field source_exhibit: Option<Ref<Exhibit>> @label(LegalData);
+        field source_revision: Option<String> @label(LegalData);
+        field position: Option<Ref<Position>> @label(LegalData);
+        field fact: Option<Ref<FactAssessment>> @label(LegalData);
+        field event: Option<Ref<TimelineEntry>> @label(LegalData);
+        field stage: DocumentStage @label(LegalData);
+        field reviewed_by: Option<String> @label(LegalData);
+        field reviewed_at: Option<String> @label(LegalData);
+        field exclusion_reason: Option<String> @label(LegalData);
+        field reason: Option<String> @label(LegalData);
+        field number: Option<String> @label(LegalData);
+        field produced_by: Option<String> @label(LegalData);
+        field produced_on: Option<String> @label(LegalData);
+        field produced_at: Option<String> @label(LegalData);
+        field production_receipt: Option<String> @label(LegalData);
+        field copy_exhibit: Option<Ref<Exhibit>> @label(LegalData);
+        field public_title: Option<String> @label(LegalData);
+        field copy_document_id: Option<String> @label(LegalData);
+        field communicated_by: Option<String> @label(LegalData);
+        field communicated_at: Option<String> @label(LegalData);
+        field communication_receipt: Option<String> @label(LegalData);
+        field communicated_to: Option<List<Ref<Party>>> @label(LegalData);
+    }
+    // Recommendation policy does not constrain an independent judicial finding.
+    entity JoinderReview {
+        field source: Ref<Proceeding> @label(LegalData);
+        field target: Ref<Proceeding> @label(LegalData);
+        field link: Ref<ProceedingLink> @label(LegalData);
+        field actor: String @label(LegalData);
+        field recorded_at: String @label(LegalData);
+        field rationale: String @label(LegalData);
+        field status: JoinderStatus @label(LegalData);
+        field same_case: bool @label(LegalData);
+        field same_parties: bool @label(LegalData);
+        field same_capacities: bool @label(LegalData);
+        field jurisdiction: bool @label(LegalData);
+        field procedures: bool @label(LegalData);
+        field stages: bool @label(LegalData);
+        field common_subject: bool @label(LegalData);
+        field common_issues: bool @label(LegalData);
+        field proper_administration: bool @label(LegalData);
+        field strategy: bool @label(LegalData);
+        field client_interest: bool @label(LegalData);
+        field deadlines: bool @label(LegalData);
+        field urgency: bool @label(LegalData);
+        field request_filing: Option<Ref<Filing>> @label(LegalData);
+        field order_decision: Option<Ref<JudicialDecision>> @label(LegalData);
+        field finding: Option<JoinderFinding> @label(LegalData);
+        field decision_locator: Option<String> @label(LegalData);
+    }
+    access DocumentStage {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+    access DocumentPurpose {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+    access JoinderStatus {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+    access JoinderFinding {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+    access WorkDocument {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+    access JoinderReview {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+    access ProceedingLinkKind {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+    access LinkOrigin {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+    access LinkReason {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+    access LinkCertainty {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+    access LinkStatus {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+    access SourceCommunication {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+    access ReferenceStage {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+    access ProceedingLink {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
+    }
+    access ExhibitReference {
+        resource: "gol_resource";
+        permission read_access { relation: "read"; cedar: "Gol::Action::\"read\""; }
+        permission write_access { relation: "write"; cedar: "Gol::Action::\"write\""; }
+        permission describe { relation: "describe"; cedar: "Gol::Action::\"describe\""; }
+        permission transfer { relation: "transfer"; cedar: "Gol::Action::\"transfer\""; }
+        permission execute { relation: "execute"; cedar: "Gol::Action::\"execute\""; }
     }
     access ContestedAct {
         resource: "gol_resource";

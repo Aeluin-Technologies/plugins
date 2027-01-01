@@ -196,7 +196,7 @@ async def _trigger(evidence: Evidence, scope: CabinetScope, act: Act) -> str:
                 text(decision, "disposition", optional=True),
             )
     if row.body.fields.get("step") is not None or (
-        row.definition.module_version == "0.9.0"
+        row.definition.module_version in {"0.9.0", "0.10.0"}
         and str(row.body.fields.get("channel", "")).startswith("receipt/")
     ):
         native = {
@@ -410,7 +410,7 @@ async def admit(
     evidence = Evidence(store)
     case, proceeding, party = await _scope(evidence, scope)
     roles = {"source": case, "proceeding": proceeding, "recipient": party}
-    if case.definition.module_version != "0.9.0":
+    if case.definition.module_version not in {"0.9.0", "0.10.0"}:
         raise ValueError(
             "Use the receipt adapter of the installed schema version"
         )

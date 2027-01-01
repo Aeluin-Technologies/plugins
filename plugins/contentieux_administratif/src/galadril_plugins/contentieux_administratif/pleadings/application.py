@@ -43,6 +43,8 @@ from galadril_plugins.law.writing import FilingText, Page
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, TypeAdapter
 
 from ..litigation.calendar import Measure
+from .joinder import JoinderRequest, project_request
+from .linked import Appendix, appendices, linked_exhibits
 from .opening import Opening
 from .proof import (
     DatedEvent,
@@ -68,6 +70,13 @@ class Selection(BaseModel):
     author_id: InstanceId
     signed_on: date
     opening: Opening | None = Field(default=None, repr=False)
+    joinder: JoinderRequest | None = Field(default=None, repr=False)
+    appendices: tuple[Appendix, ...] = Field(
+        default=(), max_length=32, repr=False
+    )
+    linked_productions: tuple[InstanceId, ...] = Field(
+        default=(), max_length=32, repr=False
+    )
     exhibit_checks: tuple[ExhibitCheck, ...] = ()
     consulted_pages: frozenset[Page] = frozenset()
     proof_reviews: tuple[ProofReview, ...] = Field(
@@ -250,6 +259,22 @@ async def prepare_pleading(
     title = text(filing, "title")
     raw = text(filing, "body")
     prose = FilingText.decode(raw)
+    if selection.appendices:
+        exhibits += await appendices(
+            evidence,
+            proceeding_id,
+            selection.author_id,
+            selection.appendices,
+            exhibits,
+        )
+    if selection.linked_productions:
+        exhibits += await linked_exhibits(
+            evidence,
+            proceeding_id,
+            selection.linked_productions,
+            exhibits,
+            prose.unconsulted(frozenset()) if prose else frozenset(),
+        )
     if not specific_purpose(
         subject_line(title, acts, details["procedure"], kind)
         if kind.initial and not prose
@@ -319,6 +344,16 @@ async def prepare_pleading(
         if events:
             issues.add("facts.require_public_narrative")
     issues.update(proof_issues(proofs, selection.proof_reviews))
+    if "[jonction]" in body:
+        raise ValueError("Use a reviewed joinder request")
+    if selection.joinder:
+        if kind.letter_title:
+            raise ValueError("Review procedural correspondence separately")
+        discussion, request_text = await project_request(
+            evidence, proceeding_id, selection.joinder
+        )
+        body = discussion + "\n\n" + body
+        relief = {request_text: None, **relief}
     variables = {
         **details,
         "court": display_court,

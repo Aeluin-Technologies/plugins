@@ -125,7 +125,7 @@ class LawFoundationTest(unittest.TestCase):
             {
                 "ontology_id": "law.core",
                 "origin": {
-                    "package_version": "0.9.0",
+                    "package_version": "0.10.0",
                     "plugin_id": "law",
                     "plugin_version": "0.5.0",
                 },

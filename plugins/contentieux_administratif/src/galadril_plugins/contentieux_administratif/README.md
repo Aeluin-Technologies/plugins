@@ -11,8 +11,8 @@ administratif français. Les contextes judiciaire et pénal relèvent du plugin
    et activer `law.algorithm.open_case` 0.5.0 pour le tenant. Le module
    facultatif `law.correspondence` requiert aussi Utils 1.1.0.
 2. Installer le présent paquet 0.5.0. Son manifeste référence la définition
-   publique `law.core` 0.9.0, fournie par Law. Publier `law.administratif`
-   0.9.0 après ses dépendances et vérifier les empreintes des artefacts
+   publique `law.core` 0.10.0, fournie par Law. Publier `law.administratif`
+   0.10.0 après ses dépendances et vérifier les empreintes des artefacts
    approuvés. La dépendance Marketplace porte sur la version exacte du
    service d’ouverture de dossier.
 3. Activer les [algorithmes de revue](pipelines/README.md) et ouvrir
@@ -352,3 +352,38 @@ visa, notamment les adresses manquantes et la correspondance des pièces.
 Dans les paramètres de l’extension, ouvrir « Identité et présentation des écritures » et sélectionner l’affaire personnelle. Enregistrer le nom complet ou la dénomination de la partie représentée et son domicile ou son siège dans les deux champs du coffre. Une personne morale et son représentant sont distincts. La nature, le rôle et la représentation restent contrôlés par Party, Participation et Appearance. Le profil de compte ne remplace jamais la partie d’une affaire. Ne jamais reporter ces valeurs dans le chat.
 
 La numérotation est désactivée par défaut. Pour l’activer, enregistrer le réglage de l’affaire et joindre le reçu opaque à `LetterBindings.number_paragraphs` avec les deux reçus d’identité lors de la demande d’écriture. Le client qui omet ce reçu conserve le rendu sans numéros. Le coffre injecte uniquement à la compilation. Les courriers ne sont pas numérotés. Après toute modification, utiliser la nouvelle révision du reçu et prévisualiser le document. Une préférence de mise en page ne modifie ni les données GOL ni les plis déjà communiqués.
+
+## Instances liées
+
+Dans un cabinet, ouvrir la fiche de l’instance de travail A puis **Instances
+liées**. Rechercher B par son numéro et vérifier la juridiction. Les suggestions
+restent à examiner. La qualité d’une partie et son mandat se vérifient par
+`Appearance` dans chaque instance. Une jonction exige une décision expressément
+qualifiée et rattachée aux deux instances.
+
+Le service hôte `litigation.linked.LinkedProceedings` utilise une session SDK
+authentifiée par personne et par espace. Le modèle ne reçoit ni port d’écriture,
+ni droit sur le cabinet voisin. `discover` compare les références attestées ou,
+en leur absence, les signaux des instances accessibles dans ce seul espace.
+`record` puis `review` séparent la proposition de la confirmation. Pour corriger,
+passer l’ancien lien à `replaced` et enregistrer la proposition avec `replaces`.
+Une simple mention reste `reference_only`.
+
+Une consultation ne vaut ni sélection ni production. `select` épingle les pages
+et la révision de l’original. `produce` enregistre une décision explicite avec
+un numéro propre à A et un justificatif. Pour un bordereau, fournir uniquement
+les identifiants de productions voulus à `Selection.linked_productions`.
+Les originaux et leurs autorisations sont relus lors de la projection et de
+la revue. `communicate` consigne un reçu distinct et les destinataires dans A.
+Ces méthodes ne contactent ni le greffe ni les parties. Les reçus sont des
+déclarations à contrôler sur les originaux.
+
+Pour le régime ordinaire, `service_review` distingue la requête, le complément
+annoncé et le premier mémoire de chaque défendeur des autres productions
+contenant des éléments nouveaux. Examiner séparément toute obligation spéciale
+ou demande du juge ([CJA, R. 611-1](https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000038114774)).
+La jonction est facultative ([CE, 370251](https://www.legifrance.gouv.fr/ceta/id/CETATEXT000031360879)).
+Elle ne dispense pas de soumettre un élément déterminant à la contradiction
+de la partie concernée ([CE, 346641](https://www.legifrance.gouv.fr/ceta/id/CETATEXT000026555860/)).
+Un avocat désigné dans une procédure ne l’est pas de ce seul fait dans l’autre
+([CE, 423129](https://www.legifrance.gouv.fr/ceta/id/CETATEXT000042375605)).

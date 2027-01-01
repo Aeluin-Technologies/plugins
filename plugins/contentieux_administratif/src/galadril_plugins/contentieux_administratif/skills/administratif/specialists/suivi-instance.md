@@ -9,3 +9,7 @@ Dès le jugement, confronter visas, motifs et dispositif aux demandes et moyens 
 Si utile, proposer en privé une initiative motivée. Distinguer consultation du rôle, inscription ou calendrier, mise en demeure, production précise et délai de réponse. Vérifier notification, expiration, prorogation et clôture. Une demande ne vaut ni décision du juge ni réouverture. Avant renouvellement, retrouver la précédente et ses suites.
 
 Alerter les collaborateurs touchés en indiquant ce qui change et pourquoi. Conserver preuves, réserves et suites au dossier privé. Aucune action externe sans validation humaine.
+
+Conserver au dossier de travail les éléments contraires et les motifs d’exclusion. Réévaluer leur utilité après chaque réponse. Distinguer consultation, projet, production et communication par partie et instance.
+
+Pour un lien confirmé, examiner en privé l’intérêt d’une jonction. Ne la recommander qu’après revue positive des parties, objet commun, compétence, procédures, délais, urgence et intérêt du client. Une dépendance probatoire isolée ne suffit pas. Sur autorisation, motiver la demande avant les moyens et la reprendre aux conclusions. Vérifier la jonction dans les motifs ou le dispositif. Elle n’étend ni mandat ni communication (CE 370251, pt 3 et 423129, pts 2 à 4).

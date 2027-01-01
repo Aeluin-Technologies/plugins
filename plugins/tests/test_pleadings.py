@@ -47,7 +47,7 @@ def record(
         state="active",
         definition=DefinitionPin(
             ontology_id="law.core",
-            module_version="0.9.0",
+            module_version="0.10.0",
             source_revision="commit",
             generation="a" * 32,
             sha256="b" * 64,
@@ -926,6 +926,261 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
         self.store.rows[uid(14)] = authority.model_copy(update={"revision": 2})
         with self.assertRaises(ValueError):
             await graph.recheck(self.store)
+
+    async def test_linked_inventory_requires_explicit_reviewed_production(
+        self,
+    ) -> None:
+        from datetime import UTC, datetime
+
+        from galadril_plugins.law.links import ExhibitReference, ProceedingLink
+
+        now = datetime(2026, 1, 7, tzinfo=UTC)
+        other = record(41, "Proceeding", number="2026-2")
+        case = record(42, "Case", title="Other docket")
+        original = record(
+            43,
+            "Exhibit",
+            number="B3",
+            title="Tableau statistique",
+            author="Service",
+            document_date="2026-01-05",
+            page_count="7",
+            fingerprint="a" * 64,
+            restrictions="private",
+        )
+        link = ProceedingLink(
+            source=uid(2),
+            target=uid(41),
+            kind="evidentiary_dependency",
+            origin="manual",
+            reason="manual_review",
+            author="owner",
+            position=uid(13),
+            certainty="high",
+            recorded_at=now,
+        ).review("confirmed", "owner", now)
+        ref = ExhibitReference(
+            source=uid(2),
+            target=uid(41),
+            link=uid(44),
+            source_exhibit=uid(43),
+            document_id=original.body.documents[0],
+            fingerprint="a" * 64,
+            source_revision="1",
+            author="Service",
+            document_date="2026-01-05",
+            page_start=1,
+            page_end=4,
+            source_communication="unknown",
+            restrictions="private",
+            selected_at=now,
+            selected_by="owner",
+        )
+        for row in (
+            other,
+            case,
+            original,
+            record(44, "ProceedingLink").model_copy(
+                update={"body": link.body()}
+            ),
+            record(45, "ExhibitReference").model_copy(
+                update={"body": ref.body()}
+            ),
+            edge(46, "CaseExhibits", source=42, proceeding=41, target=43),
+            edge(47, "CaseProceedings", source=42, target=41),
+        ):
+            self.store.rows[row.instance_id] = row
+        plan = self.selection.model_copy(
+            update={"linked_productions": (uid(45),)}
+        )
+        with self.assertRaises(ValueError):
+            await prepare_pleading(self.store, plan)
+        produced = ref.produce(
+            "owner", now, "4", "receipt", frozenset({"1", "2", "3"})
+        )
+        self.store.rows[uid(45)] = record(45, "ExhibitReference").model_copy(
+            update={"body": produced.body()}
+        )
+        previous = await prepare_pleading(self.store, self.selection)
+        self.assertNotIn("Tableau", previous.variables["exhibits"])
+        preview = await prepare_pleading(self.store, plan)
+        self.assertIn(
+            "4|2026-01-07. Tableau statistique", preview.variables["exhibits"]
+        )
+        self.assertNotIn("B3", preview.variables["exhibits"])
+        self.assertTrue(
+            {uid(x) for x in (41, 43, 44, 45, 46)}
+            <= {p.instance_id for p in preview.sources}
+        )
+        self.assertEqual(self.store.rows[uid(43)], original)
+        self.store.revoked.add(original.body.documents[0])
+        with self.assertRaises(PermissionError):
+            await prepare_pleading(self.store, plan)
+
+    async def test_only_approved_public_draft_or_local_copy_can_be_printed(
+        self,
+    ) -> None:
+        from datetime import UTC, datetime
+
+        from galadril_plugins.contentieux_administratif.pleadings.linked import (
+            Appendix,
+        )
+        from galadril_plugins.law.proceedings import WorkDocument
+
+        at = datetime(2026, 1, 7, tzinfo=UTC)
+        work = WorkDocument(
+            proceeding=uid(2),
+            party=uid(5),
+            document_id="d" * 32,
+            fingerprint="a" * 64,
+            title="Private assessment",
+            purpose="adverse",
+            registered_at=at,
+            registered_by="owner",
+        )
+        selected = work.consult("owner", at).select(
+            "owner", at, "private reason"
+        )
+        appendix = Appendix(
+            record=uid(41), revision=1, title="Tableau statistique"
+        )
+        plan = self.selection.model_copy(update={"appendices": (appendix,)})
+        self.store.rows[uid(41)] = record(41, "WorkDocument").model_copy(
+            update={"body": selected.body()}
+        )
+        with self.assertRaises(ValueError):
+            await prepare_pleading(self.store, plan)
+        draft = selected.draft("owner", at, "4", frozenset({"1", "2", "3"}))
+        self.store.rows[uid(41)] = record(41, "WorkDocument").model_copy(
+            update={"body": draft.body()}
+        )
+        self.assertNotIn(
+            "Tableau",
+            (await prepare_pleading(self.store, self.selection)).variables[
+                "exhibits"
+            ],
+        )
+        preview = await prepare_pleading(self.store, plan)
+        self.assertIn("4. Tableau statistique", preview.variables["exhibits"])
+        self.assertNotIn("Private assessment", str(preview.variables))
+        self.assertNotIn("private reason", str(preview.variables))
+        produced = draft.produce(
+            "owner", at, "test-only", uid(42), "e" * 32, "Tableau statistique"
+        )
+        self.store.rows[uid(42)] = record(42, "Exhibit").model_copy(
+            update={"body": produced.copy_body()}
+        )
+        self.store.revoked.add(work.document_id)
+        with self.assertRaises(PermissionError):
+            await prepare_pleading(self.store, plan)
+        retained = self.selection.model_copy(
+            update={"appendices": (Appendix(record=uid(42), revision=1),)}
+        )
+        rendered = await prepare_pleading(self.store, retained)
+        self.assertIn(
+            "4|2026-01-07. Tableau statistique", rendered.variables["exhibits"]
+        )
+        self.assertNotIn(uid(41), {s.instance_id for s in rendered.sources})
+
+    async def test_authorized_joinder_is_paired_and_private(self) -> None:
+        from datetime import UTC, datetime
+
+        from galadril_plugins.contentieux_administratif.pleadings.joinder import (
+            JoinderRequest,
+        )
+        from galadril_plugins.law.links import ProceedingLink
+        from galadril_plugins.law.proceedings import JoinderReview
+
+        now = datetime(2026, 1, 7, tzinfo=UTC)
+        link = ProceedingLink(
+            source=uid(2),
+            target=uid(41),
+            kind="connected_to",
+            origin="manual",
+            reason="manual_review",
+            author="owner",
+            certainty="high",
+            recorded_at=now,
+        ).review("confirmed", "owner", now)
+        review = JoinderReview(
+            source=uid(2),
+            target=uid(41),
+            link=uid(44),
+            actor="owner",
+            recorded_at=now,
+            rationale="Private tactics",
+            same_case=True,
+            same_parties=True,
+            same_capacities=True,
+            jurisdiction=True,
+            procedures=True,
+            stages=True,
+            common_subject=True,
+            common_issues=True,
+            proper_administration=True,
+            strategy=True,
+            client_interest=True,
+            deadlines=True,
+            urgency=True,
+        )
+        for row in (
+            record(
+                2,
+                "Proceeding",
+                number="260001",
+                procedure="exces_pouvoir",
+                status="pending",
+            ),
+            record(
+                41,
+                "Proceeding",
+                number="260002",
+                status="pending",
+                procedure="exces_pouvoir",
+            ),
+            edge(42, "CaseProceedings", source=1, target=41),
+            edge(43, "ProceedingCourt", source=41, target=4),
+            record(44, "ProceedingLink").model_copy(
+                update={"body": link.body()}
+            ),
+            record(45, "JoinderReview").model_copy(
+                update={"body": review.body()}
+            ),
+            edge(46, "ProceedingClaimants", source=41, target=(5, 15)),
+            edge(47, "ProceedingDefendants", source=41, target=6),
+            edge(48, "Appearance", proceeding=41, participant=5, capacity=7),
+            edge(49, "Appearance", proceeding=41, participant=6, capacity=8),
+            edge(50, "Appearance", proceeding=41, participant=15, capacity=16),
+        ):
+            self.store.rows[row.instance_id] = row
+        request = JoinderRequest(
+            review=uid(45),
+            revision=1,
+            authorization="owner-authorization",
+            explanation="Les deux délibérations ont été adoptées au cours de la même séance. L’examen du procès-verbal commun éclairera les deux recours sans en retarder le jugement.",
+        )
+        selection = self.selection.model_copy(update={"joinder": request})
+        with self.assertRaises(ValueError):
+            await prepare_pleading(self.store, selection)
+        recommended = review.review(
+            "recommended", "owner", now, "Private tactics"
+        )
+        self.store.rows[uid(45)] = record(45, "JoinderReview").model_copy(
+            update={"body": recommended.body()}
+        )
+        draft = await prepare_pleading(self.store, selection)
+        self.assertTrue(draft.variables["body"].startswith("[jonction]"))
+        self.assertIn("CETATEXT000031360879", draft.variables["body"])
+        self.assertIn("Joindre les instances", draft.variables["relief"])
+        self.assertNotIn("Private tactics", str(draft.variables))
+        self.assertNotIn("owner-authorization", str(draft.variables))
+        prior = await prepare_pleading(self.store, self.selection)
+        self.assertNotIn("[jonction]", prior.variables["body"])
+        self.store.rows[uid(47)] = edge(
+            47, "ProceedingDefendants", source=41, target=5
+        )
+        with self.assertRaises(ValueError):
+            await prepare_pleading(self.store, selection)
 
     async def test_signing_city_is_explicit_and_optional(self) -> None:
         draft = await prepare_pleading(self.store, self.selection)

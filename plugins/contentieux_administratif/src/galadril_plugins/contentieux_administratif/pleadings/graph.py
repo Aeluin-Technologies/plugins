@@ -90,7 +90,7 @@ class Evidence:
         if (
             row.state != "active"
             or pin.ontology_id != "law.core"
-            or pin.module_version not in {"0.8.0", "0.9.0"}
+            or pin.module_version not in {"0.8.0", "0.9.0", "0.10.0"}
             or pin.symbol != symbol
             or pin.kind != ("relation" if relation else "entity")
             or self._selected.get(row.instance_id, row) != row
@@ -202,6 +202,17 @@ class Evidence:
     ) -> tuple[Instance, ...]:
         """Resolve all unique targets in a stable order independent of row order."""
         return one(await self.related(Targets(symbol, entity, roles)))
+
+    def pin_production(self, rows: tuple[Instance, ...]) -> None:
+        """Bind original rows, including membership, before any public projection."""
+        for row in rows:
+            self._select(
+                row,
+                row.definition.symbol,
+                relation=row.definition.kind == "relation",
+            )
+        if len(self._selected) > MAX_REVIEWED_SOURCES:
+            raise ValueError("Too many reviewed sources")
 
     async def refresh(self) -> None:
         """Reauthorize the exact pinned rows before persisting a derived assessment."""
