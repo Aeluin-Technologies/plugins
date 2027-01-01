@@ -18,6 +18,7 @@ class FilingKind(StrEnum):
     DELIBERATION = "note_delibere"
     INSTRUCTION = "demande_instruction"
     RENEWAL = "renouvellement_instruction"
+    MEDIATION = "reponse_mediation"
     OTHER = "autre"
 
     @property
@@ -27,6 +28,7 @@ class FilingKind(StrEnum):
     @property
     def letter_title(self) -> str:
         return {
+            FilingKind.MEDIATION: "Réponse à la proposition de médiation",
             FilingKind.DELIBERATION: "Note en délibéré",
             FilingKind.INSTRUCTION: "Demande de mesures d’instruction",
             FilingKind.RENEWAL: "Renouvellement de la demande de mesures d’instruction",

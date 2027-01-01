@@ -26,10 +26,12 @@ from .monitor import (
     Incoming,
     Receipt,
     admit,
+    draft_mediation,
     instruction_options,
     receive,
     restore_history,
 )
+from .reminders import reminders
 from .workspace import Workspace
 
 
@@ -37,6 +39,8 @@ class Cabinet(WorkflowToolset):
     """Offer the host a separate, explicitly selected, always provisional text path."""
 
     linked_proceedings = Workspace
+    reminders = staticmethod(reminders)
+    draft_mediation = staticmethod(draft_mediation)
     instruction_options = staticmethod(instruction_options)
     restore_history = staticmethod(restore_history)
     defer_skill_references = True

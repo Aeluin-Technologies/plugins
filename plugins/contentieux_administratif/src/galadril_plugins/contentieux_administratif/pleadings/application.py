@@ -43,6 +43,7 @@ from galadril_plugins.law.writing import FilingText, Page
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, TypeAdapter
 
 from ..litigation.calendar import Measure
+from ..litigation.mediation import Authorization
 from .joinder import JoinderRequest, project_request
 from .linked import Appendix, appendices, linked_exhibits
 from .opening import Opening
@@ -70,6 +71,7 @@ class Selection(BaseModel):
     author_id: InstanceId
     signed_on: date
     opening: Opening | None = Field(default=None, repr=False)
+    mediation: Authorization | None = Field(default=None, repr=False)
     joinder: JoinderRequest | None = Field(default=None, repr=False)
     appendices: tuple[Appendix, ...] = Field(
         default=(), max_length=32, repr=False
@@ -346,6 +348,32 @@ async def prepare_pleading(
     issues.update(proof_issues(proofs, selection.proof_reviews))
     if "[jonction]" in body:
         raise ValueError("Use a reviewed joinder request")
+    if (kind == FilingKind.MEDIATION) != bool(selection.mediation):
+        raise ValueError("Missing or unrelated client instruction")
+    if selection.mediation:
+        from ..litigation.monitor import CabinetScope, mediation_letter
+
+        client = CabinetScope(
+            case=selection.case_id,
+            proceeding=proceeding_id,
+            party=selection.author_id,
+            side="claimant"
+            if details["position"] == "requerant"
+            else "defendant",
+        )
+        expected = await mediation_letter(
+            evidence, client, selection.mediation, selection.signed_on
+        )
+        if (
+            exhibits
+            or events
+            or audit
+            or prose
+            or len(positions) != 1
+            or (subject, body, "".join(relief), text(one(positions), "grounds"))
+            != expected
+        ):
+            raise ValueError("Altered mediation response")
     if selection.joinder:
         if kind.letter_title:
             raise ValueError("Review procedural correspondence separately")

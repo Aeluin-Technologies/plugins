@@ -1,14 +1,16 @@
 """Replay a party's authenticated ordinary-track notices without adjudicating legality."""
 
 from calendar import monthrange
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from typing import Annotated, Literal
 
 from galadril_plugin_sdk.instances import InstanceId
 from pydantic import AwareDatetime, Field, model_validator
 
+from .computation import Regime, TeleRecours, compute_day
 from .conditions import Record, Statement
+from .limits import Context, Countdown, Limit, court_clock, extract
 
 
 class Kind(StrEnum):
@@ -108,6 +110,44 @@ class Notice(Record):
     available: AwareDatetime
     court_copy: InstanceId | None = None
     due: AwareDatetime | None = None
+    replaces: InstanceId | None = Field(default=None, exclude_if=_absent)
+    tele_recours: TeleRecours | None = Field(default=None, exclude_if=_absent)
+    regime: Regime | None = Field(default=None, exclude_if=_absent)
+    mediation: (
+        Literal[
+            "proposal",
+            "ordered",
+            "accept",
+            "decline",
+            "clarify",
+            "extend",
+            "ongoing",
+            "agreement",
+            "failure",
+            "resumed",
+        ]
+        | None
+    ) = Field(default=None, exclude_if=_absent)
+    notified_at: AwareDatetime | None = Field(default=None, exclude_if=_absent)
+    obligation: (
+        Literal[
+            "appeal",
+            "production",
+            "regularization",
+            "reply",
+            "crystallization",
+            "closure",
+            "other",
+        ]
+        | None
+    ) = Field(default=None, exclude_if=_absent)
+    duty: Literal["recipient", "opponent", "both", "unknown"] | None = Field(
+        default=None, exclude_if=_absent
+    )
+    court_zone: str | None = Field(
+        default=None, max_length=64, exclude_if=_absent
+    )
+    limit: Limit | None = Field(default=None, exclude_if=_absent)
     hearing: AwareDatetime | None = None
     items: tuple[Annotated[str, Field(min_length=1, max_length=96)], ...] = (
         Field(default=(), max_length=32)
@@ -141,14 +181,60 @@ class Notice(Record):
     @model_validator(mode="after")
     def consistent(self) -> "Notice":
         """Separate requests, judicial effects and each stage of the public opinion."""
-        if self.request and self.kind not in (
-            Kind.INQUIRY,
-            Kind.RESPONSE,
-            Kind.REFUSAL,
-            Kind.MOTION,
-            Kind.REMINDER,
-            Kind.ORDER,
-            Kind.LIMITED,
+        court_clock(self.court_zone)
+        if (
+            self.notified_at
+            and not self.at <= self.notified_at <= self.available
+        ):
+            raise ValueError("Unattested notification time")
+        delivery = self.tele_recours
+        if delivery and (
+            self.notified_at
+            or not self.court_zone
+            or delivery.posted < self.at
+            or any(
+                t and t > self.available
+                for t in (
+                    delivery.posted,
+                    delivery.first_read,
+                    delivery.unread_through,
+                )
+            )
+        ):
+            raise ValueError("Check TeleRecours evidence and court zone")
+        if any(item.startswith("mediation/") for item in self.items):
+            raise ValueError("Reserved receipt discriminator")
+        reply = self.mediation in ("accept", "decline", "clarify", "extend")
+        if self.mediation and (
+            self.items
+            or self.kind != (Kind.FILING if reply else Kind.NOTIFICATION)
+        ):
+            raise ValueError("Unexpected mediation stage")
+        if reply and (
+            not self.request
+            or self.satisfies not in ((), (self.request,))
+            or (
+                self.satisfies
+                and (
+                    not self.court_copy
+                    or self.mediation in ("clarify", "extend")
+                )
+            )
+        ):
+            raise ValueError("Missing proposal or final reply receipt")
+        if (
+            self.request
+            and not reply
+            and self.kind
+            not in (
+                Kind.INQUIRY,
+                Kind.RESPONSE,
+                Kind.REFUSAL,
+                Kind.MOTION,
+                Kind.REMINDER,
+                Kind.ORDER,
+                Kind.LIMITED,
+            )
         ):
             raise ValueError("Unrelated procedural request")
         if self.previous_hearing and self.kind not in (
@@ -312,12 +398,155 @@ DATED_STEPS = {
 }
 
 
+TIMED = DATED_STEPS | {Kind.ORDER, Kind.FORECAST, Kind.NOTIFICATION}
+
+
+def with_limit(notice: Notice, projection: str) -> Notice:
+    """Extract on admission. Only explicit, unambiguous timed instructions enter the clock."""
+    limit = extract(
+        projection,
+        notice.notified_at,
+        notice.court_zone,
+        notice.due,
+        notice.tele_recours,
+        notice.regime,
+    )
+    if notice.kind in (Kind.MOTION, Kind.FILING, Kind.DEFENCE, Kind.NOTE):
+        return notice
+    if (
+        notice.kind not in DATED_STEPS | {Kind.ORDER, Kind.FORECAST}
+        and notice.mediation != "proposal"
+        and not notice.obligation
+        and not limit.clauses
+        and notice.due is None
+        and not notice.tele_recours
+    ):
+        return notice
+    due = notice.due or (limit.instant if limit.basis == "explicit" else None)
+    if limit.basis == "review":
+        due = None
+    return notice.model_copy(update={"limit": limit, "due": due})
+
+
+def schedule(events: tuple[Act, ...], now: datetime) -> tuple[Countdown, ...]:
+    """Recompute remaining time on an authorized history, preserving unresolved reviews."""
+    state = detect(events, now)
+    pending: dict[str, Countdown] = {}
+    for act in sorted(events, key=lambda event: event.at):
+        for key in act.satisfies:
+            pending.pop(key, None)
+        if act.replaces:
+            pending.pop(act.replaces, None)
+        if act.kind in (Kind.ORDER, Kind.CLOSE, Kind.IMMEDIATE, Kind.REOPEN):
+            pending = {
+                k: v
+                for k, v in pending.items()
+                if v.purpose not in (Kind.ORDER, Kind.FORECAST, "closure")
+            }
+        if (
+            act.mediation
+            and act.mediation != "proposal"
+            and act.limit
+            and not act.limit.clauses
+            and not act.due
+        ):
+            continue
+        if not act.limit and not (act.due and act.kind in TIMED):
+            continue
+        zone = court_clock(act.court_zone) or act.available.tzinfo
+        instant = act.limit.instant if act.limit else act.due
+        day = (
+            act.limit.day
+            if act.limit
+            else instant.astimezone(zone).date()
+            if instant
+            else None
+        )
+        pending[act.event] = Countdown(
+            event=act.event,
+            purpose=act.mediation or act.obligation or act.kind.value,
+            day=day,
+            legal_start=act.limit.legal_start if act.limit else None,
+            legal_day=act.limit.legal_day if act.limit else None,
+            remaining_days=(day - now.astimezone(zone).date()).days
+            if day
+            else None,
+            remaining_seconds=int(
+                (instant.astimezone(UTC) - now.astimezone(UTC)).total_seconds()
+            )
+            if instant
+            else None,
+            review=act.limit.review if act.limit else "",
+        )
+    if state.candidate_closure and not any(
+        v.purpose in (Kind.ORDER, "closure") for v in pending.values()
+    ):
+        source = next(
+            (
+                act
+                for act in reversed(sorted(events, key=lambda e: e.at))
+                if act.kind == Kind.SUMMONS
+                and act.hearing
+                and act.ordinary_notice
+                and (act.hearing - timedelta(days=3)).date()
+                == state.candidate_closure.date()
+            ),
+            None,
+        )
+        if source:
+            stamp = state.candidate_closure
+            pending[source.event] = Countdown(
+                event=source.event,
+                purpose="possible_closure",
+                day=stamp.date(),
+                remaining_days=(
+                    stamp.date() - now.astimezone(stamp.tzinfo).date()
+                ).days,
+                remaining_seconds=int(
+                    (
+                        stamp.astimezone(UTC) - now.astimezone(UTC)
+                    ).total_seconds()
+                ),
+                review="verify_ordinary_closure",
+            )
+    context = [
+        Context(purpose=v.purpose, day=v.day)
+        for v in pending.values()
+        if v.day
+        and v.purpose
+        in (
+            Kind.ORDER,
+            "closure",
+            "crystallization",
+            "regularization",
+            Kind.FORECAST,
+            Kind.CRYSTALLIZE,
+            Kind.REMINDER,
+            Kind.REGULARIZE,
+            Kind.RECAP,
+        )
+    ]
+    if state.candidate_closure and not any(
+        c.purpose == Kind.ORDER for c in context
+    ):
+        context.append(
+            Context(
+                purpose="possible_closure", day=state.candidate_closure.date()
+            )
+        )
+    return tuple(
+        v if v.day else v.model_copy(update={"context": tuple(context)})
+        for v in pending.values()
+    )
+
+
 class _Clock:
     def __init__(self) -> None:
         self.scope: Literal["open", "closed", "limited"] = "open"
         self.items: tuple[str, ...] = ()
         self.forecast: Act | None = None
         self.warning: Act | None = None
+        self.pending_dates: set[str] = set()
         self.defence = False
         self.renew = False
         self.candidate: datetime | None = None
@@ -330,13 +559,56 @@ class _Clock:
     def advance(self, act: Act) -> None:
         kind = act.kind
         for key in act.satisfies:
-            if key not in self.deadlines:
+            if key in self.pending_dates:
+                self.pending_dates.remove(key)
+            elif key in self.deadlines:
+                del self.deadlines[key]
+            else:
                 raise ValueError("Unknown procedural obligation")
-            del self.deadlines[key]
             if self.warning and self.warning.event == key:
                 self.warning = None
-        if kind in DATED_STEPS and act.due is not None:
-            self.deadlines[act.event] = act.due
+        if act.replaces:
+            self.deadlines.pop(act.replaces, None)
+            self.pending_dates.discard(act.replaces)
+        if act.limit and act.duty in ("unknown", "opponent"):
+            self.checks.add("check_obligated_party")
+        if kind == Kind.RECAP and act.limit:
+            self.checks.add("review_withdrawal")
+            if not any(
+                "désist" in clause.lower() for clause in act.limit.notices
+            ):
+                self.checks.add("verify_recap_warning")
+            if (
+                not act.limit.legal_start
+                or not act.limit.day
+                or act.limit.day
+                < compute_day(
+                    act.limit.legal_start,
+                    Regime(
+                        rule="R.611-8-1",
+                        version="LEGIARTI000038114801",
+                        unit="months",
+                        count=1,
+                    ),
+                )
+            ):
+                self.checks.add("verify_recap_month")
+        if kind == Kind.REGULARIZE and act.limit:
+            if (
+                not act.limit.legal_start
+                or not act.limit.day
+                or (act.limit.day - act.limit.legal_start).days < 15
+            ):
+                self.checks.add("verify_regularization_period")
+        if act.limit and act.limit.review:
+            self.checks.add("review_time_limit")
+        if act.mediation == "proposal":
+            self.checks.add("review_mediation")
+        if kind in DATED_STEPS or (kind == Kind.NOTIFICATION and act.limit):
+            if act.due is not None:
+                self.deadlines[act.event] = act.due
+            elif act.limit:
+                self.pending_dates.add(act.event)
         if kind in (Kind.OPINION, Kind.OPINION_NOTICE, Kind.OPINION_WAIVER):
             self.checks.add(
                 "review_rapporteur_notice"
@@ -427,6 +699,71 @@ class _Clock:
         self.candidate = None
 
 
+def check_changes(prior_events: tuple[Act, ...], event: Notice) -> None:
+    """Check the target and type of an extension or discharge before persistence."""
+    if len(set(event.satisfies)) != len(event.satisfies):
+        raise ValueError("Duplicate discharge")
+    for key in event.satisfies:
+        target = next(
+            (prior for prior in prior_events if prior.event == key), None
+        )
+        if (
+            not target
+            or target.at > event.at
+            or target.available > event.available
+            or not (target.limit or target.due)
+            or any(
+                key in entry.satisfies or key == entry.replaces
+                for entry in prior_events
+            )
+        ):
+            raise ValueError("Invalid obligation")
+    if event.replaces:
+        target = next(
+            (prior for prior in prior_events if prior.event == event.replaces),
+            None,
+        )
+        if (
+            not target
+            or target.at > event.at
+            or target.available > event.available
+            or target.kind != event.kind
+            or target.mediation != event.mediation
+            or target.duty != event.duty
+            or target.obligation != event.obligation
+            or target.measures != event.measures
+            or target.items != event.items
+            or event.replaces in event.satisfies
+            or not (
+                event.due
+                or (
+                    event.limit
+                    and event.limit.day
+                    and event.limit.nature == "express"
+                )
+            )
+            or any(
+                prior.replaces == event.replaces
+                or event.replaces in prior.satisfies
+                for prior in prior_events
+            )
+        ):
+            raise ValueError("Unbound or unresolved extension")
+    if event.satisfies:
+        check_production(prior_events, event)
+        for prior in prior_events:
+            if (
+                prior.event in event.satisfies
+                and prior.mediation == "proposal"
+                and not (
+                    event.mediation in ("accept", "decline")
+                    and event.request == prior.event
+                    and event.court_copy
+                )
+            ):
+                raise ValueError("Unrelated mediation response")
+
+
 def detect(events: tuple[Act, ...], now: datetime) -> Calendar:
     """Derive signals only from visible receipts. Silence never establishes default."""
     if now.utcoffset() is None or len({e.event for e in events}) != len(events):
@@ -438,8 +775,8 @@ def detect(events: tuple[Act, ...], now: datetime) -> Calendar:
         if not event.at <= event.available <= now:
             raise ValueError("Future or premature act")
         clock.checks.clear()
-        if event.satisfies:
-            check_production(ordered[:index], event)
+        if event.satisfies or event.replaces:
+            check_changes(ordered[:index], event)
         clock.advance(event)
         if event == events[-1]:
             signals.update(clock.checks)

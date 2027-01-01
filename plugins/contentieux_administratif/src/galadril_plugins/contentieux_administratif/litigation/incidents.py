@@ -8,6 +8,7 @@ from pydantic import Field, field_validator, model_validator
 
 from .calendar import Act, Calendar, JudgmentSections, Kind, Measure
 from .conditions import Record, Source, Statement
+from .mediation import Advice
 
 type Role = Literal[
     "procedure",
@@ -128,13 +129,23 @@ class ReviewDraft(_Advice[Annotated[int, Field(ge=1)]]):
         )
 
 
+class MediationDraft(ReviewDraft):
+    """Request negotiation advice only for actual proposals."""
+
+    mediation: Advice
+
+
 class Finding(_Advice[Source]):
     """Persist full authorities even when the generation used local ordinals."""
+
+    mediation: Advice | None = Field(default=None, exclude_if=_absent)
 
     def verify(
         self, act: Act, verified: frozenset[Source], *, has_previous: bool
     ) -> None:
         """Require independent source and date checks before relying on an assessment."""
+        if (act.mediation == "proposal") != bool(self.mediation):
+            raise ValueError("Missing or misplaced mediation review")
         if (act.kind == Kind.JUDGMENT) != (self.judgment is not None):
             raise ValueError("Missing or misplaced judgment review")
         if (

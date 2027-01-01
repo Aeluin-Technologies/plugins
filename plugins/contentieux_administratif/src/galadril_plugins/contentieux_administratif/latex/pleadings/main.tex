@@ -11,6 +11,8 @@
   \DestinataireCourrier{#2\\<<galadril:court>>}}
 \ifstrequal{<<galadril:nature>>}{note-delibere}{%
   \LettreDuDossier{Note en délibéré}{À la présidence de la formation de jugement}}{}
+\ifstrequal{<<galadril:nature>>}{reponse-mediation}{%
+  \LettreDuDossier{Réponse à la proposition de médiation}{À la présidence de la formation de jugement}}{}
 \ifstrequal{<<galadril:nature>>}{demande-instruction}{%
   \LettreDuDossier{Demande de mesures d’instruction}{Au greffe}}{}
 \ifstrequal{<<galadril:nature>>}{renouvellement-instruction}{%

@@ -11,26 +11,32 @@ from galadril_plugin_sdk.scribe import TaskGraph, TaskSpec
 from pydantic import JsonValue
 
 from ..pleadings.authoring import Writer
+from ..pleadings.details import written_date
 from ..pleadings.graph import Evidence, PleadingRecords, one, text
 from .calendar import (
     DATED_STEPS,
     Act,
     Kind,
     Notice,
-    check_production,
+    check_changes,
     detect,
     production_progress,
+    schedule,
+    with_limit,
 )
 from .conditions import Record, Source
+from .deadline_records import journal
 from .exchange import identifier
 from .incidents import (
     Acknowledgment,
     Decision,
     InstructionPlan,
+    MediationDraft,
     RemedyReply,
     ReviewDraft,
     Revision,
 )
+from .mediation import Authorization
 from .review import run_json
 from .staff import Route, skills
 
@@ -74,6 +80,8 @@ def timeline_fields(notice: Notice) -> dict[str, JsonValue]:
         "event_at": notice.at.isoformat(),
         "available_at": notice.available.isoformat(),
     }
+    if notice.mediation:
+        fields["items"] = ["mediation/" + notice.mediation]
     state = {
         Kind.FORECAST: "planned",
         Kind.SUMMONS: "scheduled",
@@ -90,7 +98,13 @@ def timeline_fields(notice: Notice) -> dict[str, JsonValue]:
             notice.at if notice.kind == Kind.HEARING else notice.hearing,
         ),
         ("previous_hearing_at", notice.previous_hearing),
-        ("deadline_at", notice.due if notice.kind in DATED_STEPS else None),
+        (
+            "deadline_at",
+            notice.due
+            if notice.kind in DATED_STEPS
+            or (notice.limit and notice.kind == Kind.NOTIFICATION)
+            else None,
+        ),
     ):
         if value:
             fields[name] = value.isoformat()
@@ -144,7 +158,12 @@ async def _request(
             recipient=scope.party,
         )
     )
-    if text(row, "step") not in {
+    if notice.mediation in ("accept", "decline", "clarify", "extend"):
+        if text(row, "step") != "notification" or row.body.fields.get(
+            "items"
+        ) != ["mediation/proposal"]:
+            raise ValueError("Unrelated mediation proposal")
+    elif text(row, "step") not in {
         Kind.MOTION,
         Kind.INQUIRY,
         Kind.DEMAND,
@@ -231,6 +250,8 @@ async def _trigger(evidence: Evidence, scope: CabinetScope, act: Act) -> str:
             )
         )
         copy = await evidence.entity(act.court_copy, "Filing")
+        if act.mediation and text(copy, "kind") != "reponse_mediation":
+            raise ValueError("Unrelated response document")
         if (
             act.court_copy_revision != copy.revision
             or len(copy.body.documents) != 1
@@ -405,10 +426,18 @@ async def admit(
         or any(e.available > notice.available for e in item.history)
     ):
         raise ValueError("Invalid delivery")
+    if notice.limit:
+        raise ValueError(
+            "Supply the original instruction, not a computed limit"
+        )
+    notice = with_limit(notice, item.projection)
     detect(item.history, now)
-    check_production(item.history, notice)
+    check_changes(item.history, notice)
     evidence = Evidence(store)
     case, proceeding, party = await _scope(evidence, scope)
+    # No foreign or stale event may discharge an obligation, even before review.
+    for previous in item.history:
+        await _trigger(evidence, scope, previous)
     roles = {"source": case, "proceeding": proceeding, "recipient": party}
     if case.definition.module_version not in {"0.9.0", "0.10.0"}:
         raise ValueError(
@@ -434,6 +463,8 @@ async def admit(
         ):
             raise ValueError("Invalid submission type")
         copy = await evidence.entity(notice.court_copy, "Filing")
+        if notice.mediation and text(copy, "kind") != "reponse_mediation":
+            raise ValueError("Unrelated response document")
         one(
             await evidence.links(
                 "CaseFilings",
@@ -515,6 +546,8 @@ async def admit(
             "digest": _digest(item.projection),
         }
     )
+    detect((*item.history, act), now)
+    await journal(evidence, writer, case, proceeding, party, row, act)
     return Receipt(
         act,
         item.projection,
@@ -573,6 +606,96 @@ async def restore_history(
             raise ValueError("Inconsistent procedural calendar")
     await evidence.refresh()
     return tuple(history)
+
+
+async def mediation_letter(
+    evidence: Evidence, scope: CabinetScope, approval: Authorization, on: date
+) -> tuple[str, str, str, str]:
+    """Authorize both the private advice and its source under the same party."""
+    review = await _private(evidence, scope, approval.assessment)
+    position = await evidence.entity(approval.assessment, "Position")
+    if (
+        position.revision != approval.revision
+        or review.trigger.mediation != "proposal"
+        or not review.finding.mediation
+        or review.trigger.available.date() > on
+    ):
+        raise ValueError("Review the current mediation proposal")
+    await _trigger(evidence, scope, review.trigger)
+    links = await evidence.store.search(
+        InstanceSearch(
+            symbol="CaseTimeline", related_to=review.trigger.event, limit=64
+        )
+    )
+    if len(links) >= 64:
+        raise ValueError("Check all responses before drafting")
+    for link in links:
+        if link.body.roles.get("request") != (review.trigger.event,):
+            continue
+        if any(
+            link.body.roles.get(name) != (expected,)
+            for name, expected in (
+                ("source", scope.case),
+                ("proceeding", scope.proceeding),
+                ("recipient", scope.party),
+            )
+        ):
+            raise ValueError("Conflicting reply scope")
+        for target in link.body.roles.get("target", ()):
+            answer = await evidence.entity(target, "TimelineEntry")
+            if answer.body.fields.get("items") in (
+                ["mediation/accept"],
+                ["mediation/decline"],
+            ):
+                raise ValueError("Review previous response before drafting")
+    pin = identifier(
+        "mediation/1",
+        scope.case,
+        scope.proceeding,
+        scope.party,
+        approval.model_dump(),
+        review.trigger.event,
+    )
+    return (*approval.public_text(written_date(review.trigger.at.date())), pin)
+
+
+async def draft_mediation(
+    store: PleadingRecords,
+    writer: Writer,
+    scope: CabinetScope,
+    approval: Authorization,
+    now: datetime,
+) -> Instance:
+    """Create one owner-instructed letter without recording acceptance or service."""
+    evidence = Evidence(store)
+    case, proceeding, party = await _scope(evidence, scope)
+    subject, body, reply, pin = await mediation_letter(
+        evidence, scope, approval, now.date()
+    )
+    review = await _private(evidence, scope, approval.assessment)
+    if review.trigger.available > now:
+        raise ValueError("Future proposal")
+    await evidence.refresh()
+    filing = await writer.entity(
+        "Filing",
+        title=subject,
+        body=body,
+        kind="reponse_mediation",
+        revision_number="1",
+    )
+    answer = await writer.entity("Position", grounds=pin, relief=reply)
+    await writer.link(
+        "CasePositions",
+        source=case,
+        proceeding=proceeding,
+        party=party,
+        filing=filing,
+        target=answer,
+    )
+    await writer.link(
+        "CaseFilings", source=case, proceeding=proceeding, target=filing
+    )
+    return filing
 
 
 async def instruction_options(
@@ -644,7 +767,22 @@ async def receive(
         review_data = {
             "production_déclarée_non_vérifiée": progress.model_dump(mode="json")
         }
+    if act.duty or act.obligation:
+        review_data["obligation"] = {
+            "objet": act.obligation,
+            "destinataire": act.duty,
+        }
+    if act.limit:
+        review_data["délai_relevé"] = act.limit.model_dump(
+            mode="json", exclude_none=True, exclude={"rule": {"closed_days"}}
+        )
+        review_data["échéances_à_réception"] = [
+            entry.model_dump(mode="json", exclude={"event"}, exclude_none=True)
+            for entry in schedule((*receipt.history, act), act.available)
+        ]
     visible_calendar = calendar.model_dump(mode="json")
+    if act.limit:
+        visible_calendar.pop("deadlines", None)
     if act.kind == Kind.JUDGMENT:
         review_data["actes_reçus"] = judgment_history(receipt.history, lodged)
         visible_calendar["deadlines"] = {
@@ -720,17 +858,23 @@ async def receive(
             "précise dans judgment.defects chaque irrégularité retenue, son incidence et un extrait exact de la section concernée. "
             "Sinon laisse defects vide, distingue regular des simples doutes potential. "
         )
+    if act.limit:
+        selection += "Relève destinataire, déclencheur, mentions conditionnelles, sanctions et texte spécial. Vérifie le calcul et ses limites. Sans terme précis, confronte les autres actes et motive immédiatement le calendrier utile au client sans présumer un sursis. "
+    output: type[ReviewDraft] = ReviewDraft
+    if act.mediation == "proposal":
+        output = MediationDraft
+        selection += "Compare en privé moyens, preuves, risques et effets du jugement aux objectifs du client et à un accord réalisable. Vérifie concessions licites, urgence, coût, homologation et délais. Motive le conseil sans chiffrage spéculatif ni consentement présumé. "
     report, draft = await run_json(
         graph,
-        ReviewDraft,
+        output,
         task(
             "suivi-instance",
-            ReviewDraft,
+            output,
             selection
             + "Examine les règles et exceptions sur le reçu et son historique. Signale les recherches à faire vérifier. Sans appui suffisant, qualifie potential. Si utile, propose une initiative motivée au juge et ses vérifications préalables.\n"
             + prompt,
         ),
-        before_send=evidence.refresh if lodged else None,
+        before_send=evidence.refresh,
     )
     finding = draft.bind(sources)
     finding.verify(act, receipt.verified, has_previous=bool(prior))
