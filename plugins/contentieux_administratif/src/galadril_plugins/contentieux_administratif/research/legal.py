@@ -16,6 +16,12 @@ from pydantic import (
 )
 
 Solution = Literal[
+    "GRANTED",
+    "PARTLY_GRANTED",
+    "DISMISSED",
+    "INADMISSIBLE",
+    "CLOSED",
+    "OTHER",
     "REJET",
     "IRRECEVABILITE",
     "DESISTEMENT",
@@ -47,6 +53,12 @@ class DecisionSearch(BaseModel):
     query: Annotated[
         str, StringConstraints(max_length=512), AfterValidator(str.strip)
     ] = ""
+    jurisdiction_type: tuple[
+        Literal["CE", "CAA", "TA", "CC", "CA", "TJ", "TCOM"], ...
+    ] = ()
+    cursor: str | None = Field(
+        default=None, min_length=1, max_length=4096, repr=False
+    )
     solution: tuple[Solution, ...] = Field(default=(), max_length=17)
     seat: tuple[Filter, ...] = Field(default=(), max_length=20)
     formation: tuple[Filter, ...] = Field(default=(), max_length=20)
@@ -76,6 +88,7 @@ class DecisionSearch(BaseModel):
         if not self.query and not any(
             (
                 self.solution,
+                self.jurisdiction_type,
                 self.seat,
                 self.formation,
                 self.publication,

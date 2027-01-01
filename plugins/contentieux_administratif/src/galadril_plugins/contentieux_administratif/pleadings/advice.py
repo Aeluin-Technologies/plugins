@@ -61,7 +61,7 @@ async def advice_request(
         case.workspace_id,
         {
             "advice_subject": advice.subject,
-            "advice_body": "\n\n".join(p.text for p in advice.paragraphs),
+            "advice_body": advice.body(),
             "recommendation": advice.recommendation,
         },
         bindings,

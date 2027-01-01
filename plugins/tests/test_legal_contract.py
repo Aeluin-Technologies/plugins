@@ -33,6 +33,23 @@ class LegalContractTest(unittest.TestCase):
 
                 self.assertEqual(request.query, "")
 
+    def test_search_pages_and_courts_are_explicit(self) -> None:
+        from galadril_plugins.contentieux_administratif.research.librejustice import (
+            search_params,
+        )
+
+        request = DecisionSearch(
+            query="instruction",
+            jurisdiction_type=("TA", "CAA", "CE"),
+            solution=("DISMISSED",),
+            cursor="next",
+        )
+        self.assertIn(("cursor", "next"), search_params(request))
+        self.assertEqual(
+            [v for k, v in search_params(request) if k == "jurisdiction_type"],
+            ["TA", "CAA", "CE"],
+        )
+
     def test_requires_query_or_a_filter(self) -> None:
         with self.assertRaisesRegex(ValidationError, "narrow the corpus"):
             DecisionSearch(query=" \t", search_in=("judgment",))

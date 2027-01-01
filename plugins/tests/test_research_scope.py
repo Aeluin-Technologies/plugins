@@ -54,7 +54,7 @@ class Workflow:
                 passages=("Original",),
             )
             content = Decomposition(grounds=(ground,)).model_dump_json()
-        elif spec.role in {"normes", "jurisprudence", "preuves", "objections"}:
+        elif spec.role in {"question", "objections"}:
             content = json.dumps(
                 {
                     "question_id": "m0",
@@ -154,20 +154,18 @@ class ResearchScope(unittest.IsolatedAsyncioTestCase):
         authorized = Workflow()
         result = await instruct(authorized, "Original", (0,), ())
         self.assertEqual(result["status"], "human_validation_required")
-        norms = [s for s in authorized.specs if s.role == "normes"]
-        self.assertTrue(norms)
-        for spec in norms:
+        owners = [s for s in authorized.specs if s.role == "question"]
+        self.assertTrue(owners)
+        for spec in owners:
             self.assertIn("fondements décisifs", spec.prompt)
         reviewers = [s for s in authorized.specs if s.sealed]
         self.assertEqual([s.evidence for s in reviewers], [()] * 3)
         self.assertEqual(len({s.input_ids for s in reviewers}), 1)
         research = [
-            s
-            for s in authorized.specs
-            if s.role in {"normes", "jurisprudence", "preuves", "objections"}
+            s for s in authorized.specs if s.role in {"question", "objections"}
         ]
         self.assertCountEqual(
-            [s.evidence for s in research], [()] * 4 + [(0,)] * 4
+            [s.evidence for s in research], [()] * 2 + [(0,)] * 2
         )
 
     def test_explicit_norm_paths_pin_the_parent_or_exact_article(self) -> None:

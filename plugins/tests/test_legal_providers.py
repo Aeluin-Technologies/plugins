@@ -111,7 +111,7 @@ class LegalProviderTest(unittest.IsolatedAsyncioTestCase):
             (
                 "https://other.example" + norm,
                 [article],
-                {"status": "unavailable"},
+                {"status": "unavailable", "reason": "redirect"},
             ),
         ):
 
@@ -283,6 +283,113 @@ class LegalProviderTest(unittest.IsolatedAsyncioTestCase):
             shortlist(hits, seen, overlap=duplicates), [first, next_ranked]
         )
         self.assertEqual(duplicates, [shared])
+
+
+class DiagnosticTest(unittest.IsolatedAsyncioTestCase):
+    async def test_preserve_official_tribunal_leads_without_admitting_them(
+        self,
+    ) -> None:
+        official = "https://opendata.justice-administrative.fr/recherche/shareFile/TA75/DTA_1234567_20201001"
+
+        async def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(
+                200,
+                json={
+                    "hits": [
+                        {
+                            "title": "Tribunal",
+                            "url": "/decision/test",
+                            "official_url": official,
+                        },
+                        {
+                            "title": "Autre",
+                            "url": "/decision/other",
+                            "official_url": official + "?key=private",
+                        },
+                    ]
+                },
+            )
+
+        with patch.dict(
+            os.environ,
+            {
+                "LIBREJUSTICE_API_KEY": "fixture",
+                "LIBREJUSTICE_API_KEY_FILE": "",
+            },
+        ):
+            async with httpx.AsyncClient(
+                transport=httpx.MockTransport(handler)
+            ) as http:
+                hits = await search_librejustice(
+                    http, "juridiction", "CETAT", None, 1
+                )
+                if hits is None:
+                    self.fail("missing results")
+                self.assertEqual(hits[0].get("official_url"), official)
+                self.assertNotIn("legifrance_id", hits[0])
+                self.assertNotIn("official_url", hits[1])
+
+    async def test_unavailable_reports_closed_reasons_without_payloads(
+        self,
+    ) -> None:
+        for code, expected in (
+            (401, "authentication"),
+            (403, "access_denied"),
+            (503, "upstream"),
+            (504, "timeout"),
+            (502, "upstream"),
+            (200, "invalid_response"),
+            (308, "redirect"),
+            (0, "connection"),
+            (-1, "read_timeout"),
+        ):
+
+            def provider(
+                request: httpx.Request, status: int = code
+            ) -> httpx.Response:
+                if status == 0:
+                    raise httpx.ConnectError("sensitive")
+                if status == -1:
+                    raise httpx.ReadTimeout("sensitive")
+                return httpx.Response(status, content=b"sensitive")
+
+            with (
+                self.subTest(status=code),
+                patch.dict(
+                    os.environ,
+                    {
+                        "LIBREJUSTICE_API_KEY": "fixture",
+                        "LIBREJUSTICE_API_KEY_FILE": "",
+                    },
+                ),
+            ):
+                async with httpx.AsyncClient(
+                    transport=httpx.MockTransport(provider)
+                ) as http:
+                    result = await read_public(
+                        http,
+                        "/api/search",
+                        [("query", "sensitive")],
+                        operation="search_decisions",
+                    )
+                    self.assertEqual(
+                        result, {"status": "unavailable", "reason": expected}
+                    )
+        with patch.dict(os.environ, {}, clear=True):
+            async with httpx.AsyncClient(
+                transport=httpx.MockTransport(provider)
+            ) as http:
+                self.assertEqual(
+                    (
+                        await read_public(
+                            http,
+                            "/api/search",
+                            [],
+                            operation="search_decisions",
+                        )
+                    ).get("reason"),
+                    "missing_credentials",
+                )
 
 
 if __name__ == "__main__":

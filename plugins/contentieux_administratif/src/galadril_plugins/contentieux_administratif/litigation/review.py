@@ -284,7 +284,7 @@ class Editorial:
             input_ids=inputs,
             evidence=self.scope.evidence,
             output_kind="draft",
-            request_budget=8,
+            request_budget=32,
         )
 
     async def draft(self, graph: TaskGraph, memorandum: str) -> TaskResult:
@@ -326,7 +326,7 @@ class Editorial:
                 sealed=True,
                 input_ids=(draft.id,),
                 evidence=self.scope.shared,
-                request_budget=4,
+                request_budget=16,
             )
             for role in ("procedure", "sources", "rejet")
         )
@@ -365,7 +365,7 @@ class Editorial:
                     *((previous.id,) if previous else ()),
                 ),
                 evidence=self.scope.evidence,
-                request_budget=12,
+                request_budget=24,
                 prompt=(
                     f"Relis précisément la version {draft.id}. Contrôle les références primaires, pièces, procédure, logique, demandes et confidentialité. "
                     "En défense et en réplique, relève les réfutations manquantes, concessions injustifiées et redites. Vérifie les corrections puis leurs dépendances. Liste dans checks les seuls axes contrôlés. Une anomalie déterminante ou invérifiable est bloquante. "

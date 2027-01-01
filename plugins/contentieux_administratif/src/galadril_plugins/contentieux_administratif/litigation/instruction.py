@@ -106,7 +106,7 @@ async def instruct(
     )
     prefix = (
         "i"
-        + identifier("cabinet-v3", memorandum, scope.model_dump(), restricted)[
+        + identifier("cabinet-v4", memorandum, scope.model_dump(), restricted)[
             :20
         ]
     )

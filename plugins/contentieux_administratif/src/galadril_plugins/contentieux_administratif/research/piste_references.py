@@ -240,10 +240,10 @@ def lead_ids(result: dict[str, JsonValue]) -> tuple[str, ...]:
     found: dict[str, None] = {}
 
     def visit(value: JsonValue, depth: int) -> None:
-        if depth > 7 or len(found) >= 5:
+        if depth > 7:
             return
         if isinstance(value, list):
-            for item in value[:10]:
+            for item in value:
                 visit(item, depth + 1)
         elif isinstance(value, dict):
             for key in (

@@ -11,7 +11,13 @@ from galadril_plugins.contentieux_administratif.litigation.purpose import (
     FilingKind,
     specific_purpose,
 )
-from galadril_plugins.law.strategy import Advice, Prior, SelectionReview
+from galadril_plugins.law.strategy import (
+    TOPICS,
+    Advice,
+    Key,
+    Prior,
+    SelectionReview,
+)
 from galadril_plugins.law.writing import Page, Record, literal
 from pydantic import Field, JsonValue, model_validator
 
@@ -34,6 +40,14 @@ class Writer(Protocol):
     ) -> None: ...
 
 
+class FilingStrategy(Record):
+    """Private decision about the scope of a single multi-act application."""
+
+    acts: tuple[Key, ...] = Field(min_length=2)
+    choice: Literal["single", "separate", "undecided"]
+    reason: str = Field(min_length=1, repr=False)
+
+
 class Submission(Record):
     """Author output. No power to grant access, alter the mandate or order filing."""
 
@@ -52,7 +66,39 @@ class Submission(Record):
     subject: str
     review: SelectionReview
     advice: Advice = Field(repr=False)
+    strategy: FilingStrategy | None = Field(default=None, repr=False)
     omitted_authorities: tuple[Omission, ...] = ()
+
+    def reconcile_questions(
+        self, questions: frozenset[str], acts: tuple[str, ...]
+    ) -> None:
+        """Never lose an issue between the authorized research plan and GOL."""
+        points = {p.key: p for p in self.review.assessments}
+        if (
+            not questions
+            or len(points) != len(self.review.assessments)
+            or not questions <= points.keys()
+            or any(points[k].strength is None for k in questions)
+        ):
+            raise ValueError("Unresolved research disposition")
+        if {p.topic for p in self.advice.paragraphs} != set(TOPICS):
+            raise ValueError("Incomplete advice sections")
+        if len(acts) > 1:
+            strategy = self.strategy
+            if (
+                not strategy
+                or strategy.choice != "single"
+                or sorted(strategy.acts) != sorted(acts)
+                or not any(
+                    p.topic == "strategy" and p.text == strategy.reason
+                    for p in self.advice.paragraphs
+                )
+            ):
+                raise ValueError(
+                    "Separate or unreasoned applications require a different draft"
+                )
+        elif self.strategy:
+            raise ValueError("Unexpected multi-act strategy")
 
     @model_validator(mode="after")
     def purpose(self) -> "Submission":
@@ -70,6 +116,8 @@ class Dossier:
     proceeding: Instance
     author: Instance
     requests: tuple[str, ...]
+    research_questions: frozenset[str] = frozenset()
+    challenged_acts: tuple[str, ...] = ()
     prior: tuple[Prior, ...] = ()
     events: tuple[Instance, ...] = ()
     exhibits: tuple[Instance, ...] = ()
@@ -99,6 +147,19 @@ async def record_draft(
     procedural order and allowed initiatives. Draft projection independently
     checks current links, exhibit pages, research and roles before release.
     """
+    if (
+        dossier.research_questions
+        or dossier.challenged_acts
+        or submission.strategy
+        or any(p.strength for p in submission.review.assessments)
+    ):
+        if not dossier.challenged_acts or len(
+            set(dossier.challenged_acts)
+        ) != len(dossier.challenged_acts):
+            raise ValueError("Missing or repeated challenged act")
+        submission.reconcile_questions(
+            dossier.research_questions, dossier.challenged_acts
+        )
     submission.advice.reconcile(
         submission.review.assessments, unresolved=dossier.unresolved
     )
@@ -216,9 +277,21 @@ async def record_draft(
             grounds="Consultation confidentielle",
             relief="Analyse interne",
             argument="law.advice/1",
-            counterargument=submission.advice.model_dump_json(),
+            counterargument=submission.advice.model_dump_json(
+                exclude_none=True
+            ),
         ),
     )
+    if submission.strategy:
+        private += (
+            await writer.entity(
+                "Position",
+                grounds="Périmètre du recours",
+                relief="Analyse interne",
+                argument="law.strategy/1",
+                counterargument=submission.strategy.model_dump_json(),
+            ),
+        )
     if plan:
         private += (
             await writer.entity(

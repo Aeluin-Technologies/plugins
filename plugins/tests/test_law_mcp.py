@@ -558,7 +558,7 @@ class LawMCPTest(unittest.IsolatedAsyncioTestCase):
                     json_at(result, "data", "results"), strict=True
                 )
             ),
-            5,
+            9,
         )
         self.assertEqual(
             len(
@@ -566,7 +566,7 @@ class LawMCPTest(unittest.IsolatedAsyncioTestCase):
                     json_at(result, "librejustice", "hits"), strict=True
                 )
             ),
-            5,
+            8,
         )
         self.assertEqual(
             json_at(result, "librejustice", "hits", 0, "title"), "1"

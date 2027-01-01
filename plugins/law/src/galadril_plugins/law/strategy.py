@@ -63,6 +63,10 @@ class Assessment(Record):
     change: Literal["initial", "maintain", "new", "reformulate", "withdraw"]
     use: Literal["answer", "support", "duty", "internal"]
     reason: str
+    strength: (
+        Literal["unfounded", "insufficient", "serious", "established"] | None
+    ) = None
+    instruction_target: str = Field(default="", repr=False)
     revision: int | None = Field(default=None, ge=1)
     ground: Ground | None = None
     objection: Objection | None = None
@@ -72,6 +76,15 @@ class Assessment(Record):
 
     @model_validator(mode="after")
     def consistent(self) -> "Assessment":
+        if self.strength is not None:
+            serious = self.strength in ("serious", "established")
+            if serious != (self.ground is not None):
+                raise ValueError("Inconsistent evidentiary disposition")
+            if (
+                self.strength == "serious"
+                and not self.instruction_target.strip()
+            ):
+                raise ValueError("Missing targeted evidentiary inquiry")
         if self.risk and self.use not in ("internal", "duty"):
             raise ValueError(
                 "A risk needs a private assessment or a reviewed procedural basis"
@@ -107,9 +120,23 @@ class Assessment(Record):
         return self
 
 
+type AdviceTopic = Literal[
+    "admissibility", "merits", "risks", "proof", "strategy", "actions"
+]
+TOPICS: dict[AdviceTopic, str] = {
+    "admissibility": "Recevabilité",
+    "merits": "Fond",
+    "risks": "Risques",
+    "proof": "Preuves manquantes",
+    "strategy": "Stratégie",
+    "actions": "Actions prioritaires",
+}
+
+
 class AdviceParagraph(Record):
     """Agent-authored prose with private pointers to the assessed issues."""
 
+    topic: AdviceTopic | None = None
     points: tuple[Key, ...] = Field(min_length=1, max_length=64)
     text: str = Field(repr=False)
 
@@ -130,11 +157,25 @@ class Advice(Record):
     )
     recommendation: str = Field(repr=False)
 
+    def body(self) -> str:
+        """Keep legacy letters intact and group new paragraphs under trusted labels."""
+        if all(p.topic is None for p in self.paragraphs):
+            return "\n\n".join(p.text for p in self.paragraphs)
+        if any(p.topic is None for p in self.paragraphs):
+            raise ValueError("Mixed consultation layouts")
+        return "\n\n".join(
+            label
+            + "\n\n"
+            + "\n\n".join(p.text for p in self.paragraphs if p.topic == key)
+            for key, label in TOPICS.items()
+            if any(p.topic == key for p in self.paragraphs)
+        )
+
     @model_validator(mode="after")
     def validate_text(self) -> "Advice":
         literal(self.subject)
         literal(self.recommendation)
-        if len(self.model_dump_json().encode()) > 24000:
+        if len(self.model_dump_json(exclude_none=True).encode()) > 32768:
             raise ValueError("Advice exceeds private document budget")
         return self
 

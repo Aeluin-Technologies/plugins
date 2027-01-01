@@ -27,12 +27,11 @@ ROUTES: dict[Route, str] = {
     "refere_provision": "refere-provision",
 }
 PREFIX = "contentieux_administratif.skill."
-RESEARCHERS = ("normes", "jurisprudence", "preuves", "objections")
+RESEARCHERS = ("question", "objections")
+FOUNDATIONS = ("normes", "jurisprudence", "faits")
 SPECIALISTS = ("procedure", "statistique", "donnees", "injonctions", "veille")
 MISSIONS = {
-    "normes": "normes",
-    "jurisprudence": "jurisprudence",
-    "preuves": "faits",
+    "question": "raisonnement",
     "objections": "objections",
     "procedure": "procedure",
     "statistique": "faits",
@@ -41,7 +40,7 @@ MISSIONS = {
     "veille": "veille",
 }
 TASKS = {
-    "jurisprudence": "Recherche les décisions favorables ET contraires, contrôle motifs, portée, dates et distinctions.",
+    "question": "Pour chaque condition, confronte les textes à la date utile, les décisions de principe et topiques dans les deux sens et les pages des pièces pertinentes.",
     "statistique": "Examine le dénominateur, les biais, les comparateurs et les incertitudes sans extrapolation individuelle.",
     "donnees": "Examine base légale, minimisation, accès, conservation et régime spécial des données, sans révéler d'identité.",
     "injonctions": "Distingue mesure d’instruction, effet nécessaire et réexamen selon la marge d’appréciation résiduelle.",
@@ -62,6 +61,7 @@ SKILLS = tuple(
             "redaction",
             "recoursadmin",
             "relecture",
+            *FOUNDATIONS,
             *MISSIONS.values(),
             *ROUTES.values(),
         )
@@ -76,6 +76,8 @@ def skills(
     names = ["raisonnement", ROUTES[route], mission]
     if mission not in ("partie-adverse", "relecture"):
         names.append("collaboration")
+    if mission in {*MISSIONS.values(), *FOUNDATIONS}:
+        names.extend(FOUNDATIONS)
     if latex and mission in ("redaction", "relecture"):
         names.append("recoursadmin")
     return tuple(PREFIX + name for name in dict.fromkeys(names))
@@ -86,9 +88,8 @@ def workers() -> dict[str, tuple[str, ...]]:
     roles = {
         "facts": "faits",
         "admissibility": "procedure",
-        "authorities": "jurisprudence",
+        "question": MISSIONS["question"],
         "objections": "objections",
-        "normes": "normes",
     }
     return {
         role + suffix: skills(route, mission)

@@ -46,6 +46,8 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from pydantic import JsonValue, ValidationError
 
+from .diagnostics import Failure
+
 
 def _federated_result(
     official: dict[str, JsonValue] | None,
@@ -111,20 +113,34 @@ def register(
                 ) from None
         return client
 
-    def unavailable(provider: Provider) -> dict[str, JsonValue]:
+    def unavailable(
+        provider: Provider, failure: PisteUnavailable
+    ) -> dict[str, JsonValue]:
         """Missing credentials are an availability result, never a fabricated legal source."""
         logging.getLogger("galadril_plugins.mcp").warning(
             "Legal provider unavailable",
-            extra={"event.name": "mcp.legal.unavailable"},
+            extra={
+                "event.name": "mcp.legal.unavailable",
+                "mcp.provider": provider,
+                "mcp.failure.reason": failure.reason.value,
+                "mcp.failure.stage": failure.stage,
+            },
         )
+        details: dict[str, JsonValue] = {
+            "provider": provider,
+            "stage": failure.stage,
+            "reason": failure.reason.value,
+        }
         if client is not None and client.throttled(provider):
             return {
+                **details,
                 "status": "rate_limited",
                 "retry_after": client.retry_after(provider),
                 "verified": False,
                 "fallback": "Do not retry this provider now. Record a gap. Discovery alone cannot verify a citation.",
             }
         return {
+            **details,
             "status": "unavailable",
             "verified": False,
             "fallback": "Continue with authorized public web research or other tools. This call verified no source or citation.",
@@ -160,14 +176,20 @@ def register(
         fund: Fund,
         at_date: date | None,
         page: int,
-    ) -> dict[str, JsonValue] | None:
+    ) -> dict[str, JsonValue] | PisteUnavailable:
         try:
             async with asyncio.timeout(25):
                 return await piste().search(
                     provider, query, fund=fund, at_date=at_date, page=page
                 )
-        except (PisteUnavailable, TimeoutError):
-            return None
+        except PisteUnavailable as error:
+            return error
+        except TimeoutError:
+            return PisteUnavailable(
+                "Official search deadline",
+                reason=Failure.TIMEOUT,
+                stage="request",
+            )
 
     @server.tool(annotations=annotations, meta=metadata)
     async def search_decisions(request: DecisionSearch) -> dict[str, JsonValue]:
@@ -238,19 +260,30 @@ def register(
             raise ToolError("Dated normative searches require an explicit date")
         async with concurrency:
             if provider == "judilibre":
-                return await official_search(
+                response = await official_search(
                     provider, query, fund, at_date, page
-                ) or unavailable(provider)
+                )
+                return (
+                    unavailable(provider, response)
+                    if isinstance(response, PisteUnavailable)
+                    else response
+                )
             official, libre = await asyncio.gather(
                 official_search(provider, query, fund, at_date, page),
                 search_librejustice(http, query, fund, at_date, page),
             )
-        if official is None and libre is None:
-            return unavailable(provider)
-
-        result = _federated_result(official, libre)
+        if isinstance(official, PisteUnavailable):
+            if libre is None:
+                return unavailable(provider, official)
+            result = _federated_result(None, libre)
+            result.update(
+                legifrance_reason=official.reason.value,
+                legifrance_stage=official.stage,
+            )
+        else:
+            result = _federated_result(official, libre)
         if (
-            official is None
+            isinstance(official, PisteUnavailable)
             and client is not None
             and client.throttled(provider)
         ):
@@ -270,8 +303,8 @@ def register(
         try:
             async with concurrency:
                 return await piste().decision(provider, identifier)
-        except PisteUnavailable:
-            return unavailable(provider)
+        except PisteUnavailable as error:
+            return unavailable(provider, error)
 
     @server.tool(annotations=annotations, meta=metadata)
     async def verify_citation(citation: Citation) -> dict[str, JsonValue]:
@@ -291,5 +324,5 @@ def register(
                         citation.provider, citation.identifier
                     ),
                 )
-        except PisteUnavailable:
-            return unavailable(citation.provider)
+        except PisteUnavailable as error:
+            return unavailable(citation.provider, error)

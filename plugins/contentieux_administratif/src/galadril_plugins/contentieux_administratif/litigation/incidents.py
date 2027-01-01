@@ -5,6 +5,7 @@ from typing import Annotated, Literal, Self
 
 from galadril_plugin_sdk.instances import InstanceId
 from pydantic import Field, field_validator, model_validator
+from pydantic.json_schema import SkipJsonSchema
 
 from .calendar import Act, Calendar, JudgmentSections, Kind, Measure
 from .conditions import Record, Source, Statement
@@ -13,8 +14,7 @@ from .mediation import Advice
 type Role = Literal[
     "procedure",
     "faits",
-    "jurisprudence",
-    "normes",
+    "question",
     "redaction",
     "appel",
     "cassation",
@@ -183,7 +183,8 @@ class Finding(_Advice[Source]):
 class Alert(Record):
     """Minimal message to one collaborator in the same authenticated workflow."""
 
-    role: Role
+    # Historical addresses are readable, but new decisions must route by question.
+    role: Role | SkipJsonSchema[Literal["normes", "jurisprudence"]]
     message: Statement
 
 

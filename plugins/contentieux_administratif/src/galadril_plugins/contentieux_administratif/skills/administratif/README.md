@@ -16,7 +16,7 @@ Pour un point précis, utilise `read_skill_reference` si cet outil est disponibl
 
 ## Intégration dans Galadril
 
-Les missions de recherche de normes, de jurisprudence, de faits et d’objections ont chacune leur fiche. La veille suit les changements dans le temps. Le relecteur confronte chaque référence du dernier projet à la version applicable à la date utile. Dès la première utilisation d’une source, chaque chercheur vérifie sa pertinence et sa version.
+Un rapporteur instruit chaque question avec les fiches communes de normes, de jurisprudence et de faits. Un second lecteur éprouve séparément les objections avec les mêmes ressources et les seules pièces autorisées. La veille suit les changements dans le temps. Le relecteur confronte chaque référence du dernier projet à la version applicable à la date utile. Dès la première utilisation d’une source, chaque chercheur vérifie sa pertinence et sa version.
 
 Suivre le schéma transmis par la tâche. Les états de preuve, échanges et réserves sont des conventions internes. Ils ne constituent ni des seuils juridiques ni des autorisations GOL. Une tâche ne dispose que des accès effectivement ouverts par Scribe. Un ordre dans le graphe ne vaut ni communication ni autorisation de lecture. En cas de doute, conserver la réserve.
 

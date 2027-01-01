@@ -29,6 +29,8 @@ from pydantic_ai import RunContext
 from pydantic_ai.toolsets import FunctionToolset
 from structlog.stdlib import get_logger
 
+from .diagnostics import delegated_failure
+
 Provider = Literal["legifrance", "judilibre"]
 Fund = Literal["CETAT", "JURI", "CODE_DATE", "LODA_DATE", "JORF"]
 
@@ -248,8 +250,18 @@ def research_tools() -> FunctionToolset[Dependencies]:
                 tool=tool,
                 arguments=arguments,
             )
-        except MCPUnavailable:
+        except MCPUnavailable as error:
+            stage, reason, status_code = delegated_failure(error)
+            get_logger("galadril_scribe.plugin.research").warning(
+                "scribe.mcp.delegation_failed",
+                operation=tool,
+                stage=stage,
+                reason=reason,
+                http_status=status_code,
+            )
             result = {
+                "stage": stage,
+                "reason": reason,
                 "status": "unavailable",
                 "fallback": "Use authorized public web research. No source or citation has been verified by this failed call.",
             }
@@ -268,7 +280,19 @@ def research_tools() -> FunctionToolset[Dependencies]:
             }
         }
         status = result.get("legifrance_status", result.get("status"))
-        if status in ("rate_limited", "unavailable"):
+        reason_code = result.get("legifrance_reason", result.get("reason"))
+        if status in ("rate_limited", "unavailable") and reason_code not in (
+            "authentication",
+            "access_denied",
+            "invalid_credentials",
+            "missing_credentials",
+            "authority_expired",
+            "catalogue_mismatch",
+            "response_too_large",
+            "invalid_response",
+            "redirect",
+            "invalid_filters",
+        ):
             delay = result.get("retry_after")
             ctx.deps.provider_delay = max(
                 ctx.deps.provider_delay or 0,

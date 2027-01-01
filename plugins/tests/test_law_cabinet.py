@@ -21,6 +21,50 @@ CHECKS = ["sources", "evidence", "procedure", "reasoning", "relief", "privacy"]
 
 
 class Registration(unittest.TestCase):
+    def test_each_researcher_can_investigate_all_three_dimensions(self) -> None:
+        from galadril_plugins.contentieux_administratif.litigation.tools import (
+            tools,
+        )
+
+        cabinet = tools()
+        self.assertIn("question", cabinet.workers)
+        self.assertFalse(
+            any(
+                k.startswith(("normes", "jurisprudence", "authorities"))
+                for k in cabinet.workers
+            )
+        )
+        for role, assignments in cabinet.workers.items():
+            self.assertIn(role, cabinet.library_workers)
+            self.assertIn(role, cabinet.research_workers)
+            self.assertTrue(
+                {PREFIX + k for k in ("faits", "normes", "jurisprudence")}
+                <= set(assignments)
+            )
+        self.assertIn("question", cabinet.library_tasks)
+        self.assertNotIn("partie-adverse", cabinet.library_tasks)
+
+    def test_incident_research_uses_an_issue_owner_but_history_is_readable(
+        self,
+    ) -> None:
+        from galadril_plugins.contentieux_administratif.litigation.incidents import (
+            Decision,
+        )
+
+        schema = json.dumps(Decision.model_json_schema())
+        self.assertIn('"question"', schema)
+        for legacy in ("normes", "jurisprudence"):
+            self.assertNotIn('"' + legacy + '"', schema)
+            record = Decision.model_validate_json(
+                json.dumps(
+                    {
+                        "strategy": "Réexamen",
+                        "alerts": [{"role": legacy, "message": "Contrôle"}],
+                    }
+                )
+            )
+            self.assertEqual(record.alerts[0].role, legacy)
+
     def test_exact_instance_and_shared_law_for_each_mission(self) -> None:
         registry = PluginRegistry.discover()
         installed = {s.capability.id: s.instructions for s in registry.skills()}
@@ -107,7 +151,7 @@ class SyntheticGraph:
                 )
             )
         notice = dict(
-            recipient="q2.normes",
+            recipient="q2.question",
             condition_id="c1",
             source_index=0,
             proposition="Exception",
@@ -115,7 +159,7 @@ class SyntheticGraph:
             action="investigate" if self.invalid == "lead" else "verify",
         )
         if self.invalid == "recipient":
-            notice["recipient"] = "defense.normes"
+            notice["recipient"] = "defense.question"
         if self.invalid == "source":
             notice["source_index"] = 1
         messages = (
@@ -124,7 +168,7 @@ class SyntheticGraph:
                 notice,
                 {**notice, "recipient": "q1.procedure", "action": "consult"},
             ]
-            if q == "q1" and spec.role == "normes"
+            if q == "q1" and spec.role == "question"
             else []
         )
         return json.dumps(
@@ -260,7 +304,18 @@ class Cabinet(unittest.IsolatedAsyncioTestCase):
             ),
         )
         self.assertEqual(packet.dates(), ("2023-01-02", None))
+        from galadril_plugins.contentieux_administratif.pleadings.authoring import (
+            FilingStrategy,
+        )
+        from galadril_plugins.law.strategy import TOPICS
+
+        strategy = FilingStrategy(
+            acts=packet.acts,
+            choice="single",
+            reason="Les deux refus procèdent de la même instruction.",
+        )
         answer = Submission(
+            strategy=strategy,
             kind="requete",
             subject="Annulation de deux refus",
             review=SelectionReview(
@@ -269,12 +324,14 @@ class Cabinet(unittest.IsolatedAsyncioTestCase):
                         key="risk",
                         use="internal",
                         reason="Point à vérifier",
+                        strength="insufficient",
                         change="initial",
                     ),
                     Assessment(
                         key="substance",
                         use="support",
                         reason="Constat",
+                        strength="established",
                         change="initial",
                         ground=Ground(
                             section="Sur les deux actes",
@@ -286,10 +343,15 @@ class Cabinet(unittest.IsolatedAsyncioTestCase):
             ),
             advice=Advice(
                 subject="Contrôle",
-                paragraphs=(
+                paragraphs=tuple(
                     AdviceParagraph(
-                        points=("risk",), text="Incidence interne."
-                    ),
+                        topic=k,
+                        points=("risk",),
+                        text=strategy.reason
+                        if k == "strategy"
+                        else "Incidence interne.",
+                    )
+                    for k in TOPICS
                 ),
                 recommendation="Contrôle prioritaire.",
             ),
@@ -309,6 +371,12 @@ class Cabinet(unittest.IsolatedAsyncioTestCase):
                         dict(
                             findings="Constat de test",
                             gaps=["Réserve"],
+                            questions={
+                                "substance": "Les conditions sont-elles remplies ?",
+                                "risk": "La demande est-elle recevable ?",
+                            }
+                            if spec.role == "procedure"
+                            else {},
                             checked=list(
                                 self.coverage
                                 if spec.role == "procedure"
@@ -321,6 +389,84 @@ class Cabinet(unittest.IsolatedAsyncioTestCase):
                     id=spec.id, content=content, report_id=spec.id
                 )
 
+        from galadril_plugins.contentieux_administratif.research.legal import (
+            DecisionSearch,
+        )
+        from pydantic import JsonValue
+
+        queries: list[DecisionSearch] = []
+
+        async def lookup(query: DecisionSearch) -> dict[str, JsonValue]:
+            queries.append(query)
+            return {
+                "hits": [
+                    {
+                        "snippet": "HIDDEN MATERIAL",
+                        "official_url": "https://www.legifrance.gouv.fr/ceta/id/CETATEXT000000000001",
+                    }
+                ],
+                "next_cursor": None if query.cursor else "next",
+            }
+
+        planned = packet.model_copy(
+            update={
+                "questions": {
+                    "substance": "Les conditions sont-elles remplies ?",
+                    "risk": "La demande est-elle recevable ?",
+                },
+                "public_queries": {
+                    "substance": ("acte administratif",),
+                    "risk": ("intérêt à agir",),
+                },
+                "pages_per_search": 2,
+            }
+        )
+
+        async def permit() -> Packet:
+            return planned
+
+        checked_graph = Graph()
+        checked_result = await Workflow.prepare_application(
+            checked_graph, permit, search_decisions=lookup
+        )
+        self.assertEqual(len(queries), 36)
+        self.assertEqual(
+            {q.jurisdiction_type for q in queries}, {("CE",), ("CAA",), ("TA",)}
+        )
+        self.assertEqual(
+            {q.solution for q in queries}, {(), ("GRANTED",), ("DISMISSED",)}
+        )
+        self.assertEqual(
+            {q.query for q in queries}, {"acte administratif", "intérêt à agir"}
+        )
+        self.assertTrue(
+            all(
+                q.date_to == date(2022, 12, 31) and q.ai_rerank is False
+                for q in queries
+            )
+        )
+        self.assertEqual(len(checked_result.searches), 36)
+        self.assertTrue(all(not s.admitted for s in checked_result.searches))
+        self.assertFalse(
+            any(
+                "HIDDEN MATERIAL" in s.prompt
+                or "CETATEXT000000000001" in s.prompt
+                for s in checked_graph.specs
+            )
+        )
+        queries.clear()
+
+        async def change() -> Packet:
+            if queries:
+                raise PermissionError
+            return planned
+
+        with self.assertRaises(PermissionError):
+            await Workflow.prepare_application(
+                Graph(), change, search_decisions=lookup
+            )
+        self.assertEqual(len(queries), 1)
+
         graph = Graph()
 
         async def authorized() -> Packet:
@@ -332,8 +478,8 @@ class Cabinet(unittest.IsolatedAsyncioTestCase):
             [
                 "procedure",
                 "faits",
-                "normes",
-                "jurisprudence",
+                "question",
+                "question",
                 "objections",
                 "synthese",
                 "redaction",
@@ -342,7 +488,28 @@ class Cabinet(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(all(s.output_kind == "internal" for s in graph.specs))
         self.assertEqual(result.submission, answer)
         self.assertEqual(len(result.trace), 7)
-        self.assertIn("jurisprudence", result.unresolved)
+        self.assertIn("Actions prioritaires", answer.advice.body())
+        with self.assertRaises(ValueError):
+            answer.reconcile_questions(frozenset({"lost"}), packet.acts)
+        with self.assertRaises(ValueError):
+            answer.model_copy(
+                update={
+                    "strategy": strategy.model_copy(
+                        update={"choice": "separate"}
+                    )
+                }
+            ).reconcile_questions(frozenset({"risk"}), packet.acts)
+        with self.assertRaises(ValueError):
+            Assessment(
+                key="lost",
+                change="initial",
+                use="internal",
+                strength="serious",
+                reason="À instruire",
+                instruction_target="Plans",
+            )
+
+        self.assertIn("jurisprudence.risk", result.unresolved)
         self.assertNotIn("Incidence interne", repr(result))
         graph = Graph()
         graph.invalid = "shape"
@@ -375,7 +542,7 @@ class Cabinet(unittest.IsolatedAsyncioTestCase):
         result = await instruct(graph, "fait", (0, 1), (1,))
         self.assertEqual(result["status"], "human_validation_required")
         self.assertEqual(graph.review_count, 2)
-        self.assertEqual(len(graph.batches[0]), 8)
+        self.assertEqual(len(graph.batches[0]), 4)
         self.assertIn("q2", graph.batches[0][1].prompt)
         self.assertIn("CE-12345", graph.batches[1][0].prompt)
         self.assertEqual(
@@ -452,7 +619,7 @@ class Cabinet(unittest.IsolatedAsyncioTestCase):
         ]
         self.assertCountEqual(
             repeated,
-            ["normes", "normes", "jurisprudence", "preuves", "objections"],
+            ["question", "question", "objections"],
         )
         self.assertEqual(graph.specs[0].evidence, ())
         self.assertEqual(result["status"], "human_validation_required")
@@ -484,14 +651,14 @@ class Cabinet(unittest.IsolatedAsyncioTestCase):
         )
         self.assertIn(
             "Exception",
-            next(s.prompt for s in graph.specs if "-q2-normes-1" in s.id),
+            next(s.prompt for s in graph.specs if "-q2-question-1" in s.id),
         )
 
     async def test_finite_budget_blocks_an_unhandled_discovery(self) -> None:
         with self.assertRaisesRegex(ValueError, "Budget"):
-            await instruct(SyntheticGraph(), "fait", (0,), (), task_budget=11)
+            await instruct(SyntheticGraph(), "fait", (0,), (), task_budget=5)
         result = await instruct(
-            SyntheticGraph(), "fait", (0,), (), task_budget=12
+            SyntheticGraph(), "fait", (0,), (), task_budget=6
         )
         self.assertIn(
             "research_budget_exhausted", str(result["blocking_reasons"])
@@ -520,7 +687,7 @@ class Cabinet(unittest.IsolatedAsyncioTestCase):
             "CE-12345",
             "Exception",
             "task_id",
-            "q1.normes",
+            "q1.question",
             "Objection publique",
         ):
             self.assertNotIn(hidden, answer)
@@ -533,8 +700,8 @@ class Cabinet(unittest.IsolatedAsyncioTestCase):
             remaining = 1
 
             def _research(self, spec: TaskSpec) -> str:
-                if spec.role == "normes" and (
-                    "q1-normes-0" in spec.id or "-repair-" in spec.id
+                if spec.role == "question" and (
+                    "q1-question-0" in spec.id or "-repair-" in spec.id
                 ):
                     self.attempts += 1
                     if self.attempts <= self.remaining:
@@ -545,7 +712,7 @@ class Cabinet(unittest.IsolatedAsyncioTestCase):
         result = await instruct(graph, "fait", (0,), ())
         self.assertEqual(graph.attempts, 2)
         self.assertNotIn("PRIVATE_BAD_DATA", str(result))
-        self.assertIn("q1-normes-0", str(result["retries"]))
+        self.assertIn("q1-question-0", str(result["retries"]))
         retry = next(spec for spec in graph.specs if "-repair-" in spec.id)
         self.assertNotIn("PRIVATE_BAD_DATA", retry.prompt)
         self.assertEqual(retry.evidence, (0,))
@@ -561,12 +728,12 @@ class Cabinet(unittest.IsolatedAsyncioTestCase):
 
         class LateFailure(SyntheticGraph):
             def _research(self, spec: TaskSpec) -> str:
-                if "-q3-normes-" in spec.id:
+                if "-q3-question-" in spec.id:
                     return "{"
                 return super()._research(spec)
 
         with self.assertRaisesRegex(ValueError, "no repair budget"):
-            await instruct(LateFailure(), "fait", (0,), (), task_budget=12)
+            await instruct(LateFailure(), "fait", (0,), (), task_budget=6)
 
     async def test_text_driver_withholds_even_the_draft_after_a_review_veto(
         self,
