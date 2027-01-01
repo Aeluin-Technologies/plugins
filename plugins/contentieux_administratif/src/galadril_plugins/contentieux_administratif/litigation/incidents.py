@@ -1,6 +1,6 @@
 """Private, versioned procedural advice. No generated value authorizes a filing."""
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from galadril_plugin_sdk.instances import InstanceId
 from pydantic import Field, field_validator
@@ -53,7 +53,7 @@ def _absent(value: object) -> bool:
     return value is None
 
 
-class Finding(Record):
+class _Advice[T](Record):
     """A specialist's advice. Unknown evidence can only support an open question."""
 
     status: Literal["regular", "potential", "established", "cured", "grievance"]
@@ -66,9 +66,32 @@ class Finding(Record):
     action: Statement
     initiative: InstructionPlan | None = Field(default=None, exclude_if=_absent)
     affected: tuple[Statement, ...] = Field(default=(), max_length=16)
-    authorities: tuple[Source, ...] = Field(default=(), max_length=8)
+    authorities: tuple[T, ...] = Field(default=(), max_length=8)
     resolution: Statement | None = None
     judgment: JudgmentReview | None = None
+
+
+class ReviewDraft(_Advice[Annotated[int, Field(ge=1)]]):
+    """Only the current receipt can supply a source, its version and its verification."""
+
+    def bind(self, sources: tuple[Source, ...]) -> "Finding":
+        """Resolve distinct one-based selections before verifying date and legal scope."""
+        if len(set(self.authorities)) != len(self.authorities) or any(
+            not 1 <= number <= len(sources) for number in self.authorities
+        ):
+            raise ValueError("Invalid procedural authority selection")
+        return Finding.model_validate(
+            {
+                **self.model_dump(exclude={"authorities"}),
+                "authorities": tuple(
+                    sources[number - 1] for number in self.authorities
+                ),
+            }
+        )
+
+
+class Finding(_Advice[Source]):
+    """Persist full authorities even when the generation used local ordinals."""
 
     def verify(
         self, act: Act, verified: frozenset[Source], *, has_previous: bool

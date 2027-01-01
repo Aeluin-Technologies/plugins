@@ -216,3 +216,62 @@ class SignalTests(unittest.TestCase):
         )
         fresh = act(Kind.REOPEN, 3)
         self.assertFalse(detect((*history, fresh), fresh.at).checks)
+
+    def test_receipt_only_binds_indices_in_the_approved_source_list(
+        self,
+    ) -> None:
+        from galadril_plugins.contentieux_administratif.litigation.conditions import (
+            Source,
+        )
+        from galadril_plugins.contentieux_administratif.litigation.incidents import (
+            Finding,
+            ReviewDraft,
+        )
+
+        source = Source(
+            identifier="authority",
+            version="2025-01-01",
+            passage="Excerpt",
+            kind="statute",
+            verification="checked",
+            scope="relevant",
+        )
+        draft = ReviewDraft(
+            status="regular",
+            rule="Rule",
+            conditions="Conditions",
+            facts="Confirmed",
+            uncertainty="Gaps",
+            benefit="Benefit",
+            risk="Risk",
+            action="Check",
+            authorities=(1,),
+        )
+        row = draft.bind((source,))
+        self.assertEqual(row.authorities, (source,))
+        self.assertEqual(
+            Finding.model_validate_json(row.model_dump_json()), row
+        )
+        with self.assertRaises(ValueError):
+            ReviewDraft.model_validate_json(row.model_dump_json())
+        with self.assertRaises(ValueError):
+            draft.bind(())
+        for invalid in ((0,), (-1,), (2,), (1, 1), (True,), ("1",)):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                ReviewDraft.model_validate(
+                    {**draft.model_dump(), "authorities": invalid}
+                ).bind((source,))
+        with self.assertRaises(ValueError):
+            draft.bind(
+                (source.model_copy(update={"verification": "pending"}),)
+            ).verify(
+                act(Kind.FILING, 2), frozenset((source,)), has_previous=False
+            )
+        no_source = draft.model_copy(update={"authorities": ()})
+        with self.assertRaises(ValueError):
+            no_source.bind(()).verify(
+                act(Kind.FILING, 2), frozenset(), has_previous=False
+            )
+        no_source.model_copy(update={"status": "potential"}).bind(()).verify(
+            act(Kind.FILING, 2), frozenset(), has_previous=False
+        )
