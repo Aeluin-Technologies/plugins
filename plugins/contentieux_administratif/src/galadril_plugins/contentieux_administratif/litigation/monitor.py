@@ -157,29 +157,28 @@ async def _request(
 
 async def _trigger(evidence: Evidence, scope: CabinetScope, act: Act) -> str:
     row = await evidence.entity(act.event, "TimelineEntry")
-    links = await evidence.links(
-        "CaseTimeline",
-        target=act.event,
-        source=scope.case,
-        proceeding=scope.proceeding,
+    link = one(
+        await evidence.links(
+            "CaseTimeline",
+            target=act.event,
+            source=scope.case,
+            proceeding=scope.proceeding,
+            recipient=scope.party,
+        )
     )
-    if not any(r.body.roles.get("recipient") == (scope.party,) for r in links):
-        raise ValueError("Missing party receipt")
+    for role, expected in (
+        ("request", act.request),
+        ("decision", act.decision),
+        ("filing", act.court_copy),
+    ):
+        if link.body.roles.get(role, ()) != ((expected,) if expected else ()):
+            raise ValueError("Changed procedural link")
     if act.request:
         if act.event == act.request:
             raise ValueError("Circular request")
         await _request(evidence, scope, act)
     if act.decision:
         await _decision(evidence, scope, act)
-    if not any(
-        r.body.roles.get("recipient") == (scope.party,)
-        and r.body.roles.get("request", ())
-        == ((act.request,) if act.request else ())
-        and r.body.roles.get("decision", ())
-        == ((act.decision,) if act.decision else ())
-        for r in links
-    ):
-        raise ValueError("Unbound judicial decision")
     if row.body.fields.get("step") is not None or (
         row.definition.module_version == "0.9.0"
         and str(row.body.fields.get("channel", "")).startswith("receipt/")
@@ -219,11 +218,6 @@ async def _trigger(evidence: Evidence, scope: CabinetScope, act: Act) -> str:
         if (
             len(copy.body.documents) != 1
             or row.body.documents != copy.body.documents
-            or not any(
-                r.body.roles.get("filing") == (act.court_copy,)
-                and r.body.roles.get("recipient") == (scope.party,)
-                for r in links
-            )
         ):
             raise ValueError("Missing linked court copy")
     value = text(row, "description")
@@ -466,6 +460,56 @@ async def admit(
     )
 
 
+def _advance_digest(previous: str, act: Act) -> str:
+    """Bind the complete released act, including private deadline confirmations."""
+    return identifier(
+        "instance/history/1", previous, act.model_dump(mode="json")
+    )
+
+
+def _history_digest(history: tuple[Act, ...], current: Act) -> str:
+    chain = ""
+    for previous in history:
+        chain = _advance_digest(chain, previous)
+    return _advance_digest(chain, current)
+
+
+async def restore_history(
+    store: PleadingRecords,
+    scope: CabinetScope,
+    assessments: tuple[InstanceId, ...],
+    now: datetime,
+) -> tuple[Act, ...]:
+    """Recover a host-selected series from private reviews under fresh read permissions.
+
+    The host chooses the authoritative revisions in delivery order. Recompute every
+    recorded calendar at its own cutoff. An inconsistent prefix cannot be used to
+    resume. This does not certify that the court supplied every event.
+    """
+    if now.utcoffset() is None or len(set(assessments)) != len(assessments):
+        raise ValueError("Invalid history selection")
+    evidence = Evidence(store)
+    await _scope(evidence, scope)
+    history: list[Act] = []
+    chain = ""
+    for key in assessments:
+        review = await _private(evidence, scope, key)
+        act = review.trigger
+        if act.available > now or (
+            history and history[-1].available > act.available
+        ):
+            raise ValueError("Invalid delivery sequence")
+        await _trigger(evidence, scope, act)
+        chain = _advance_digest(chain, act)
+        if review.history_digest != chain:
+            raise ValueError("Incomplete or unverified history")
+        history.append(act)
+        if detect(tuple(history), act.available) != review.calendar:
+            raise ValueError("Inconsistent procedural calendar")
+    await evidence.refresh()
+    return tuple(history)
+
+
 async def instruction_options(
     store: PleadingRecords,
     scope: CabinetScope,
@@ -605,6 +649,7 @@ async def receive(
         effects.append(effect)
     await evidence.refresh()
     revision = Revision(
+        history_digest=_history_digest(receipt.history, act),
         trigger=act,
         prior=receipt.previous,
         submitted=receipt.submitted,

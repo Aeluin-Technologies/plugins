@@ -2637,6 +2637,24 @@ class MonitoringTest(unittest.IsolatedAsyncioTestCase):
         result = await follow()
         self.assertEqual(result.definition.symbol, "Position")
         self.assertEqual(await follow(), result)
+        # Replaying a receipt must not suppress a filing role, even on a cache hit.
+        original = store.rows[uid(72)]
+        store.rows[uid(72)] = edge(
+            72,
+            "CaseTimeline",
+            source=1,
+            target=71,
+            recipient=5,
+            proceeding=2,
+            filing=3,
+        )
+        with self.assertRaises(ValueError):
+            await follow()
+        store.rows[uid(73)] = original
+        with self.assertRaises(ValueError):
+            await follow()
+        del store.rows[uid(73)]
+        store.rows[uid(72)] = original
         options = await cabinet.instruction_options(
             store, scope, result.instance_id, at
         )
@@ -2709,6 +2727,66 @@ class MonitoringTest(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ValueError):
             await deliver(replace(packet, projection="Altération"))
         self.assertEqual(len(calls), 6)
+        issued = replace(
+            packet,
+            reference="ref-2",
+            notice=Notice(
+                kind=Kind.INQUIRY,
+                at=at,
+                available=at,
+                due=at.replace(day=4),
+                measures=("production",),
+            ),
+        )
+        order = await deliver(issued)
+        prefix = await cabinet.restore_history(
+            store, scope, (order.instance_id,), at
+        )
+        self.assertEqual(prefix[0].due, at.replace(day=4))
+        response = replace(
+            packet,
+            reference="ref-3",
+            projection="Registre produit",
+            history=prefix,
+            notice=Notice(
+                kind=Kind.RESPONSE,
+                at=at,
+                available=at,
+                request=prefix[0].event,
+                satisfies=(prefix[0].event,),
+                measures=("production",),
+            ),
+        )
+        answered = await deliver(response)
+        keys = (order.instance_id, answered.instance_id)
+        restored = await cabinet.restore_history(store, scope, keys, at)
+        self.assertEqual(restored[1].satisfies, (prefix[0].event,))
+        for wrong in (keys[::-1], keys[1:], keys + keys):
+            with self.assertRaises(ValueError):
+                await cabinet.restore_history(store, scope, wrong, at)
+        with self.assertRaises(ValueError):
+            await cabinet.restore_history(
+                store, scope, keys, at.replace(year=2025)
+            )
+        first = await cabinet.restore_history(
+            store, scope, (initial.instance_id,), at
+        )
+        unrelated = await deliver(
+            replace(packet, reference="ref-4", history=first)
+        )
+        ordered = (initial.instance_id, unrelated.instance_id)
+        self.assertEqual(
+            len(await cabinet.restore_history(store, scope, ordered, at)), 2
+        )
+        for missing in (ordered[1:], ordered[::-1]):
+            with self.assertRaises(ValueError):
+                await cabinet.restore_history(store, scope, missing, at)
+        store.rows[prefix[0].event] = store.rows[prefix[0].event].model_copy(
+            update={"state": "revoked"}
+        )
+        with self.assertRaises((ValueError, PermissionError)):
+            await cabinet.restore_history(store, scope, keys, at)
+        self.assertEqual(len(calls), 15)
 
 
 if __name__ == "__main__":

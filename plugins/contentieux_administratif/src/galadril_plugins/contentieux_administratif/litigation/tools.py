@@ -28,6 +28,7 @@ from .monitor import (
     admit,
     instruction_options,
     receive,
+    restore_history,
 )
 
 
@@ -35,6 +36,7 @@ class Cabinet(WorkflowToolset):
     """Offer the host a separate, explicitly selected, always provisional text path."""
 
     instruction_options = staticmethod(instruction_options)
+    restore_history = staticmethod(restore_history)
     defer_skill_references = True
     text_workflow_skill = "contentieux_administratif.skill.collaboration"
 

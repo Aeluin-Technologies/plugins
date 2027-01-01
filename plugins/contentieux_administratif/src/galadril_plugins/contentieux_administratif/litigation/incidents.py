@@ -126,6 +126,7 @@ class Revision(Record):
     """Append-only Position.argument under the client party without a filing role."""
 
     format: Literal["instance/1"] = "instance/1"
+    history_digest: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     trigger: Act
     prior: tuple[InstanceId, ...]
     submitted: tuple[InstanceId, ...]
