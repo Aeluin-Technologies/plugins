@@ -275,3 +275,100 @@ class SignalTests(unittest.TestCase):
         no_source.model_copy(update={"status": "potential"}).bind(()).verify(
             act(Kind.FILING, 2), frozenset(), has_previous=False
         )
+
+    def test_judgment_status_requires_a_separate_supported_defect(self) -> None:
+        from galadril_plugins.contentieux_administratif.litigation.calendar import (
+            JudgmentSections,
+        )
+        from galadril_plugins.contentieux_administratif.litigation.conditions import (
+            Source,
+        )
+        from galadril_plugins.contentieux_administratif.litigation.incidents import (
+            Finding,
+            ReviewDraft,
+        )
+
+        review = dict(
+            visas="Claims and grounds listed",
+            reasons="Reasons given",
+            operative_part="Dismissal",
+            relief="Both requests dismissed",
+            operative_grounds="Both grounds addressed",
+            branches_and_arguments="No independent plea",
+            procedural_objections="None",
+            merits="Unfavorable",
+            response_to_appeal="Verify notice",
+        )
+        payload = dict(
+            rule="Reasons",
+            conditions="Operative plea",
+            facts="Dismissed",
+            uncertainty="Service pending",
+            benefit="Check",
+            risk="Time limit",
+            action="Check service",
+            authorities=(1,),
+            judgment=review,
+        )
+        for status in ("grievance", "established"):
+            with self.assertRaises(ValueError):
+                ReviewDraft.model_validate({**payload, "status": status})
+        regular = ReviewDraft.model_validate({**payload, "status": "regular"})
+        source = Source(
+            identifier="rule",
+            version="2025-01-01",
+            passage="Reasons",
+            kind="statute",
+            verification="checked",
+            scope="relevant",
+        )
+        historical = regular.bind((source,)).model_copy(
+            update={"status": "grievance"}
+        )
+        self.assertEqual(
+            Finding.model_validate_json(historical.model_dump_json()),
+            historical,
+        )
+
+        defect = dict(
+            category="unanswered_ground",
+            section="visas",
+            excerpt="Separate ground",
+            impact="Review before appeal",
+        )
+        disputed = {
+            **payload,
+            "judgment": {
+                **review,
+                "operative_grounds": "Second plea omitted",
+                "defects": (defect,),
+            },
+        }
+        with self.assertRaises(ValueError):
+            ReviewDraft.model_validate({**disputed, "status": "regular"})
+        incident = ReviewDraft.model_validate(
+            {**disputed, "status": "grievance"}
+        )
+        decision = act(Kind.JUDGMENT, 3).model_copy(
+            update={
+                "decision_revision": 1,
+                "judgment_sections": JudgmentSections(
+                    visas="Separate ground raised",
+                    reasons="First plea rejected",
+                    disposition="Rejected",
+                ),
+            }
+        )
+        finding = incident.bind((source,))
+        finding.verify(decision, frozenset((source,)), has_previous=False)
+        changed = decision.model_copy(
+            update={
+                "judgment_sections": JudgmentSections(
+                    visas="First plea",
+                    reasons="Separate ground raised",
+                    disposition="Rejected",
+                )
+            }
+        )
+        with self.assertRaises(ValueError):
+            finding.verify(changed, frozenset((source,)), has_previous=False)

@@ -1,11 +1,12 @@
 """Private, versioned procedural advice. No generated value authorizes a filing."""
 
-from typing import Annotated, Literal
+from operator import not_
+from typing import Annotated, Literal, Self
 
 from galadril_plugin_sdk.instances import InstanceId
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 
-from .calendar import Act, Calendar, Kind, Measure
+from .calendar import Act, Calendar, JudgmentSections, Kind, Measure
 from .conditions import Record, Source, Statement
 
 type Role = Literal[
@@ -17,6 +18,31 @@ type Role = Literal[
     "appel",
     "cassation",
 ]
+
+
+class JudicialDefect(Record):
+    """Anchor a claimed irregularity to the section under review, not the outcome."""
+
+    category: Literal[
+        "omitted_relief",
+        "unanswered_ground",
+        "insufficient_reasons",
+        "procedure",
+        "other_irregularity",
+    ]
+    section: Literal["visas", "reasons", "disposition"]
+    excerpt: Statement
+    impact: Statement
+
+    def verify(self, sections: JudgmentSections) -> None:
+        """A verbatim anchor establishes provenance, not legal sufficiency."""
+        passage = {
+            "visas": sections.visas,
+            "reasons": sections.reasons,
+            "disposition": sections.disposition,
+        }[self.section]
+        if not passage or self.excerpt not in passage:
+            raise ValueError("Unbound judicial defect")
 
 
 class JudgmentReview(Record):
@@ -31,6 +57,9 @@ class JudgmentReview(Record):
     procedural_objections: Statement
     merits: Statement
     response_to_appeal: Statement
+    defects: tuple[JudicialDefect, ...] = Field(
+        default=(), max_length=16, exclude_if=not_
+    )
 
 
 class InstructionPlan(Record):
@@ -74,6 +103,15 @@ class _Advice[T](Record):
 class ReviewDraft(_Advice[Annotated[int, Field(ge=1)]]):
     """Only the current receipt can supply a source, its version and its verification."""
 
+    @model_validator(mode="after")
+    def consistent_disposition(self) -> Self:
+        """Constrain new allegations without rewriting legacy private assessments."""
+        if self.judgment is not None and bool(self.judgment.defects) != (
+            self.status in ("established", "grievance")
+        ):
+            raise ValueError("Judicial incident and reported defects disagree")
+        return self
+
     def bind(self, sources: tuple[Source, ...]) -> "Finding":
         """Resolve distinct one-based selections before verifying date and legal scope."""
         if len(set(self.authorities)) != len(self.authorities) or any(
@@ -111,6 +149,9 @@ class Finding(_Advice[Source]):
             raise ValueError(
                 "Incomplete judicial decision requires a provisional assessment"
             )
+        if self.judgment and act.judgment_sections:
+            for defect in self.judgment.defects:
+                defect.verify(act.judgment_sections)
         if self.status == "grievance" and self.judgment is None:
             raise ValueError("Premature appellate grievance")
         if self.status == "cured" and (not self.resolution or not has_previous):

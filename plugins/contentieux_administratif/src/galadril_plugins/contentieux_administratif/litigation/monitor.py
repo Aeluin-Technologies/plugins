@@ -713,6 +713,12 @@ async def receive(
         if sources
         else "Aucun passage contrôlé. Réponds avec status potential et authorities vide. "
     )
+    if act.kind == Kind.JUDGMENT:
+        selection += (
+            "Un rejet ou un appel à examiner ne suffit pas. Pour established ou grievance, "
+            "précise dans judgment.defects chaque irrégularité retenue, son incidence et un extrait exact de la section concernée. "
+            "Sinon laisse defects vide, distingue regular des simples doutes potential. "
+        )
     report, draft = await run_json(
         graph,
         ReviewDraft,
