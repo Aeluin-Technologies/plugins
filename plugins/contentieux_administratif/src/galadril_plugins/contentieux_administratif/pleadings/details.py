@@ -24,6 +24,7 @@ from galadril_plugins.contentieux_administratif.pleadings.graph import (
     text,
 )
 
+from .consultations import is_historical, replay_version
 from .opening import Opening
 
 
@@ -448,6 +449,8 @@ async def references(
     signed_on: date,
     labels: dict[str, str],
     pinpoints: set[tuple[str, str, str]],
+    *,
+    historical: frozenset[str] = frozenset(),
 ) -> str:
     """Collect verified source identifiers for the selected positions, never the analyst's notes."""
     citations: set[str] = set()
@@ -455,7 +458,9 @@ async def references(
     async def lookup(note: Instance) -> tuple[str, tuple[Instance, ...]]:
         verified = _date(text(note, "verified_on"))
         applicable = _date(text(note, "applicable_on"))
-        if verified > signed_on:
+        if historical:
+            replay_version(note, historical, signed_on)
+        elif verified > signed_on or is_historical(note):
             raise ValueError("Unchecked authority on signature date")
         source = f"{text(note, 'source_id')} (version {text(note, 'source_version')}, au {applicable:%d/%m/%Y})"
         return source, await evidence.links(

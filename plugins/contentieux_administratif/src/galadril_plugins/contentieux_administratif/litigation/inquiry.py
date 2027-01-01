@@ -11,6 +11,9 @@ from typing import Annotated, Literal
 from galadril_plugins.contentieux_administratif.research.piste_references import (
     OfficialVersion,
 )
+from galadril_plugins.contentieux_administratif.research.temporal import (
+    TemporalReceipt,
+)
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 _MAX_ISSUES = 10
@@ -223,6 +226,9 @@ class Issue(AnalysisRecord):
         delivered: set[str],
         versions: dict[str, OfficialVersion],
         day: date,
+        *,
+        question: int = 0,
+        reviews: Mapping[str, TemporalReceipt] | None = None,
     ) -> None:
         """Check evidence membership separately from temporal applicability."""
         references = self.support + self.against + self.both
@@ -241,7 +247,14 @@ class Issue(AnalysisRecord):
         for key in self.authorities:
             if key not in versions:
                 raise PreparationRejected("unknown_version")
-            if not versions[key].applies(self.on):
+            if reviews:
+                try:
+                    reviews[key].require_use(
+                        question, self.model_dump_json(), self.on
+                    )
+                except (KeyError, ValueError):
+                    raise PreparationRejected("invalid_receipt") from None
+            elif not versions[key].applies(self.on):
                 raise PreparationRejected("inapplicable_version")
 
 
@@ -301,9 +314,20 @@ class Inquiry(AnalysisRecord):
         return self.review_consultations(sources).inquiry
 
     def review_consultations(
-        self, sources: list[OfficialVersion]
+        self,
+        sources: list[OfficialVersion],
+        *,
+        known_on: date | None = None,
+        temporal: tuple[TemporalReceipt, ...] = (),
     ) -> ConsultationReview:
         """Separate an omitted proposal from an absent or out-of-period version."""
+        if temporal and known_on is None:
+            raise PreparationRejected("invalid_receipt")
+        reviews = (
+            TemporalReceipt.package(temporal, known_on)
+            if known_on is not None
+            else {}
+        )
         follow_up: dict[str, tuple[AuthorityGap, ...]] = {}
         available: dict[str, OfficialVersion] = {}
         for source in sources:
@@ -320,7 +344,19 @@ class Inquiry(AnalysisRecord):
                 source = available.get(key)
                 if source is None:
                     reasons.add("not_in_catalog")
-                elif not source.applies(issue.on):
+                elif reviews:
+                    review = reviews.get(key)
+                    if (
+                        review is None
+                        or review.reading.source.version != source
+                    ):
+                        raise PreparationRejected("invalid_receipt")
+                    review.require_use(
+                        number, issue.model_dump_json(), issue.on
+                    )
+                    keys.append(key)
+                    used[key] = source
+                elif not source.applies(issue.on, known_on=known_on):
                     reasons.add("outside_interval")
                 else:
                     keys.append(key)
@@ -397,24 +433,51 @@ class Inquiry(AnalysisRecord):
         return self.model_copy(update={"issues": issues})
 
     def validate_record(
-        self, delivered: set[str], consulted: dict[str, str], day: date
+        self,
+        delivered: set[str],
+        consulted: dict[str, str],
+        day: date,
+        *,
+        temporal: tuple[TemporalReceipt, ...] = (),
     ) -> None:
         """Require complete review axes and scope-bound independent lookup receipts."""
         versions = {row.identifier: row for row in self.versions}
         if len(versions) != len(self.versions):
             raise PreparationRejected("duplicate_version")
+        try:
+            reviews = TemporalReceipt.package(temporal, day)
+        except ValueError:
+            raise PreparationRejected("invalid_receipt") from None
+        if temporal and reviews.keys() != versions.keys():
+            raise PreparationRejected("invalid_receipt")
         for version in self.versions:
             receipt = consulted.get(version.fingerprint())
             if receipt is None:
                 raise PreparationRejected("missing_consultation")
             if not re.fullmatch(r"[a-f0-9]{64}", receipt):
                 raise PreparationRejected("invalid_receipt")
+            if reviews:
+                review = reviews[version.identifier]
+                try:
+                    review.verify(version, day)
+                except ValueError:
+                    raise PreparationRejected("inapplicable_version") from None
+                if review.digest() != receipt or {
+                    use.question for use in review.uses
+                } != {
+                    n
+                    for n, issue in enumerate(self.issues, 1)
+                    if version.identifier in issue.authorities
+                }:
+                    raise PreparationRejected("invalid_receipt")
         if not {"venue", "admissibility", "power", "merits"} <= {
             issue.topic for issue in self.issues
         }:
             raise PreparationRejected("missing_axis")
-        for issue in self.issues:
-            issue.verify(delivered, versions, day)
+        for number, issue in enumerate(self.issues, 1):
+            issue.verify(
+                delivered, versions, day, question=number, reviews=reviews
+            )
         if set(versions) != {
             key for issue in self.issues for key in issue.authorities
         }:

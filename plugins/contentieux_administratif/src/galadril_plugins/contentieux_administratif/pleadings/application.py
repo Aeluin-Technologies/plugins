@@ -44,6 +44,7 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue, TypeAdapter
 
 from ..litigation.calendar import Measure
 from ..litigation.mediation import Authorization
+from ..research.temporal import Digest
 from .joinder import JoinderRequest, project_request
 from .linked import Appendix, appendices, linked_exhibits
 from .opening import Opening
@@ -70,6 +71,9 @@ class Selection(BaseModel):
     filing_id: InstanceId
     author_id: InstanceId
     signed_on: date
+    historical: frozenset[Digest] = Field(
+        default=frozenset(), max_length=60, repr=False
+    )
     opening: Opening | None = Field(default=None, repr=False)
     mediation: Authorization | None = Field(default=None, repr=False)
     joinder: JoinderRequest | None = Field(default=None, repr=False)
@@ -297,6 +301,8 @@ async def prepare_pleading(
         subject = "Objet de cette production à préciser"
     labels: dict[str, str] = {}
     pinpoints: set[tuple[str, str, str]] = set()
+    if selection.historical:
+        issues.add("historical.review_only")
     audit = await references(
         evidence,
         positions,
@@ -305,6 +311,7 @@ async def prepare_pleading(
         selection.signed_on,
         labels,
         pinpoints,
+        historical=selection.historical,
     )
     events = await evidence.targets("CaseTimeline", "TimelineEntry", **scope)
     proofs: tuple[ProofTarget, ...] = ()

@@ -17,6 +17,9 @@ from galadril_plugins.contentieux_administratif.litigation.reads import (
     ordered_map,
     revisions_match,
 )
+from galadril_plugins.contentieux_administratif.research.temporal import (
+    TemporalReceipt,
+)
 from pydantic import JsonValue
 
 
@@ -144,9 +147,11 @@ async def record_inquiry(
     observed: set[str],
     consulted: dict[str, str],
     day: date,
+    temporal: tuple[TemporalReceipt, ...] = (),
 ) -> WorkingRecord:
     """Bind conditions and competing evidence to separate, non-filed positions."""
-    inquiry.validate_record(observed, consulted, day)
+    inquiry.validate_record(observed, consulted, day, temporal=temporal)
+    reviews = {row.reading.source.version.identifier: row for row in temporal}
     if not inquiry.evidence() <= aliases.keys():
         raise PreparationRejected("missing_original")
     if len(set(aliases.values())) != len(aliases):
@@ -182,18 +187,26 @@ async def record_inquiry(
     async def persist_version(key: str) -> Instance:
         issue = owners[key]
         version = versions[key]
+        review = reviews.get(key)
+        checked = day
+        audit = "sha256=" + consulted[version.fingerprint()]
+        if review is not None:
+            if review.reading.checked_at is None:
+                raise PreparationRejected("invalid_receipt")
+            checked = review.reading.checked_at.date()
+            audit = review.model_dump_json()
         return await writer.entity(
             "ResearchNote",
             question=issue.conditions,
             analysis=issue.rule,
-            hypothesis="sha256=" + consulted[version.fingerprint()],
+            hypothesis=audit,
             source_kind="legislation"
             if key.startswith("LEGIARTI")
             else "case_law",
             source_id=key,
             source_version=f"{version.start.isoformat()} | {version.label}",
             applicable_on=issue.on.isoformat(),
-            verified_on=day.isoformat(),
+            verified_on=checked.isoformat(),
         )
 
     branches = tuple(writer.branch() for _ in inquiry.issues)

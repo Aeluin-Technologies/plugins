@@ -239,6 +239,102 @@ class MemoryWriter:
 
 
 class PleadingsTest(unittest.IsolatedAsyncioTestCase):
+    async def test_historical_review_never_backdates_or_permits_filing(
+        self,
+    ) -> None:
+        from datetime import UTC, datetime
+
+        from galadril_plugins.contentieux_administratif.pleadings.consultations import (
+            ResearchReview,
+        )
+        from galadril_plugins.contentieux_administratif.research.piste_references import (
+            OfficialVersion,
+        )
+        from galadril_plugins.contentieux_administratif.research.temporal import (
+            Basis,
+            Reading,
+            Reliance,
+            SourceHistory,
+            TemporalReceipt,
+        )
+
+        cutoff = datetime(2026, 1, 9, 23, tzinfo=UTC)
+        checked = datetime(2027, 1, 1, tzinfo=UTC)
+        version = OfficialVersion(
+            identifier="CETATEXT000000000123",
+            label="Décision de contrôle",
+            start=date(2026, 1, 6),
+            end=None,
+        )
+        reading = Reading(
+            source=SourceHistory(
+                version=version,
+                published_on=date(2026, 1, 7),
+                available_at=cutoff,
+                expiry="not_applicable",
+                access_proof="d" * 64,
+                passage="b" * 64,
+            ),
+            scope="a" * 64,
+            cutoff=cutoff,
+            consulted_at=checked,
+            checked_at=checked,
+            reviewer="f" * 64,
+        )
+        receipt = TemporalReceipt(
+            uses=(
+                Reliance(
+                    question=1,
+                    proposition="c" * 64,
+                    reading=reading,
+                    basis=Basis(
+                        on=date(2026, 1, 3),
+                        event="act",
+                        reason="Portée confidentielle",
+                        interpretation="applicable",
+                    ),
+                ),
+            ),
+            admitted_at=checked,
+        )
+        note = record(
+            14,
+            "ResearchNote",
+            question="Q",
+            analysis="Secret analysis",
+            source_kind="case_law",
+            source_id=version.identifier,
+            source_version="2026-01-06 | Décision de contrôle",
+            applicable_on="2026-01-03",
+            verified_on="2027-01-01",
+            hypothesis=receipt.model_dump_json(),
+        )
+        self.store.rows[uid(14)] = note
+        pins = frozenset({receipt.digest()})
+        verified = ResearchReview(
+            day=cutoff.date(),
+            versions=(version,),
+            receipts=frozenset({version.fingerprint()}),
+            historical=pins,
+        )
+        verified.verify((note,), {version.identifier}, ())
+        for wrong in (frozenset[str](), frozenset({"0" * 64})):
+            with self.assertRaises(ValueError):
+                verified.model_copy(update={"historical": wrong}).verify(
+                    (note,), {version.identifier}, ()
+                )
+            with self.assertRaises(ValueError):
+                await prepare_pleading(
+                    self.store,
+                    self.selection.model_copy(update={"historical": wrong}),
+                )
+        replay = self.selection.model_copy(update={"historical": pins})
+        draft = await prepare_pleading(self.store, replay)
+        self.assertIn("historical.review_only", draft.review_issues)
+        self.assertNotIn("Portée confidentielle", str(draft.variables))
+        with self.assertRaises(ValueError):
+            await reviewed_pleading(self.store, draft, self.bindings)
+
     async def test_removing_a_citation_cannot_bypass_the_review(self) -> None:
         from galadril_plugins.contentieux_administratif.pleadings import (
             ProofReview,

@@ -137,8 +137,14 @@ class OfficialVersion(BaseModel):
         """Map the structured transport's empty string to an open interval."""
         return None if value == "" else value
 
-    def applies(self, day: date) -> bool:
-        """Use a half-open validity interval for legislation and exclude future decisions."""
+    def applies(self, day: date, *, known_on: date | None = None) -> bool:
+        """Check statutory effect or the judgment date, never presumed publication.
+
+        Without a separate knowledge boundary keep the conservative same-day limit.
+        Historical availability and the scope of a ruling require separate evidence.
+        """
+        if not self.identifier.startswith("LEGIARTI"):
+            return self.end is None and self.start <= (known_on or day)
         return self.start <= day and (self.end is None or day < self.end)
 
     def fingerprint(self) -> str:
