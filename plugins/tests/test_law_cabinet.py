@@ -44,6 +44,21 @@ class Registration(unittest.TestCase):
         self.assertIn("question", cabinet.library_tasks)
         self.assertNotIn("partie-adverse", cabinet.library_tasks)
 
+    def test_specialist_findings_allow_long_private_reports(self) -> None:
+        from galadril_plugins.contentieux_administratif.litigation.petition import (
+            Findings,
+        )
+
+        text = "é" * 196608
+        report = Findings(
+            checked=("one",), findings=text, references=(), gaps=()
+        )
+        self.assertEqual(report.findings, text)
+        with self.assertRaises(ValueError):
+            Findings(
+                checked=("one",), findings=text + "x", references=(), gaps=()
+            )
+
     def test_foundations_are_shared_without_conferring_library_access(
         self,
     ) -> None:

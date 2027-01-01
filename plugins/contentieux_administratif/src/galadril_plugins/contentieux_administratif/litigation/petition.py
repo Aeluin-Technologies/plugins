@@ -103,7 +103,7 @@ class Findings(Record):
 
     questions: dict[Key, str] = Field(default_factory=dict, repr=False)
     checked: tuple[Key, ...]
-    findings: str = Field(min_length=1, max_length=65536, repr=False)
+    findings: str = Field(min_length=1, max_length=196608, repr=False)
     references: tuple[AuthorityId, ...]
     gaps: tuple[str, ...] = Field(max_length=32, repr=False)
 
