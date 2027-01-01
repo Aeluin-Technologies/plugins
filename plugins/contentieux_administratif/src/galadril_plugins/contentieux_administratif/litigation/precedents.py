@@ -36,6 +36,10 @@ class SearchTrace:
     stage: str | None = None
     reason: str | None = None
     http_status: int | None = None
+    hit_count: int | None = None
+    without_canonical_id: int | None = None
+    pending_identifiers: int | None = None
+    admitted_ranks: tuple[int, ...] = ()
 
 
 async def collect(
@@ -70,6 +74,8 @@ async def collect(
         hits = result.get("hits")
         cursor = result.get("next_cursor")
         selected: tuple[str, ...] = ()
+        hit_count = missing = pending = None
+        ranks: tuple[int, ...] = ()
         status = "invalid_response"
         next_page = None
         if result.get("status") in (
@@ -88,7 +94,19 @@ async def collect(
         elif isinstance(hits, list) and all(
             isinstance(hit, dict) for hit in hits
         ):
-            selected = tuple(sorted(set(lead_ids({"hits": hits})) & admitted))
+            # Pagination and admission are independent. Retain only aggregate
+            # counts for withheld leads, never their identifiers or excerpts.
+            groups = tuple(lead_ids({"hits": [hit]}) for hit in hits)
+            identifiers = {key for group in groups for key in group}
+            selected = tuple(sorted(identifiers & admitted))
+            hit_count = len(groups)
+            missing = sum(not group for group in groups)
+            pending = len(identifiers - admitted)
+            ranks = tuple(
+                rank
+                for rank, group in enumerate(groups, 1)
+                if not admitted.isdisjoint(group)
+            )
             status = (
                 "reviewed"
                 if selected
@@ -111,6 +129,10 @@ async def collect(
                 stage,
                 reason,
                 http_status,
+                hit_count=hit_count,
+                without_canonical_id=missing,
+                pending_identifiers=pending,
+                admitted_ranks=ranks,
             )
         )
         return next_page

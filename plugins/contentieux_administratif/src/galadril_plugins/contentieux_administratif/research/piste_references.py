@@ -201,11 +201,20 @@ class ArticleReference:
         code = request.code
         if request.url:
             path = re.fullmatch(
-                r"(?:https://librejustice\.fr)?/norm/fr/([\w-]+)/([\w.-]+)/?",
+                r"(?:https://librejustice\.fr)?/norm/fr/([\w-]+)/([\w.-]+)"
+                r"(?:/([0-9]{4}-[0-9]{2}-[0-9]{2}))?/?",
                 request.url,
             )
             if path is None:
                 return None
+            if path[3]:
+                try:
+                    linked_day = date.fromisoformat(path[3])
+                except ValueError:
+                    return None
+                if day is not None and day != linked_day:
+                    return None
+                day = linked_day
             if path[1] == "legifrance":
                 if path[2] != match[1]:
                     return None

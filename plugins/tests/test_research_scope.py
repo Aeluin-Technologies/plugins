@@ -168,6 +168,52 @@ class ResearchScope(unittest.IsolatedAsyncioTestCase):
             [s.evidence for s in research], [()] * 2 + [(0,)] * 2
         )
 
+    def test_dated_directory_link_binds_all_three_dates(self) -> None:
+        from galadril_plugins.contentieux_administratif.research.legal import (
+            NormRead,
+        )
+        from galadril_plugins.contentieux_administratif.research.piste_references import (
+            ArticleReference,
+        )
+
+        identity = "LEGIARTI000000000123"
+        link = "https://www.legifrance.gouv.fr/codes/article_lc/" + identity
+        day = date(2024, 2, 29)
+        other = date(2024, 3, 1)
+        for root in (
+            "https://librejustice.fr/norm/fr/code-exemple/r101",
+            "/norm/fr/legifrance/" + identity,
+        ):
+            for suffix, requested, official, expected in (
+                ("/2024-02-29", day, "/2024-02-29", True),
+                ("/2024-02-29/", None, "", True),
+                ("/2024-02-29", None, "/2024-03-01", False),
+                ("/2024-02-29", other, "", False),
+                ("/2024-02-29", day, "/2024-03-01", False),
+                ("/2024-02-29", other, "/2024-03-01", False),
+                ("/2023-02-29", None, "", False),
+                ("/2024-02-29/extra", day, "", False),
+                ("/2024-02-29?date=2025", day, "", False),
+            ):
+                with self.subTest(
+                    root=root,
+                    suffix=suffix,
+                    requested=requested,
+                    official=official,
+                ):
+                    reference = ArticleReference.parse(
+                        {"source_url": link + official, "number": "R101"},
+                        NormRead(url=root + suffix, as_of=requested),
+                    )
+                    if expected:
+                        assert reference is not None
+                        self.assertEqual(
+                            (reference.day, reference.identifier),
+                            (day, identity),
+                        )
+                    else:
+                        self.assertIsNone(reference)
+
     def test_explicit_norm_paths_pin_the_parent_or_exact_article(self) -> None:
         from galadril_plugins.contentieux_administratif.research.legal import (
             NormRead,

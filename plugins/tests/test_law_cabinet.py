@@ -298,6 +298,62 @@ class SyntheticGraph:
 
 
 class Cabinet(unittest.IsolatedAsyncioTestCase):
+    async def test_partial_pages_distinguish_missing_ids_from_pending_review(
+        self,
+    ) -> None:
+        from datetime import date
+
+        from galadril_plugins.contentieux_administratif.litigation.precedents import (
+            collect,
+        )
+        from galadril_plugins.contentieux_administratif.research.legal import (
+            DecisionSearch,
+        )
+        from pydantic import JsonValue
+
+        async def permit() -> None:
+            return None
+
+        verified = "CETATEXT000000000123"
+        unknown = "CETATEXT000000000124"
+
+        async def lookup(query: DecisionSearch) -> dict[str, JsonValue]:
+            return {
+                "hits": [
+                    {
+                        "official_url": "https://opendata.justice-administrative.fr/recherche/shareFile/AAA/BBB",
+                        "snippet": "private",
+                    },
+                    {"id": unknown},
+                    {"id": verified},
+                    {"id": verified},
+                ],
+                "official_version": {"identifier": unknown},
+                "next_cursor": "private",
+            }
+
+        traces = await collect(
+            "issue",
+            ("term",),
+            date(2025, 1, 1),
+            (),
+            1,
+            frozenset({verified}),
+            permit,
+            lookup,
+            None,
+        )
+        self.assertEqual(len(traces), 9)
+        for row in traces:
+            self.assertEqual(row.status, "partial")
+            self.assertEqual(row.admitted, (verified,))
+            self.assertEqual(row.hit_count, 4)
+            self.assertEqual(row.without_canonical_id, 1)
+            self.assertEqual(row.pending_identifiers, 1)
+            self.assertEqual(row.admitted_ranks, (3, 4))
+            self.assertNotIn(unknown, repr(row))
+            self.assertNotIn("private", repr(row))
+
     async def test_issue_discovery_keeps_safe_failure_causes(self) -> None:
         from datetime import date
 
