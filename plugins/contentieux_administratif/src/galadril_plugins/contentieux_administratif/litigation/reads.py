@@ -60,15 +60,27 @@ async def authorized_rows(
             yield row
 
 
+class _RevisionChanged(Exception):
+    """Stop independent workers on the first stale revision."""
+
+
 async def revisions_match(
     store: ReadingPort, pins: tuple[Instance, ...]
 ) -> bool:
-    """Check all saved fields in order. Never store authorization results for reuse."""
-    index = 0
-    async for current in authorized_rows(
-        store, tuple(p.instance_id for p in pins)
-    ):
-        if current != pins[index]:
-            return False
-        index += 1
-    return index == len(pins)
+    """Reauthorize every pin independently without retaining access decisions."""
+    remaining = iter(pins)
+
+    async def verify(_: int) -> None:
+        # The event loop advances the shared iterator before each suspension.
+        for pin in remaining:
+            current = await store.get(pin.instance_id)
+            if current.instance_id != pin.instance_id:
+                raise ValueError("Mismatched pleading source")
+            if current != pin:
+                raise _RevisionChanged
+
+    try:
+        await ordered_map(tuple(range(min(len(pins), _CONCURRENCY))), verify)
+    except _RevisionChanged:
+        return False
+    return True

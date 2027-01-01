@@ -3103,6 +3103,44 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(ValueError, "Source changed"):
             await evidence.refresh()
 
+    async def test_revision_checks_refill_only_independent_reads(self) -> None:
+        from galadril_plugins.contentieux_administratif.litigation.reads import (
+            revisions_match,
+        )
+
+        pins = tuple(self.store.rows.values())[:9]
+        entered = asyncio.Event()
+        release = asyncio.Event()
+        calls: list[str] = []
+
+        class Reader:
+            async def get(self, identifier: str, /) -> Instance:
+                calls.append(identifier)
+                if identifier == pins[0].instance_id:
+                    await release.wait()
+                elif identifier == pins[4].instance_id:
+                    entered.set()
+                await asyncio.sleep(0)
+                return records.rows[identifier]
+
+        records = self.store
+        attempt = asyncio.create_task(revisions_match(Reader(), pins))
+        try:
+            await asyncio.wait_for(entered.wait(), 1)
+        finally:
+            release.set()
+            result = await attempt
+        self.assertTrue(result)
+        self.assertCountEqual(calls, [p.instance_id for p in pins])
+
+        for index, pin in enumerate(pins):
+            records.rows[pin.instance_id] = pin.model_copy(
+                update={"revision": 2}
+            )
+            with self.subTest(index=index):
+                self.assertFalse(await revisions_match(Reader(), pins))
+            records.rows[pin.instance_id] = pin
+
     async def test_cancelled_evidence_load_joins_all_reads_without_caching(
         self,
     ) -> None:
