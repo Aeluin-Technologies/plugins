@@ -2195,6 +2195,71 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ValueError):
             await reviewed_pleading(self.store, draft, self.bindings)
 
+    async def test_authority_queries_are_bounded_and_fresh(self) -> None:
+        class Meter(Records):
+            active = 0
+            peak = 0
+            denied: str | None = None
+
+            def __init__(self) -> None:
+                super().__init__()
+                self.requests: list[str] = []
+
+            async def search(
+                self, query: InstanceSearch
+            ) -> tuple[Instance, ...]:
+                if query.symbol != "AuthorityTreatment":
+                    return await super().search(query)
+                assert query.related_to
+                self.requests.append(query.related_to)
+                self.active += 1
+                self.peak = max(self.peak, self.active)
+                try:
+                    await asyncio.sleep(0)
+                    if self.denied == query.related_to:
+                        raise PermissionError("Changed authority access")
+                    return await super().search(query)
+                finally:
+                    self.active -= 1
+
+        store = Meter()
+        ids = tuple(range(101, 110))
+        for key in ids:
+            store.rows[uid(key)] = record(
+                key,
+                "ResearchNote",
+                **{
+                    **store.rows[uid(14)].body.fields,
+                    "source_id": f"Source {key}",
+                },
+            )
+        store.rows[uid(30)] = edge(
+            30,
+            "CaseResearch",
+            source=1,
+            proceeding=2,
+            position=13,
+            target=tuple(reversed(ids)),
+        )
+        draft = await prepare_pleading(store, self.selection)
+        self.assertEqual(store.peak, 4)
+        self.assertCountEqual(store.requests, map(uid, ids))
+        self.assertEqual(
+            [
+                line.split(" (")[0]
+                for line in draft.variables["references"].splitlines()
+                if line
+            ],
+            [f"Source {i}" for i in ids],
+        )
+        store.requests.clear()
+        store.denied = uid(102)
+        with self.assertRaises(PermissionError):
+            await reviewed_pleading(store, draft, self.bindings)
+        self.assertEqual(store.active, 0)
+        self.assertIn(store.denied, store.requests)
+        self.assertLessEqual(len(store.requests), 4)
+
     async def test_invalid_date_is_redacted(self) -> None:
         self.store.rows[uid(9)] = record(
             9, "ContestedAct", title="Arrêté", date="Confidential"

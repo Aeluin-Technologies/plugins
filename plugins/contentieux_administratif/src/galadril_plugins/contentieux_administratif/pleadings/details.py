@@ -11,6 +11,9 @@ from galadril_plugins.contentieux_administratif.litigation.dossier import (
 from galadril_plugins.contentieux_administratif.litigation.purpose import (
     FilingKind,
 )
+from galadril_plugins.contentieux_administratif.litigation.reads import (
+    ordered_map,
+)
 from galadril_plugins.contentieux_administratif.litigation.writings import (
     procedure_mode,
 )
@@ -393,18 +396,13 @@ def chronology(
 async def _citations(
     evidence: Evidence,
     note: Instance,
+    source: str,
+    links: tuple[Instance, ...],
     signed_on: date,
     pinpoints: set[tuple[str, str, str]],
 ) -> set[str]:
-    verified = _date(text(note, "verified_on"))
-    applicable = _date(text(note, "applicable_on"))
-    if verified > signed_on:
-        raise ValueError("Unchecked authority on signature date")
-    source = f"{text(note, 'source_id')} (version {text(note, 'source_version')}, au {applicable:%d/%m/%Y})"
     citations: set[str] = set()
-    for link in await evidence.links(
-        "AuthorityTreatment", research=note.instance_id
-    ):
+    for link in links:
         citation = await evidence.entity(
             role(link, "citation"), "AuthorityCitation"
         )
@@ -435,6 +433,17 @@ async def references(
 ) -> str:
     """Collect verified source identifiers for the selected positions, never the analyst's notes."""
     citations: set[str] = set()
+
+    async def lookup(note: Instance) -> tuple[str, tuple[Instance, ...]]:
+        verified = _date(text(note, "verified_on"))
+        applicable = _date(text(note, "applicable_on"))
+        if verified > signed_on:
+            raise ValueError("Unchecked authority on signature date")
+        source = f"{text(note, 'source_id')} (version {text(note, 'source_version')}, au {applicable:%d/%m/%Y})"
+        return source, await evidence.links(
+            "AuthorityTreatment", research=note.instance_id
+        )
+
     for position in positions:
         notes = await evidence.targets(
             "CaseResearch",
@@ -443,9 +452,12 @@ async def references(
             source=case,
             proceeding=proceeding,
         )
-        for note in notes:
+        treatments = await ordered_map(notes, lookup)
+        for note, (source, links) in zip(notes, treatments, strict=True):
             citations.update(
-                await _citations(evidence, note, signed_on, pinpoints)
+                await _citations(
+                    evidence, note, source, links, signed_on, pinpoints
+                )
             )
             version, separator, label = text(note, "source_version").partition(
                 " | "
