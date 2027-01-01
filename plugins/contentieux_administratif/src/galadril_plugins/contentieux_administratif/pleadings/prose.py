@@ -180,6 +180,14 @@ def _paragraph(
         lambda m: " " + m[1].rstrip() + ".",
         paragraph.text,
     )
+    # Move a sentence stop across a whole run of anchors, never across prose
+    # or after a capital initial such as “M.” in an anonymized party name.
+    normalized = re.sub(
+        r"(?<=[a-zà-öø-ÿ0-9])(?<!\betc)\.\s+"
+        r"(\[[ap][1-9]\d*\](?:\s*\[[ap][1-9]\d*\])*)(?=\s+[A-ZÀ-ÖØ-Þ])",
+        r" \1.",
+        normalized,
+    )
     # A standalone long extract and its own locator use CitationPiece.
     block = re.fullmatch(r"(«[^«»]+»)\s+\[p1\]", normalized)
     if (

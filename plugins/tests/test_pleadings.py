@@ -419,8 +419,11 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
                     exhibit=exhibit, pages=page, fingerprint=fingerprint
                 )
             )
+        pages[("D06", 1)] = Page(exhibit=uid(11), page=1)
         ground = Binder(pages, {}).ground(
-            "Notification", "Le reçu [p6:3!] vise cet acte [p5:2!].", ()
+            "Notification",
+            "Le reçu vise cet acte. [p6:3!] [p5:2!] Le greffe en atteste. M. [p6:1] Dupont le confirme.",
+            (),
         )
         filing = FilingText(grounds=(ground,))
         self.assertEqual(FilingText.decode(filing.encode()), filing)
@@ -440,6 +443,8 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
         )
         preview = await prepare_pleading(self.store, selection)
         body = preview.variables["body"]
+        self.assertIn("cet acte (||I|2|3||) (||I|1|2||). Le greffe", body)
+        self.assertIn("M. (||P|2|1||) Dupont", body)
         self.assertEqual(body.count("||I|"), 2)
         self.assertLess(body.index("||I|2|3||"), body.index("||I|1|2||"))
         self.assertEqual(len(preview.proofs), 1)
