@@ -271,21 +271,50 @@ _MONTHS = (
 ).split()
 
 
+def _code_identity(article: dict[str, JsonValue]) -> str:
+    """Reconcile the parent text only, excluding citations and amending laws."""
+    context = article.get("context")
+    parents: list[dict[str, JsonValue]] = []
+    titles = [article.get("titreTexte"), article.get("texteTitre")]
+    identifiers = [article.get("cidTexte"), article.get("texteCid")]
+    if isinstance(context, dict):
+        parents.append(context)
+    for entries in (
+        article.get("textTitles"),
+        context.get("titreTxt") if isinstance(context, dict) else None,
+    ):
+        if isinstance(entries, list):
+            parents.extend(row for row in entries if isinstance(row, dict))
+    for parent in parents:
+        titles.append(parent.get("titre"))
+        identifiers.append(parent.get("cid"))
+    cids = {
+        value.strip()
+        for value in identifiers
+        if isinstance(value, str) and value.strip()
+    }
+    names = {
+        title.replace("’", "'").casefold(): title
+        for value in titles
+        if isinstance(value, str)
+        and (title := " ".join(value.split()).rstrip("."))
+    }
+    if len(cids) > 1 or len(names) > 1:
+        raise ValueError("Conflicting parent text identities")
+    cid = next(iter(cids), "")
+    name = next(iter(names), "")
+    listed = _TITLES.get(name)
+    short = _CODES.get(cid)
+    if name and cid and listed != short:
+        raise ValueError("Inconsistent official code")
+    if abbreviation := short or listed:
+        return abbreviation
+    return names[name] if name.startswith("code ") else ""
+
+
 def _statute_label(article: dict[str, JsonValue], number: str) -> str:
     """Resolve the code from official metadata only, never from an article number."""
-    title = article.get("titreTexte") or article.get("texteTitre")
-    cid = article.get("cidTexte") or article.get("texteCid")
-    context = article.get("context")
-    if isinstance(context, dict):
-        title = title or context.get("titre")
-        cid = cid or context.get("cid")
-    name = " ".join(title.split()) if isinstance(title, str) else ""
-    short = _CODES.get(cid, "") if isinstance(cid, str) else ""
-    if name:
-        listed = _TITLES.get(name.replace("’", "'").casefold())
-        if short and listed != short:
-            raise ValueError("Inconsistent official code")
-        short = listed or name
+    short = _code_identity(article)
     article_number = re.sub(r"^([LRDA])\.?\s*(?=\d)", r"\1. ", number.strip())
     suffix = f" du {short}" if short else ""
     return f"art. {article_number}{suffix}"

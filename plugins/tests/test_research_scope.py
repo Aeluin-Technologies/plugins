@@ -408,6 +408,66 @@ class ResearchScope(unittest.IsolatedAsyncioTestCase):
                     ["101", "101"],
                 )
 
+    def test_official_parent_titles_survive_citation_but_not_conflicts(
+        self,
+    ) -> None:
+        key = "LEGIARTI000000000123"
+        article: dict[str, JsonValue] = {
+            "num": "R101",
+            "texte": "Texte officiel",
+            "dateDebut": "2020-01-01",
+            "etat": "VIGUEUR",
+            "cidTexte": None,
+        }
+        code: dict[str, JsonValue] = {
+            "cid": "LEGITEXT000006070933",
+            "titre": "Code de justice administrative",
+        }
+        parent: dict[str, JsonValue] = {"context": {"titreTxt": [code]}}
+        titles: dict[str, JsonValue] = {
+            "textTitles": [dict(code, nature="CODE")]
+        }
+        for fields in (parent, titles, parent | titles):
+            with self.subTest(fields=fields):
+                version = official_version(consultation(key, article | fields))
+                assert version is not None
+                self.assertEqual(version.label, "art. R. 101 du CJA")
+        equivalent: dict[str, JsonValue] = {
+            "textTitles": [dict(code, titre="Code de justice administrative.")],
+        }
+        version = official_version(
+            consultation(key, article | parent | equivalent)
+        )
+        assert version is not None
+        self.assertEqual(version.label, "art. R. 101 du CJA")
+        wrong: dict[str, JsonValue] = {
+            "cid": "LEGITEXT000006070633",
+            "titre": "Code général des collectivités territoriales",
+        }
+        conflicts: tuple[dict[str, JsonValue], ...] = (
+            {"textTitles": [wrong]},
+            {"cidTexte": wrong["cid"]},
+            {"texteTitre": wrong["titre"]},
+            {"textTitles": [code, wrong]},
+            {"textTitles": [dict(code, cid=wrong["cid"])]},
+        )
+        for conflict in conflicts:
+            with self.subTest(conflict=conflict):
+                self.assertIsNone(
+                    official_version(
+                        consultation(key, article | parent | conflict)
+                    )
+                )
+        unrelated: tuple[dict[str, JsonValue], ...] = (
+            {"lienCitations": [code]},
+            {"lienModifications": [code]},
+            {"context": {"titresTM": [code]}},
+        )
+        for metadata in unrelated:
+            unlabelled = official_version(consultation(key, article | metadata))
+            assert unlabelled is not None
+            self.assertEqual(unlabelled.label, "art. R. 101")
+
     def test_digest_alone_cannot_validate_an_incomplete_version(self) -> None:
         article = "LEGIARTI000000000123"
         base: dict[str, JsonValue] = {
