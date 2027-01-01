@@ -108,6 +108,102 @@ class Findings(Record):
     gaps: tuple[str, ...] = Field(max_length=32, repr=False)
 
 
+class Issue(Record):
+    """Private question for an in-process policy, never an outbound query."""
+
+    scope: Digest
+    cutoff: AwareDatetime
+    key: Key
+    text: str = Field(repr=False)
+
+    @property
+    def binding(self) -> str:
+        """Bind approval to the grant, historical instant and exact question."""
+        return identifier(
+            self.scope, self.cutoff.isoformat(), self.key, self.text
+        )
+
+
+class PublicSearchPlan(Record):
+    """Only trusted host code can clear public terms for a newly discovered issue."""
+
+    binding: Digest
+    terms: tuple[str, ...] = Field(min_length=1, repr=False)
+    dates: tuple[date, ...] = Field(min_length=1)
+
+    def verify(self, issue: Issue) -> None:
+        if (
+            self.binding != issue.binding
+            or any(not term.strip() or len(term) > 512 for term in self.terms)
+            or any(day > issue.cutoff.date() for day in self.dates)
+        ):
+            raise ValueError("Invalid issue search grant")
+
+
+type ApproveSearch = Callable[[Issue], Awaitable[PublicSearchPlan | None]]
+
+
+async def _discover(
+    packet: Packet,
+    issue: Issue,
+    admitted: frozenset[str],
+    refresh: Callable[[], Awaitable[None]],
+    approve: ApproveSearch | None,
+    decisions: Search | None,
+    norms: Norms | None,
+) -> tuple[tuple[SearchTrace, ...], bool, tuple[date, ...]]:
+    """Never use model prose as a fallback query. Recheck clearance on every page."""
+    terms = packet.public_queries.get(issue.key, ())
+    days = packet.legal_dates.get(issue.key, ())
+    authorize = refresh
+    if not terms and approve is not None:
+        await refresh()
+        plan = await approve(issue)
+        await refresh()
+        if plan is not None:
+            plan.verify(issue)
+            terms, days = plan.terms, plan.dates
+
+            async def renew() -> None:
+                await refresh()
+                if await approve(issue) != plan:
+                    raise PermissionError("Changed issue search grant")
+                await refresh()
+
+            authorize = renew
+    audit = await collect(
+        issue.key,
+        terms,
+        packet.cutoff.date(),
+        days,
+        packet.pages_per_search,
+        admitted,
+        authorize,
+        decisions,
+        norms,
+    )
+    complete = bool(
+        terms
+        and days
+        and decisions
+        and norms
+        and all(row.status in ("reviewed", "empty") for row in audit)
+    )
+    return audit, complete, days
+
+
+class ResearchArchive(Record):
+    """Private, pre-draft snapshot. Each aligned report retains its task and issue."""
+
+    scope: Digest = Field(repr=False)
+    trace: tuple[tuple[str, str, str], ...] = Field(repr=False)
+    issue_keys: tuple[str | None, ...] = Field(repr=False)
+    reports: tuple[Findings, ...] = Field(repr=False)
+    questions: tuple[tuple[str, str], ...] = Field(repr=False)
+    searches: tuple[SearchTrace, ...] = Field(repr=False)
+    unresolved: tuple[str, ...] = Field(repr=False)
+
+
 @dataclass(frozen=True, slots=True, repr=False)
 class ApplicationReview:
     """Diagnostic output only. Owner validation and record_draft remain mandatory."""
@@ -135,6 +231,8 @@ async def prepare_application(
     *,
     search_decisions: Search | None = None,
     search_norms: Norms | None = None,
+    approve_search: ApproveSearch | None = None,
+    record_research: Callable[[ResearchArchive], Awaitable[None]] | None = None,
 ) -> ApplicationReview:
     """Require a fresh grant even for retries, report reuse and final release."""
     packet = await authorize()
@@ -171,6 +269,7 @@ async def prepare_application(
     )
     trace: list[tuple[str, str, str]] = []
     reports: list[Findings] = []
+    issue_keys: list[str | None] = []
     unresolved: list[str] = []
 
     searches: list[SearchTrace] = []
@@ -227,29 +326,28 @@ async def prepare_application(
                 focus = " Question isolée " + json.dumps(
                     {key: agenda[key]}, ensure_ascii=False
                 )
-                terms = packet.public_queries.get(key, ())
-                days = packet.legal_dates.get(key, ())
-                audit = await collect(
-                    key,
-                    terms,
-                    packet.cutoff.date(),
-                    days,
-                    packet.pages_per_search,
+                issue = Issue(
+                    scope=packet.scope,
+                    cutoff=packet.cutoff,
+                    key=key,
+                    text=agenda[key],
+                )
+                audit, complete, days = await _discover(
+                    packet,
+                    issue,
                     admitted,
                     refresh,
+                    approve_search,
                     search_decisions,
                     search_norms,
                 )
-                searches.extend(audit)
-                if (
-                    not terms
-                    or not search_decisions
-                    or not days
-                    or not search_norms
-                    or any(
-                        row.status not in ("reviewed", "empty") for row in audit
+                if days:
+                    focus += (
+                        " Dates de recherche à confronter à la règle applicable, distinctes de la limite documentaire : "
+                        + json.dumps([d.isoformat() for d in days])
                     )
-                ):
+                searches.extend(audit)
+                if not complete:
                     unresolved.append("discovery." + key)
                 focus += (
                     " Recherche par search_norms et search_decisions sur termes publics uniquement, CE, CAA, TA. Consulte les motifs et vérifie les passages officiels. "
@@ -306,6 +404,19 @@ async def prepare_application(
                     unresolved.append("normes." + key)
             trace.append((role, result.id, result.report_id))
             reports.append(report)
+            issue_keys.append(key or None)
+    if record_research is not None:
+        await refresh()
+        archive = ResearchArchive(
+            scope=packet.scope,
+            trace=tuple(trace),
+            issue_keys=tuple(issue_keys),
+            reports=tuple(reports),
+            questions=tuple(agenda.items()),
+            searches=tuple(searches),
+            unresolved=tuple(unresolved),
+        )
+        await record_research(archive.model_copy(deep=True))
     result, submission = await run_json(
         graph,
         Submission,

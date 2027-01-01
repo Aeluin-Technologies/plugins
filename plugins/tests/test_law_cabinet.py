@@ -345,6 +345,14 @@ class Cabinet(unittest.IsolatedAsyncioTestCase):
     async def test_initiating_application_requires_each_specialist(
         self,
     ) -> None:
+        await self._exercise_petition(discover=False)
+
+    async def test_investigate_new_questions_and_persist_before_drafting(
+        self,
+    ) -> None:
+        await self._exercise_petition(discover=True)
+
+    async def _exercise_petition(self, *, discover: bool) -> None:
         from datetime import UTC, date, datetime
 
         from galadril_plugins.contentieux_administratif.litigation.computation import (
@@ -491,6 +499,153 @@ class Cabinet(unittest.IsolatedAsyncioTestCase):
                 "next_cursor": None if query.cursor else "next",
             }
 
+        async def authorized() -> Packet:
+            return packet
+
+        if discover:
+            from galadril_plugins.contentieux_administratif.litigation.petition import (
+                Issue,
+                PublicSearchPlan,
+                ResearchArchive,
+            )
+            from galadril_plugins.contentieux_administratif.research.legal import (
+                NormSearch,
+            )
+
+            dynamic = Graph()
+            archives: list[ResearchArchive] = []
+            terms: list[tuple[str, date | None]] = []
+
+            async def norms(request: NormSearch) -> dict[str, JsonValue]:
+                terms.append((request.query, request.as_of))
+                return {"hits": []}
+
+            async def approve(issue: Issue) -> PublicSearchPlan:
+                self.assertEqual(issue.scope, packet.scope)
+                self.assertNotIn(issue.text, repr(issue))
+                return PublicSearchPlan(
+                    binding=issue.binding,
+                    terms=(
+                        "contrôle public"
+                        if issue.key == "substance"
+                        else "recevabilité",
+                    ),
+                    dates=(
+                        date(2022, 1, 1)
+                        if issue.key == "substance"
+                        else date(2023, 1, 1),
+                    ),
+                )
+
+            async def save(archive: ResearchArchive) -> None:
+                self.assertNotIn("redaction", [s.role for s in dynamic.specs])
+                self.assertNotIn("Constat de test", repr(archive))
+                archives.append(archive)
+
+            queries.clear()
+            dynamic_review = await Workflow.prepare_application(
+                dynamic,
+                authorized,
+                search_decisions=lookup,
+                search_norms=norms,
+                approve_search=approve,
+                record_research=save,
+            )
+            self.assertEqual(
+                terms,
+                [
+                    ("contrôle public", date(2022, 1, 1)),
+                    ("recevabilité", date(2023, 1, 1)),
+                ],
+            )
+            self.assertEqual(len(queries), 36)
+            self.assertEqual(
+                {q.query for q in queries}, {"contrôle public", "recevabilité"}
+            )
+            tasks = [
+                task.prompt for task in dynamic.specs if task.role == "question"
+            ]
+            self.assertIn("2022-01-01", tasks[0])
+            self.assertNotIn("2022-01-01", tasks[1])
+            self.assertTrue(
+                all("contrôle public" not in text for text in tasks)
+            )
+            self.assertEqual(len(archives), 1)
+            archive = archives[0]
+            self.assertEqual(
+                ResearchArchive.model_validate_json(archive.model_dump_json()),
+                archive,
+            )
+            self.assertEqual(archive.trace, dynamic_review.trace[:-1])
+            self.assertEqual(archive.reports, dynamic_review.reports)
+            self.assertEqual(archive.questions, dynamic_review.questions)
+            self.assertEqual(archive.searches, dynamic_review.searches)
+            self.assertEqual(
+                [q for q in archive.issue_keys if q], ["substance", "risk"]
+            )
+            self.assertEqual(
+                len(set(t[1] for t in archive.trace)), len(archive.reports)
+            )
+            self.assertNotIn("HIDDEN MATERIAL", archive.model_dump_json())
+
+            async def decline(_: Issue) -> None:
+                return None
+
+            queries.clear()
+            incomplete = await Workflow.prepare_application(
+                Graph(),
+                authorized,
+                search_decisions=lookup,
+                approve_search=decline,
+            )
+            self.assertIn("discovery.substance", incomplete.unresolved)
+            self.assertFalse(queries)
+
+            async def revoked_grant(issue: Issue) -> PublicSearchPlan | None:
+                return None if queries else await approve(issue)
+
+            with self.assertRaises(PermissionError):
+                await Workflow.prepare_application(
+                    Graph(),
+                    authorized,
+                    search_decisions=lookup,
+                    approve_search=revoked_grant,
+                )
+            self.assertEqual(len(queries), 1)
+            queries.clear()
+
+            async def mismatched(issue: Issue) -> PublicSearchPlan:
+                return (await approve(issue)).model_copy(
+                    update={"binding": "b" * 64}
+                )
+
+            async def future(issue: Issue) -> PublicSearchPlan:
+                return (await approve(issue)).model_copy(
+                    update={"dates": (date(2023, 1, 2),)}
+                )
+
+            for reject in (mismatched, future):
+                with self.assertRaises(ValueError):
+                    await Workflow.prepare_application(
+                        Graph(),
+                        authorized,
+                        search_decisions=lookup,
+                        approve_search=reject,
+                    )
+            self.assertFalse(queries)
+
+            async def failed(_: ResearchArchive) -> None:
+                raise OSError("storage unavailable")
+
+            interrupted = Graph()
+            with self.assertRaises(OSError):
+                await Workflow.prepare_application(
+                    interrupted, authorized, record_research=failed
+                )
+            self.assertEqual(interrupted.specs[-1].role, "synthese")
+
+            return
+
         planned = packet.model_copy(
             update={
                 "questions": {
@@ -551,9 +706,6 @@ class Cabinet(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(queries), 1)
 
         graph = Graph()
-
-        async def authorized() -> Packet:
-            return packet
 
         result = await Workflow.prepare_application(graph, authorized)
         self.assertEqual(
