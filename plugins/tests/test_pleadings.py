@@ -864,6 +864,79 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("a" * 32, json.dumps(note))
         self.assertNotIn("Secret title", json.dumps(note))
         self.assertNotIn("merits", json.dumps(note))
+
+        class Meter:
+            def __init__(self, source: Records) -> None:
+                self.source = source
+                self.reads: list[str] = []
+
+            async def get(self, identifier: str, /) -> Instance:
+                self.reads.append(identifier)
+                return await self.source.get(identifier)
+
+        meter = Meter(self.store)
+        first, second, third, fourth = graph.questions
+        shared = first.participants[-1]
+        pair = replace(
+            graph,
+            questions=(
+                first,
+                replace(second, participants=(*second.participants, shared)),
+                third,
+                fourth,
+            ),
+        )
+        expected = {"q1": note, "q2": await graph.recall(self.store, "q2")}
+        for keys in permutations(expected):
+            meter.reads.clear()
+            reports = await pair.recall_many(meter, keys)
+            self.assertEqual(reports, tuple(expected[key] for key in keys))
+            self.assertEqual(meter.reads.count(shared.instance_id), 1)
+            self.assertEqual(
+                set(meter.reads),
+                {
+                    row.instance_id
+                    for row in (
+                        *graph.anchors,
+                        *first.participants,
+                        *second.participants,
+                    )
+                },
+            )
+
+        class ChangedDuringRead(Meter):
+            async def get(self, identifier: str, /) -> Instance:
+                if identifier == shared.instance_id:
+                    self.source.rows[case.instance_id] = case.model_copy(
+                        update={"revision": 2}
+                    )
+                return await super().get(identifier)
+
+        with self.assertRaises(ValueError):
+            await pair.recall_many(ChangedDuringRead(self.store), ("q1", "q2"))
+        self.store.rows[case.instance_id] = case
+        for invalid in ((), ("q1", "q1"), ("q1", "unknown")):
+            with self.assertRaises(ValueError):
+                await pair.recall_many(meter, invalid)
+        conflicting = replace(
+            pair,
+            questions=(
+                first,
+                replace(
+                    second,
+                    participants=(
+                        *second.participants,
+                        shared.model_copy(update={"revision": 2}),
+                    ),
+                ),
+            ),
+        )
+        with self.assertRaises(ValueError):
+            await conflicting.recall_many(meter, ("q1", "q2"))
+        self.store.revoked.add("b" * 32)
+        with self.assertRaises(PermissionError):
+            await pair.recall_many(meter, ("q1", "q2"))
+        self.store.revoked.clear()
         with self.assertRaises(ValueError):
             await graph.recall(self.store, "absent")
         self.store.revoked.add("b" * 32)

@@ -66,23 +66,61 @@ class WorkingRecord:
         self, store: ReadingPort, key: str
     ) -> dict[str, JsonValue]:
         """Resolve exactly one finding without copying actor, tenant or private record fields."""
-        for question in self.questions:
-            if key == question.key:
-                await self._validate(store, question.participants)
-                issue = Issue.model_validate_json(question.payload)
-                return {
-                    "question": question.key,
-                    "topic": issue.topic,
-                    "on": issue.on.isoformat(),
-                    "rule": issue.rule,
-                    "conditions": issue.conditions,
-                    "support": [*issue.support, *issue.both],
-                    "against": [*issue.against, *issue.both],
-                    "objection": issue.objection,
-                    "gap": issue.gap,
-                    "authorities": list(issue.authorities),
-                }
-        raise ValueError("Unknown question")
+        (finding,) = await self.recall_many(store, (key,))
+        return finding
+
+    async def recall_many(
+        self, store: ReadingPort, keys: tuple[str, ...]
+    ) -> tuple[dict[str, JsonValue], ...]:
+        """Resolve one ordered projection from the union of selected GOL pins.
+
+        Resolve shared authorities once inside the call. A new request always
+        reauthorizes its case and participants. No partial result is returned
+        on denial, conflicting revisions or a changed cabinet.
+        """
+        questions = {q.key: q for q in self.questions}
+        if (
+            not keys
+            or len(keys) > len(questions)
+            or len(questions) != len(self.questions)
+            or len(set(keys)) != len(keys)
+            or not questions.keys() >= set(keys)
+        ):
+            raise ValueError("Unknown or ambiguous question")
+        selected = tuple(questions[key] for key in keys)
+        records = {row.instance_id: row for row in self.records}
+        if len(records) != len(self.records):
+            raise ValueError("Ambiguous research record")
+        pins: dict[str, Instance] = {}
+        for question in selected:
+            if not question.participants:
+                raise ValueError("Missing research participants")
+            for row in question.participants:
+                if records.get(row.instance_id) != row:
+                    raise ValueError("Unbound research participant")
+                pins[row.instance_id] = row
+        await self._validate(store, tuple(pins.values()))
+        if len(selected) > 1:
+            await self._validate(store, ())
+        return tuple(self._finding(q) for q in selected)
+
+    @staticmethod
+    def _finding(question: QuestionSnapshot) -> dict[str, JsonValue]:
+        issue = Issue.model_validate_json(question.payload)
+        if issue.topic != question.topic:
+            raise ValueError("Changed research topic")
+        return {
+            "question": question.key,
+            "topic": issue.topic,
+            "on": issue.on.isoformat(),
+            "rule": issue.rule,
+            "conditions": issue.conditions,
+            "support": [*issue.support, *issue.both],
+            "against": [*issue.against, *issue.both],
+            "objection": issue.objection,
+            "gap": issue.gap,
+            "authorities": list(issue.authorities),
+        }
 
     async def recheck(self, store: ReadingPort) -> None:
         """Recheck each participant under the active principal before reuse."""
