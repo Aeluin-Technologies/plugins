@@ -346,3 +346,9 @@ liste fermée de références, construit les liens officiels et conserve les
 renvois aux pièces en texte simple. Le champ historique references reste
 réservé au contrôle interne. Le relecteur vérifie review_issues avant le
 visa, notamment les adresses manquantes et la correspondance des pièces.
+
+### Identité et présentation des écritures
+
+Dans les paramètres de l’extension, ouvrir « Identité et présentation des écritures » et sélectionner l’affaire personnelle. Enregistrer le nom complet ou la dénomination de la partie représentée et son domicile ou son siège dans les deux champs du coffre. Une personne morale et son représentant sont distincts. La nature, le rôle et la représentation restent contrôlés par Party, Participation et Appearance. Le profil de compte ne remplace jamais la partie d’une affaire. Ne jamais reporter ces valeurs dans le chat.
+
+La numérotation est désactivée par défaut. Pour l’activer, enregistrer le réglage de l’affaire et joindre le reçu opaque à `LetterBindings.number_paragraphs` avec les deux reçus d’identité lors de la demande d’écriture. Le client qui omet ce reçu conserve le rendu sans numéros. Le coffre injecte uniquement à la compilation. Les courriers ne sont pas numérotés. Après toute modification, utiliser la nouvelle révision du reçu et prévisualiser le document. Une préférence de mise en page ne modifie ni les données GOL ni les plis déjà communiqués.

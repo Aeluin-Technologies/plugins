@@ -505,10 +505,35 @@
     }{\par\ra@qualifentete}%
   }}
 \newcommand{\ra@mention}[2]{\ifdefempty{#2}{}{\ra@champ{#1}{#2}}}
+% The offline Fourier bundle may omit the small-cap metric. In that case
+% reduce only lowercase runs, preserving initials, acronyms and punctuation.
+\ExplSyntaxOn
+\cs_new_protected:Npn \ra_small_caps:n #1
+  { {\fontsize{8.8}{11}\selectfont\MakeUppercase{#1}} }
+\cs_new_protected:Npn \ra@courtcaption
+  {
+    \tl_set_eq:NN \l_tmpa_tl \ra@juridiction
+    \regex_replace_all:nnN { ([a-zà-öø-ÿœ]+) }
+      { \c{ra_small_caps:n}\cB\{\1\cE\} } \l_tmpa_tl
+    \tl_use:N \l_tmpa_tl
+  }
+\ExplSyntaxOff
+\IfFileExists{futrc8t.tfm}{\renewcommand{\ra@courtcaption}{\scshape\ra@juridiction}}{}
+% The caption always follows the procedural roles, even in a defence.
+% Only explicit short names are printed here. Keep service details below.
+\newcommand{\ra@demandeurcourt}{}
+\newcommand{\ra@defendeurcourt}{}
+\newcommand{\PartiesEntete}[2]{%
+  \gdef\ra@demandeurcourt{#1}\gdef\ra@defendeurcourt{#2}}
 \newcommand{\EnteteContentieux}{%
   \par\noindent\begingroup\raggedright\normalsize\setlength{\parskip}{0pt}%
-  {\normalfont\normalsize\color{IdentificationTexte}\ra@juridiction\par}%
-  \vspace{.15em}{\bfseries\color{TitreTexte}\ra@ligneinstance\par}%
+  \ifdefempty{\ra@demandeurcourt}{\let\ra@demandeurcourt\ra@nom}{}%
+  \ifdefempty{\ra@defendeurcourt}{\let\ra@defendeurcourt\ra@defendeur}{}%
+  {\normalfont\color{IdentificationTexte}\ra@courtcaption\par}%
+  \ifboolexpr{test {\ifdefempty{\ra@demandeurcourt}} or test {\ifdefempty{\ra@defendeurcourt}}}{}{%
+    \vspace{.42em}{\bfseries\color{TitreTexte}\ra@demandeurcourt\par}%
+    {\normalfont\color{IdentificationTexte}c/ \ra@defendeurcourt\par}}%
+  \vspace{.42em}{\normalfont\color{MetaTexte}\ra@ligneinstance\par}%
   \endgroup
   \ifdefstring{\ra@nature}{bordereau}{%
     \ifdefempty{\ra@soustitre}{}{\ra@soustitre\par}}{\ra@cartouchetitre}%
@@ -616,13 +641,13 @@
 \newcommand{\NePasNumeroterParagraphes}{\ParagraphesNumerotesfalse}
 \newlength{\LargeurNumeroParagraphe}
 \setlength{\LargeurNumeroParagraphe}{2.45em}
-% Présentation v2.8 : numéros en gras à la taille du corps.
+% Numéros facultatifs en marge pour préserver les lignes du texte.
 % Commande manuelle conservee; aucun compteur ne depend des titres.
 \newcommand{\ParagrapheNumerote}{%
-  \par\addvspace{.12\baselineskip}%
+  \par%
   \ifParagraphesNumerotes
     \stepcounter{ra@ancreparagraphe}\refstepcounter{paragraphecontentieux}%
-    \noindent\textbf{\arabic{paragraphecontentieux}.}\enspace%
+    \noindent\llap{\normalfont\mdseries\color{MetaTexte}\arabic{paragraphecontentieux}.\enspace}%
     \ignorespaces
   \else\noindent\ignorespaces\fi}
 \newcommand{\ReinitialiserParagraphes}{\setcounter{paragraphecontentieux}{0}}

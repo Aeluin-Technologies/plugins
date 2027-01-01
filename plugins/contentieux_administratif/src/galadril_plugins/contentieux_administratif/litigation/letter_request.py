@@ -16,7 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
 
 class LetterBindings(BaseModel):
-    """Pin one installed template and the two case-scoped signatory handles."""
+    """Pin one installed template and case-scoped signatory and presentation handles."""
 
     model_config = ConfigDict(
         extra="forbid", strict=True, frozen=True, hide_input_in_errors=True
@@ -26,6 +26,7 @@ class LetterBindings(BaseModel):
     template_version: str = Field(pattern=r"^[a-f0-9]{64}$")
     party_name: VaultReference = Field(repr=False)
     party_address: VaultReference = Field(repr=False)
+    number_paragraphs: VaultReference | None = Field(default=None, repr=False)
 
 
 async def reviewed_request(
@@ -97,7 +98,14 @@ async def document_request(
                 for slot, handle in (
                     ("party_name", bindings.party_name),
                     ("party_address", bindings.party_address),
+                    (
+                        "number_paragraphs",
+                        bindings.number_paragraphs
+                        if "nature" in variables
+                        else None,
+                    ),
                 )
+                if handle is not None
             ],
             "variables": {key: value for key, value in variables.items()},
         }

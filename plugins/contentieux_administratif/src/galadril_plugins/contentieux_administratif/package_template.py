@@ -85,7 +85,16 @@ def main() -> None:
         "entrypoint": "main.tex",
         "assets": assets_for_filing,
         "variables": {
-            key: {"kind": "text", "required": key != "brief_number"}
+            key: {
+                "kind": "text",
+                "required": key
+                not in {
+                    "brief_number",
+                    "coparty_names",
+                    "opponent_names",
+                    "vault_number_paragraphs",
+                },
+            }
             for key in (
                 "vault_party_name",
                 "vault_party_address",
@@ -99,6 +108,9 @@ def main() -> None:
                 "quality",
                 "address_intro",
                 "coparties",
+                "coparty_names",
+                "opponent_names",
+                "vault_number_paragraphs",
                 "opponents",
                 "contested",
                 "subject",

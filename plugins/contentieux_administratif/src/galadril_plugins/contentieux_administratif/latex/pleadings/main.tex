@@ -25,6 +25,11 @@
     \DefinirDefendeur{<<galadril:opponents>>}{}{}{}}
 \else
 \NatureActe{<<galadril:nature>>}
+\newcommand{\NomsDuSignataire}{<<galadril:vault_party_name>>\ifblank{<<galadril:coparty_names>>}{}{ et <<galadril:coparty_names>>}}
+\ifblank{<<galadril:opponent_names>>}{}{%
+  \ifstrequal{<<galadril:position>>}{defendeur}
+    {\PartiesEntete{<<galadril:opponent_names>>}{\NomsDuSignataire}}
+    {\PartiesEntete{\NomsDuSignataire}{<<galadril:opponent_names>>}}}
 \ifblank{<<galadril:brief>>}{}{\TypeMemoire{<<galadril:brief>>}}
 \ifblank{<<galadril:brief_number>>}{}{\NumeroMemoire{<<galadril:brief_number>>}}
 \ifstrequal{<<galadril:nature>>}{requete}{%

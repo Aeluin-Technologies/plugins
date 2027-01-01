@@ -183,6 +183,7 @@ async def parties(
         ("opponents", claimants if defendant else defendants),
     ):
         descriptions: list[str] = []
+        names: list[str] = []
         for party in members:
             appearance = appearances_by_party[party.instance_id]
             value = text(party, "party_kind", optional=True)
@@ -228,18 +229,14 @@ async def parties(
                 details["quality"] = quality
                 details["address_intro"] = intro
             else:
-                descriptions.append(
-                    ", ".join(
-                        filter(
-                            None,
-                            (
-                                text(party, "name", optional=True)
-                                or "Identité à confirmer",
-                                quality,
-                            ),
-                        )
-                    )
+                name = (
+                    text(party, "name", optional=True) or "Identité à confirmer"
                 )
+                names.append(name)
+                descriptions.append(", ".join(filter(None, (name, quality))))
+        details[
+            "opponent_names" if side == "opponents" else "coparty_names"
+        ] = " et ".join(names)
         details[side] = ". ".join(descriptions)
     return details
 

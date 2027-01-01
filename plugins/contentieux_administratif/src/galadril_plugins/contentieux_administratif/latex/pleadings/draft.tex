@@ -8,7 +8,7 @@
 }{<<galadril:relief>>\par}
 \FormuleCourrier
 \else
-\NumeroterParagraphes
+\ifstrequal{<<galadril:vault_number_paragraphs>>}{true}{\NumeroterParagraphes}{\NePasNumeroterParagraphes}
 \ifblank{<<galadril:facts>>}{}{%
   \Faits
   \ChronologieGOL{<<galadril:facts>>}

@@ -182,8 +182,30 @@ class Packages(unittest.TestCase):
             <= set(context.relations)
         )
         symbols = {name.lower() for name in context.roots + context.relations}
+        profiles = [
+            entry for entry in descriptor.entries if entry.kind == "settings"
+        ]
+        self.assertEqual(len(profiles), 1)
+        profile = profiles[0]
+        self.assertEqual(profile.id, "document_profile")
+        self.assertIsNone(profile.action)
+        self.assertEqual(profile.target, "case")
+        self.assertIn(profile.target, symbols)
+        self.assertEqual(
+            {field.id for field in profile.fields},
+            {slot.slot for slot in context.vault},
+        )
+        self.assertEqual(
+            [
+                (field.id, field.default)
+                for field in profile.fields
+                if field.type == "boolean"
+            ],
+            [("number_paragraphs", False)],
+        )
         for entry in descriptor.entries:
-            self.assertIn(entry.id, symbols)
+            if entry.kind != "settings":
+                self.assertIn(entry.id, symbols)
         for slot in context.vault:
             self.assertIn("document_inject", slot.purposes)
             self.assertNotIn("model", slot.purposes)

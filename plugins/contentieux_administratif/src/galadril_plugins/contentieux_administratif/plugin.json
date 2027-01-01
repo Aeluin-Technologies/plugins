@@ -1227,6 +1227,35 @@
           "route": "/extensions/contentieux_administratif/redaction",
           "description": "Conservez le texte pseudonymisé et le numéro de version de cette écriture.",
           "icon": "document"
+        },
+        {
+          "id": "document_profile",
+          "kind": "settings",
+          "title": "Identité et présentation des écritures",
+          "route": "/settings/document_profile",
+          "icon": "settings",
+          "description": "Choisissez l’affaire et la partie que vous représentez. Les valeurs sont conservées dans votre coffre pour cette affaire. La qualité et la représentation relèvent des comparutions.",
+          "target": "case",
+          "fields": [
+            {
+              "id": "party_name",
+              "label": "Nom complet ou dénomination de la partie représentée",
+              "type": "text",
+              "required": true
+            },
+            {
+              "id": "party_address",
+              "label": "Domicile, siège social ou siège administratif",
+              "type": "text",
+              "required": true
+            },
+            {
+              "id": "number_paragraphs",
+              "label": "Numéroter les paragraphes des faits et de la discussion",
+              "type": "boolean",
+              "default": false
+            }
+          ]
         }
       ],
       "business_context": {
@@ -1294,6 +1323,19 @@
           },
           {
             "slot": "party_address",
+            "kind": "private",
+            "purposes": [
+              "create",
+              "update",
+              "rotate",
+              "document_inject",
+              "revoke",
+              "delete"
+            ],
+            "retention_days": 365
+          },
+          {
+            "slot": "number_paragraphs",
             "kind": "private",
             "purposes": [
               "create",

@@ -24,7 +24,7 @@ class PackagedTemplatesTest(unittest.TestCase):
             / "latex"
         )
         self.assertIn(
-            r"\NumeroterParagraphes",
+            r"\ifstrequal{<<galadril:vault_number_paragraphs>>}{true}{\NumeroterParagraphes}",
             (source / "pleadings/draft.tex").read_text(),
         )
         self.assertIn(

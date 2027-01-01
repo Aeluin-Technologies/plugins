@@ -18,9 +18,9 @@ Localise l’argument adverse par mémoire et page. Réponds à la prémisse dé
 
 ## Démonstration
 
-Annonce le résultat demandé et sa raison décisive. Traite les questions préalables, puis ordonne les moyens par chef de conclusions. Titre chaque moyen par l’enjeu. Sépare par une ligne vide les étapes du raisonnement, sans canevas imposé ni numérotation manuelle. Explique la règle et ses limites, qualifie les faits. Limite toute concession au point établi, distingue ce qu’il ne démontre pas et tire-en la conséquence dans les limites de l’office du juge.
+Ordonne les moyens par chef de conclusions après les questions préalables. Titre chaque grief par son enjeu. Dégage du texte et des motifs vérifiés la condition qui commande l’issue, sa limite et son effet. Confronte à cette condition le fait précis que la pièce établit. Explicite la distinction décisive, puis déduis ce qu’elle change pour la demande. Face à une objection sérieuse, limite la concession au point établi et éprouve le résultat sous cette hypothèse.
 
-Place le texte applicable et les motifs vérifiés de principe ou topiques au soutien de la proposition précise. Exemple si la pièce le confirme. « L’avis établit la date d’expédition. Il ne prouve pas celle de la remise. » Précise laquelle commande le délai et pourquoi. Instruis la date manquante.
+Change de paragraphe quand le raisonnement progresse, par une ligne vide, sans numérotation manuelle ni rubriques rituelles. Exemple à adapter si le délai court de la remise. « Le registre atteste l’expédition. Aucun émargement n’établit la remise. La date d’envoi ne permet donc pas de fixer le point de départ du délai. »
 
 ## Adapter le plan
 

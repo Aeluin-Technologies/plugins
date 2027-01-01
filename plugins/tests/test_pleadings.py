@@ -1932,6 +1932,8 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
             "Commune, dont le siège est situé 1 rue du Test",
         )
         self.assertIn("demeurant 2 rue du Test", draft.variables["coparties"])
+        self.assertEqual(draft.variables["opponent_names"], "Commune")
+        self.assertEqual(draft.variables["coparty_names"], "Coauteur")
         self.assertEqual(draft.variables["address_intro"], "")
 
     async def test_statutory_representation_and_dated_subject(self) -> None:
@@ -2350,8 +2352,31 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
         assert isinstance(variables, dict)
         self.assertEqual(
             set(variables),
-            set(draft.variables) | {"vault_party_name", "vault_party_address"},
+            set(draft.variables)
+            | {
+                "vault_party_name",
+                "vault_party_address",
+                "vault_number_paragraphs",
+            },
         )
+
+        self.assertEqual(
+            variables["vault_number_paragraphs"],
+            {"kind": "text", "required": False},
+        )
+        self.assertNotIn("number_paragraphs", str(doc["bindings"]))
+        option = VaultReference(
+            reference="00000000-0000-4000-8000-000000000003", revision=2
+        )
+        configured = self.bindings.model_copy(
+            update={"number_paragraphs": option}
+        )
+        numbered = await reviewed_pleading(self.store, draft, configured)
+        configured_doc = numbered["document"]
+        assert isinstance(configured_doc, dict)
+        self.assertEqual(configured_doc["variables"], doc["variables"])
+        self.assertNotIn(option.reference, str(draft.variables))
+        self.assertIn(option.reference, str(configured_doc["bindings"]))
 
     async def test_unlinked_exhibit_cannot_enter_the_inventory(self) -> None:
         item = self.store.rows[uid(10)]
