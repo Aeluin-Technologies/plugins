@@ -270,6 +270,9 @@ class TimeTest(unittest.TestCase):
     def test_transition_requires_reviewed_support_on_the_same_proposition(
         self,
     ) -> None:
+        from galadril_plugins.contentieux_administratif.litigation.petition import (
+            Packet,
+        )
         from galadril_plugins.contentieux_administratif.research.temporal import (
             Basis,
             Reading,
@@ -337,13 +340,33 @@ class TimeTest(unittest.TestCase):
         )
         preserved = record("LEGIARTI000000000123", "d" * 64, rule)
         support = record("LEGIARTI000000000124", "e" * 64)
+
+        def packet(receipts: tuple[TemporalReceipt, ...]) -> Packet:
+            return Packet(
+                scope=preserved.reading.scope,
+                cutoff=cutoff,
+                mandate="Review the applicable version.",
+                parties=("client", "authority"),
+                acts=("decision",),
+                evidence=(),
+                route="rep",
+                receipts=receipts,
+            )
+
         for group in (
             (preserved,),
+            (support, support),
             (preserved, record("LEGIARTI000000000124", "c" * 64)),
             (preserved, record("LEGIARTI000000000124", "e" * 64, question=2)),
         ):
             with self.assertRaises(ValueError):
                 TemporalReceipt.package(group, cutoff.date())
+            with self.assertRaises(ValueError):
+                packet(group).verify()
+        self.assertEqual(
+            packet((preserved, support)).verify(),
+            frozenset({"LEGIARTI000000000123", "LEGIARTI000000000124"}),
+        )
         self.assertEqual(
             len(TemporalReceipt.package((preserved, support), cutoff.date())), 2
         )

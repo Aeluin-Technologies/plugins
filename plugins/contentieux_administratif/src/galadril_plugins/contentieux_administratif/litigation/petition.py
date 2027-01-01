@@ -86,16 +86,14 @@ class Packet(Record):
             )
         ):
             raise ValueError("Invalid host-approved research scope")
-        for proof in self.receipts:
-            if (
-                proof.reading.scope != self.scope
-                or proof.reading.cutoff.isoformat() != self.cutoff.isoformat()
-            ):
-                raise ValueError("Unbound legal source")
-            proof.verify(proof.reading.source.version, self.cutoff.date())
-        return frozenset(
-            r.reading.source.version.identifier for r in self.receipts
-        )
+        reviews = TemporalReceipt.package(self.receipts, self.cutoff.date())
+        if any(
+            proof.reading.scope != self.scope
+            or proof.reading.cutoff.isoformat() != self.cutoff.isoformat()
+            for proof in reviews.values()
+        ):
+            raise ValueError("Unbound legal source")
+        return frozenset(reviews)
 
 
 class Findings(Record):
