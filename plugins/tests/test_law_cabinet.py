@@ -452,6 +452,7 @@ class Cabinet(unittest.IsolatedAsyncioTestCase):
                 paragraphs=tuple(
                     AdviceParagraph(
                         topic=k,
+                        action="client" if k == "actions" else None,
                         points=("risk",),
                         text=strategy.reason
                         if k == "strategy"
@@ -516,6 +517,89 @@ class Cabinet(unittest.IsolatedAsyncioTestCase):
 
         async def authorized() -> Packet:
             return packet
+
+        before = Graph()
+        with self.assertRaisesRegex(ValueError, "party register"):
+            await Workflow.prepare_application(before, authorized)
+        self.assertFalse(before.specs)
+        from galadril_plugins.contentieux_administratif.litigation.identification import (
+            AppearanceCheck,
+            PartyRegister,
+            fingerprint,
+        )
+
+        owner = AppearanceCheck(
+            party="client",
+            side="claimant",
+            nature="private",
+            representation_checked=True,
+            source="vault",
+            receipt="b" * 64,
+            available_at=packet.cutoff,
+            name_hash=fingerprint("Association"),
+            address_kind="registered",
+            address_hash=fingerprint("1 rue Nord"),
+            confirmed=True,
+        )
+        respondent = AppearanceCheck(
+            party="administration",
+            side="respondent",
+            nature="public",
+            representation_checked=True,
+            source="directory",
+            receipt="c" * 64,
+            available_at=packet.cutoff,
+            name_hash=fingerprint("Commune"),
+            address_kind="administrative",
+            address_hash=fingerprint("2 rue Sud"),
+            confirmed=True,
+        )
+        register = PartyRegister(
+            scope=packet.scope,
+            mandate_receipt="d" * 64,
+            members=(owner, respondent),
+        )
+        packet = packet.model_copy(update={"party_register": register})
+        rows = (
+            ("client", "claimant", "Association", "1 rue Nord"),
+            ("administration", "respondent", "Commune", "2 rue Sud"),
+        )
+        register.check_projection(rows)
+        for broken in (
+            rows[:-1],
+            rows[::-1],
+            (rows[0], (*rows[1][:3], "1 rue Nord")),
+            (rows[0], (*rows[1][:3], "")),
+        ):
+            with self.assertRaises(ValueError):
+                register.check_projection(broken)
+        extra = owner.model_copy(update={"party": "second"})
+        with self.assertRaisesRegex(ValueError, "party register"):
+            register.model_copy(
+                update={"members": (owner, extra, respondent)}
+            ).verify(packet.scope, packet.parties, packet.cutoff)
+        for delta in (
+            {"source": "closed"},
+            {"address_kind": "correspondence"},
+            {"address_hash": None},
+            {"confirmed": False},
+            {"available_at": None},
+            {"representation_checked": False},
+        ):
+            incomplete_register = register.model_copy(
+                update={"members": (owner, respondent.model_copy(update=delta))}
+            )
+
+            async def missing(
+                current: PartyRegister = incomplete_register,
+            ) -> Packet:
+                return packet.model_copy(update={"party_register": current})
+
+            with self.assertRaisesRegex(
+                ValueError, "Incomplete party identification"
+            ):
+                await Workflow.prepare_application(before, missing)
+        self.assertFalse(before.specs)
 
         if discover:
             from galadril_plugins.contentieux_administratif.litigation.petition import (
@@ -759,6 +843,25 @@ class Cabinet(unittest.IsolatedAsyncioTestCase):
                 instruction_target="Plans",
             )
 
+        serious = answer.review.assessments[1].model_copy(
+            update={"strength": "serious", "instruction_target": "plans"}
+        )
+
+        def reassess(point: Assessment) -> Submission:
+            return answer.model_copy(
+                update={
+                    "review": answer.review.model_copy(
+                        update={
+                            "assessments": (answer.review.assessments[0], point)
+                        }
+                    )
+                }
+            )
+
+        with self.assertRaisesRegex(ValueError, "inquiry"):
+            reassess(serious).reconcile_questions(
+                frozenset({"risk", "substance"}), packet.acts
+            )
         self.assertIn("jurisprudence.risk", result.unresolved)
         self.assertNotIn("Incidence interne", repr(result))
         graph = Graph()

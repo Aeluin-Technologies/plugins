@@ -56,6 +56,93 @@ def _plain(value: str) -> str:
     return " ".join(value.casefold().split())
 
 
+class Reasoning(Record):
+    """Separate the major premise from its evidence. Ordinals can share a paragraph."""
+
+    applicability: Literal[
+        "verified",
+        "strongly_supported",
+        "plausible_uncertain",
+        "seriously_contested",
+        "inapplicable",
+        "authenticity_unverified",
+    ]
+    evidence: Literal["established", "partial", "disputed", "missing"]
+    operative: Literal["yes", "no", "conditional"]
+    merits: Literal["supported", "reserved", "rejected"]
+    qualification: str = Field(min_length=1, repr=False)
+    incidence: str = Field(min_length=1, repr=False)
+    rule: int | None = Field(default=None, ge=1)
+    facts: int | None = Field(default=None, ge=1)
+    proof: int | None = Field(default=None, ge=1)
+    effect: int | None = Field(default=None, ge=1)
+
+    def verify(
+        self, ground: Ground, required: frozenset[str], strength: str | None
+    ) -> None:
+        if (
+            not self.qualification.strip()
+            or not self.incidence.strip()
+            or self.applicability
+            in {
+                "inapplicable",
+                "authenticity_unverified",
+                "seriously_contested",
+            }
+            or self.operative == "no"
+            or self.merits == "rejected"
+        ):
+            raise ValueError("Unusable legal premise")
+        if strength == "established" and (
+            self.evidence != "established"
+            or self.merits != "supported"
+            or self.operative != "yes"
+            or self.applicability != "verified"
+        ):
+            raise ValueError("Unsupported certainty")
+        if self.rule is None or any(
+            n is None or n > len(ground.paragraphs)
+            for n in (self.rule, self.facts, self.proof, self.effect)
+        ):
+            raise ValueError("Missing or orphaned reasoning location")
+        if not ground.paragraphs[self.rule - 1].authorities or not required <= {
+            a for p in ground.paragraphs for a in p.authorities
+        }:
+            raise ValueError("Lost legal premise")
+
+
+class Inquiry(Record):
+    """Private disposition, distinct from a request approved for the discussion."""
+
+    holder: str = Field(min_length=1, repr=False)
+    indications: str = Field(min_length=1, repr=False)
+    incidence: str = Field(min_length=1, repr=False)
+    choice: Literal["obtain", "reserve", "unnecessary", "request"]
+    reason: str = Field(min_length=1, repr=False)
+    request: Ground | None = None
+
+    @model_validator(mode="after")
+    def documented(self) -> "Inquiry":
+        if not all(
+            v.strip()
+            for v in (
+                self.holder,
+                self.indications,
+                self.incidence,
+                self.reason,
+            )
+        ):
+            raise ValueError("Incomplete inquiry")
+        if (self.choice == "request") != (self.request is not None):
+            raise ValueError("Missing or unexpected judicial request")
+        if self.request and (
+            self.request.new
+            or not any(p.authorities for p in self.request.paragraphs)
+        ):
+            raise ValueError("Unfounded judicial request")
+        return self
+
+
 class Assessment(Record):
     """One reasoned choice. A risk without public purpose stays in the audit."""
 
@@ -67,6 +154,8 @@ class Assessment(Record):
         Literal["unfounded", "insufficient", "serious", "established"] | None
     ) = None
     instruction_target: str = Field(default="", repr=False)
+    inquiry: Inquiry | None = Field(default=None, repr=False)
+    reasoning: Reasoning | None = Field(default=None, repr=False)
     revision: int | None = Field(default=None, ge=1)
     ground: Ground | None = None
     objection: Objection | None = None
@@ -76,6 +165,18 @@ class Assessment(Record):
 
     @model_validator(mode="after")
     def consistent(self) -> "Assessment":
+        if self.inquiry and (
+            not self.instruction_target.strip()
+            or (
+                self.inquiry.request
+                and (
+                    not self.ground
+                    or self.use != "support"
+                    or self.strength != "serious"
+                )
+            )
+        ):
+            raise ValueError("Unbound inquiry")
         if self.strength is not None:
             serious = self.strength in ("serious", "established")
             if serious != (self.ground is not None):
@@ -137,12 +238,18 @@ class AdviceParagraph(Record):
     """Agent-authored prose with private pointers to the assessed issues."""
 
     topic: AdviceTopic | None = None
+    action: Literal["done", "cabinet", "client", "court"] | None = Field(
+        default=None,
+        description="For actions distinguish completed checks, immediate office research, client-only steps and proposed court requests.",
+    )
     points: tuple[Key, ...] = Field(min_length=1, max_length=64)
     text: str = Field(repr=False)
 
     @model_validator(mode="after")
     def validate_text(self) -> "AdviceParagraph":
         literal(self.text)
+        if self.action and self.topic != "actions":
+            raise ValueError("Unexpected action category")
         if len(set(self.points)) != len(self.points):
             raise ValueError("Repeated advice reference")
         return self
@@ -163,10 +270,20 @@ class Advice(Record):
             return "\n\n".join(p.text for p in self.paragraphs)
         if any(p.topic is None for p in self.paragraphs):
             raise ValueError("Mixed consultation layouts")
+        labels = {
+            "done": "Vérifications effectuées",
+            "cabinet": "À faire par le cabinet",
+            "client": "À demander au client",
+            "court": "Démarches juridictionnelles proposées",
+        }
+
+        def line(p: AdviceParagraph) -> str:
+            return labels[p.action] + " — " + p.text if p.action else p.text
+
         return "\n\n".join(
             label
             + "\n\n"
-            + "\n\n".join(p.text for p in self.paragraphs if p.topic == key)
+            + "\n\n".join(line(p) for p in self.paragraphs if p.topic == key)
             for key, label in TOPICS.items()
             if any(p.topic == key for p in self.paragraphs)
         )
@@ -209,6 +326,38 @@ class SelectionReview(Record):
     assessments: tuple[Assessment, ...] = Field(min_length=1)
     narrative: tuple[Narrative, ...] = ()
 
+    def check_reasoning(self, required: dict[str, frozenset[str]]) -> None:
+        """A missing trigger cannot silently delete the controlling law."""
+        points = {p.key: p for p in self.assessments}
+        if not required.keys() <= points.keys():
+            raise ValueError("Unassigned controlling rule")
+        for point in self.assessments:
+            if point.strength is not None and not point.reasoning:
+                raise ValueError(
+                    "Missing independent legal and evidentiary review"
+                )
+            if point.ground:
+                if not point.reasoning:
+                    raise ValueError("Unexamined public ground")
+                point.reasoning.verify(
+                    point.ground,
+                    required.get(point.key, frozenset()),
+                    point.strength,
+                )
+            elif required.get(point.key):
+                raise ValueError("Controlling rule absent from filing")
+
+    def requests(self, approved: frozenset[str]) -> tuple[Ground, ...]:
+        """Require separate owner authority for precisely the proposed inquiries."""
+        selected = {
+            p.key: p.inquiry.request
+            for p in self.assessments
+            if p.inquiry and p.inquiry.request
+        }
+        if approved != selected.keys():
+            raise ValueError("Unapproved or missing evidentiary request")
+        return tuple(selected.values())
+
     def select(
         self,
         prior: tuple[Prior, ...],
@@ -219,6 +368,7 @@ class SelectionReview(Record):
         known_risks: frozenset[str] = frozenset(),
         approved_duties: frozenset[str] = frozenset(),
         approved_support: frozenset[str] = frozenset(),
+        approved_inquiries: frozenset[str] = frozenset(),
     ) -> FilingText:
         """Use fresh owner pins and previously authorized objection page limits.
 
@@ -263,6 +413,7 @@ class SelectionReview(Record):
                 )
             elif point.ground is not None:
                 public.append(point.ground)
+        public.extend(self.requests(approved_inquiries))
         filing = FilingText(narrative=self.narrative, grounds=tuple(public))
         self.check_confidentiality(filing.encode())
         return filing

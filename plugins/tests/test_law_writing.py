@@ -383,6 +383,122 @@ class CompositionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             binder.narrate(line + " Page inconnue [p7:6!].")
 
+    def test_missing_trigger_does_not_remove_law_or_imply_certain_merits(
+        self,
+    ) -> None:
+        from galadril_plugins.law.strategy import Inquiry, Reasoning
+
+        key = "LEGIARTI000000000001"
+        rule = Passage(
+            text="Selon l’article [i1], la condition reste à apprécier.",
+            authorities=(key,),
+        )
+        reasoning = Reasoning(
+            applicability="verified",
+            evidence="missing",
+            operative="conditional",
+            merits="reserved",
+            qualification="Date non démontrée",
+            incidence="Délai non calculable",
+            rule=1,
+            facts=1,
+            proof=1,
+            effect=1,
+        )
+        point = Assessment(
+            key="time",
+            change="initial",
+            use="support",
+            strength="serious",
+            reason="Point à discuter",
+            ground=Ground(heading="Délai", paragraphs=(rule,)),
+            instruction_target="Registre de remise",
+            reasoning=reasoning,
+        )
+        review = SelectionReview(assessments=(point,))
+        review.check_reasoning({"time": frozenset({key})})
+        with self.assertRaises(ValueError):
+            review.check_reasoning(
+                {"time": frozenset({"LEGIARTI000000000002"})}
+            )
+        with self.assertRaises(ValueError):
+            review.model_copy(
+                update={
+                    "assessments": (point.model_copy(update={"ground": None}),)
+                }
+            ).check_reasoning({"time": frozenset({key})})
+        with self.assertRaises(ValueError):
+            review.model_copy(
+                update={
+                    "assessments": (
+                        point.model_copy(update={"strength": "established"}),
+                    )
+                }
+            ).check_reasoning({})
+        request = Ground(
+            heading="Sur la mesure d’instruction", paragraphs=(rule,)
+        )
+        inquiry = Inquiry(
+            holder="Service",
+            indications="Courrier daté",
+            incidence="Date de notification",
+            reason="Seul le service détient le registre",
+            choice="request",
+            request=request,
+        )
+        proposal = SelectionReview(
+            assessments=(point.model_copy(update={"inquiry": inquiry}),)
+        )
+        with self.assertRaises(ValueError):
+            proposal.select(
+                (), {}, recapitulate=False, approved_support=frozenset({"time"})
+            )
+        projected = proposal.select(
+            (),
+            {},
+            recapitulate=False,
+            approved_support=frozenset({"time"}),
+            approved_inquiries=frozenset({"time"}),
+        )
+        self.assertEqual(projected.grounds[-1], request)
+        self.assertNotIn(inquiry.reason, projected.encode())
+
+    def test_inline_legal_links_suppress_only_the_same_end_references(
+        self,
+    ) -> None:
+        from galadril_plugins.contentieux_administratif.pleadings.prose import (
+            project_paragraph,
+        )
+
+        labels = {
+            "art. R. 10 du CJA": "LEGIARTI000000000001",
+            "art. R. 11 du CJA": "LEGIARTI000000000002",
+            "CE, 1er juin 2000, Exemple": "CETATEXT000000000003",
+        }
+        for text in (
+            "Aux termes de l’article [i1], « exemple » [a1] [a2] [a3].",
+            "Selon [i1] [i2], la condition est remplie [a1] [a2] [a3].",
+            "La décision [i3] éclaire les textes ([a3]) [a1] [a2].",
+        ):
+            passage = Passage(text=text, authorities=tuple(labels.values()))
+            body = FilingText(
+                grounds=(Ground(heading="Exemple", paragraphs=(passage,)),)
+            )
+            self.assertEqual(FilingText.decode(body.encode()), body)
+            rendered = project_paragraph(passage, {}, labels, set(), set())
+            for key in labels.values():
+                self.assertEqual(rendered.count(key), 1)
+            self.assertNotIn("()", rendered)
+            self.assertNotIn(
+                " (||",
+                rendered.split(", ||Q|")[0]
+                .split(" éclaire")[0]
+                .split(", la")[0],
+            )
+        for bad in ("« [i1] »", "Le [i2]", "Selon [i1] et [i1]"):
+            with self.assertRaises(ValueError):
+                Passage(text=bad, authorities=(next(iter(labels.values())),))
+
     def test_scoped_anchors_and_paragraph_boundaries(self) -> None:
         from uuid import UUID
 

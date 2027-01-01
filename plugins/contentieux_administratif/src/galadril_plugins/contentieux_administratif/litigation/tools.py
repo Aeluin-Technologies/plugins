@@ -22,6 +22,7 @@ from pydantic_ai import RunContext
 
 from ..pleadings.authoring import Writer
 from ..pleadings.graph import PleadingRecords
+from ..research.identities import identify, persist_reviewed
 from ..research.recovery import recover
 from .monitor import (
     CabinetScope,
@@ -43,6 +44,8 @@ class Cabinet(WorkflowToolset):
 
     library_tasks = frozenset((*MISSIONS, "faits"))
 
+    identify_party = staticmethod(identify)
+    persist_party_address = staticmethod(persist_reviewed)
     assess_statute = staticmethod(recover)
     prepare_application = staticmethod(prepare_application)
     linked_proceedings = Workspace

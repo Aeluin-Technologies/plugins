@@ -19,7 +19,7 @@ from pydantic import (
 AuthorityId = Annotated[
     str, Field(pattern=r"^(?:LEGIARTI|CETATEXT|JURITEXT)[0-9]{12}$")
 ]
-ANCHOR = re.compile(r"\[([pa])([1-9][0-9]*)\]")
+ANCHOR = re.compile(r"\[([pai])([1-9][0-9]*)\]")
 
 
 class Record(BaseModel):
@@ -64,7 +64,9 @@ def _unmarked(value: _Featured | None) -> bool:
 class Passage(Record):
     """One unit of reasoning. No fixed sequence of rhetorical moves is imposed."""
 
-    text: str
+    text: str = Field(
+        description="Use [i1] for authority 1 directly in the sentence instead of repeating a literal citation. Supply the grammatical introduction e.g. « Aux termes de l’article [i1] » outside any quotation. [a1] is parenthetical, [p1] is a page. Keep all anchors outside quotations."
+    )
     pages: tuple[Page, ...] = ()
     featured: _Featured | None = Field(
         default=None,
@@ -106,9 +108,12 @@ class Passage(Record):
             raise ValueError("Unbound pinpoint")
         if any(ANCHOR.search(q[0]) for q in re.finditer("«[^»]+»", self.text)):
             raise ValueError("References cannot be inside a quotation")
-        for kind, sources in (("p", self.pages), ("a", self.authorities)):
+        inline = [int(m[2]) for m in ANCHOR.finditer(self.text) if m[1] == "i"]
+        if len(inline) != len(set(inline)):
+            raise ValueError("Repeated inline authority")
+        for kind, sources in (("p", self.pages), ("ai", self.authorities)):
             indices = {
-                int(m[2]) for m in ANCHOR.finditer(self.text) if m[1] == kind
+                int(m[2]) for m in ANCHOR.finditer(self.text) if m[1] in kind
             }
             if indices != set(range(1, len(sources) + 1)) or len(
                 set(sources)

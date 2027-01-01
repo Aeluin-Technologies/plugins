@@ -275,7 +275,63 @@ def _references(
     return _merge_pages(result)
 
 
-def _paragraph(
+_INLINE = re.compile(r"\[i[1-9]\d*\](?: +\[i[1-9]\d*\])*")
+_END = re.compile(r"\(\[a([1-9]\d*)\]\)|\[a([1-9]\d*)\]")
+
+
+def _placements(paragraph: Passage) -> str:
+    """An explicit inline ordinal takes precedence over its redundant trailing marker."""
+    inline = {
+        paragraph.authorities[int(m[2]) - 1]
+        for m in ANCHOR.finditer(paragraph.text)
+        if m[1] == "i"
+    }
+    seen: set[str] = set()
+
+    def retain(match: re.Match[str]) -> str:
+        key = paragraph.authorities[int(match[1] or match[2]) - 1]
+        if key in inline or key in seen:
+            return ""
+        seen.add(key)
+        return match[0]
+
+    value = _END.sub(retain, paragraph.text)
+    if value != paragraph.text:
+        value = re.sub(r" {2,}(?=\[[ap])", " ", value)
+    return (
+        re.sub(r" +([.,])", r"\1", value).rstrip()
+        if value != paragraph.text
+        else value
+    )
+
+
+def _inline(
+    text_value: str,
+    paragraph: Passage,
+    citations: dict[str, str],
+    local: dict[str, str],
+) -> str:
+    """Render only validated anchors through the same trusted grouping and link generator."""
+
+    def insert(match: re.Match[str]) -> str:
+        keys = [
+            paragraph.authorities[int(m[2]) - 1]
+            for m in ANCHOR.finditer(match[0])
+        ]
+        labels = " ".join("(" + citations[key] + ")" for key in keys)
+        grouped = print_paragraphs(labels, local, set())
+        if not grouped.startswith("(") or not grouped.endswith(")"):
+            raise ValueError("Unbound inline citation")
+        core = grouped[1:-1]
+        for key in keys:
+            if key.startswith("LEGIARTI"):
+                core = core.replace(f"||N|{key}|art. ", f"||N|{key}|")
+        return core
+
+    return _INLINE.sub(insert, text_value)
+
+
+def project_paragraph(
     paragraph: Passage,
     pages: dict[Page, _Reference],
     labels: dict[str, str],
@@ -303,7 +359,7 @@ def _paragraph(
     normalized = re.sub(
         r"(?<=\w)\.\s*((?:\[[ap][1-9]\d*\]\s*)+)$",
         lambda m: " " + m[1].rstrip() + ".",
-        paragraph.text,
+        _placements(paragraph),
     )
     # Move a sentence stop across a whole run of anchors, never across prose
     # or after a capital initial such as “M.” in an anonymized party name.
@@ -324,6 +380,7 @@ def _paragraph(
     result = _references(
         normalized, paragraph, pages, citations, local, numbers
     )
+    result = _inline(result, paragraph, citations, local)
     for key in paragraph.authorities:
         if f"|{key}|" not in result:
             raise ValueError("Unprinted authority")
@@ -381,7 +438,9 @@ async def project(
     facts: list[str] = []
     for fact in prose.narrative:
         _check_sources(fact, timeline, pages)
-        facts.append("0|" + _paragraph(fact, pages, labels, numbers, pinpoints))
+        facts.append(
+            "0|" + project_paragraph(fact, pages, labels, numbers, pinpoints)
+        )
     discussion: list[str] = []
     section = None
     for ground in prose.grounds:
@@ -398,7 +457,7 @@ async def project(
                 + ground.heading
             )
         discussion.extend(
-            _paragraph(p, pages, labels, numbers, pinpoints)
+            project_paragraph(p, pages, labels, numbers, pinpoints)
             for p in ground.paragraphs
         )
     return "\n\n".join(facts), "\n\n".join(discussion)

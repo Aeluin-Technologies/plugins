@@ -187,6 +187,8 @@ class Assessment(BaseModel):
         return dict(
             identifier=self.identifier,
             question=self.question,
+            proposition=self.proposition,
+            on=self.on.isoformat(),
             grade=self.grade.value,
             use=use,
             wording="conditional" if self.uncertainty != "none" else "ordinary",
@@ -210,3 +212,58 @@ class Assessment(BaseModel):
             for c in self.checks
         )
         return f"{self.proposition} — {self.identifier} au {self.on}. {self.grade.value}. Métadonnées manquantes ({gaps}). {legal}. {self.reason} Conséquence possible — {self.impact}. {history}. {priority}".strip()
+
+
+class StatuteReview(BaseModel):
+    """Owner-approved version for a single proposition, never a new proof of validity."""
+
+    model_config = ConfigDict(
+        extra="forbid", frozen=True, hide_input_in_errors=True
+    )
+    issue: str = Field(pattern=r"^[a-zA-Z0-9._-]{1,100}$")
+    article: Assessment
+    appraisal: date
+    event: Literal["act", "procedure", "regularization", "judgment", "other"]
+    fallback: Justification | None = None
+    controlling: bool = False
+
+    def project(self, cutoff: datetime, scope: str) -> dict[str, JsonValue]:
+        """Prefer the governing version. Unknown effect may only support qualified reasoning."""
+        item = self.article
+        data = item.release(cutoff, scope)
+        if (
+            data is None
+            or self.appraisal > cutoff.date()
+            or not any(
+                c.identifier == item.identifier
+                and c.kind == "chronology"
+                and c.outcome == "matched"
+                and c.digest == item.passage
+                for c in item.checks
+            )
+        ):
+            raise ValueError("Unreleased statute")
+        if item.on != self.appraisal:
+            if (
+                not self.fallback
+                or item.on != cutoff.date()
+                or (item.start and self.appraisal < item.start)
+                or (item.end and self.appraisal >= item.end)
+            ):
+                raise ValueError("No retrospective authority")
+            data.update(
+                grade=Grade.PLAUSIBLE.value,
+                use="priority_review" if item.indispensable else "supplement",
+                wording="conditional",
+            )
+        elif self.fallback:
+            raise ValueError("Unexpected fallback")
+        elif item.start is None or item.grade == Grade.PLAUSIBLE:
+            data["wording"] = "conditional"
+        data.update(
+            controlling=self.controlling,
+            issue=self.issue,
+            event=self.event,
+            appraisal=self.appraisal.isoformat(),
+        )
+        return data

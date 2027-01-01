@@ -51,6 +51,46 @@ def assessment(**updates: object) -> Assessment:
 
 
 class UseTest(unittest.TestCase):
+    def test_present_text_is_not_automatically_retroactive(self) -> None:
+        from galadril_plugins.contentieux_administratif.research.applicability import (
+            StatuteReview,
+        )
+
+        article = assessment(on=CUTOFF.date(), start=None, indispensable=True)
+        reference = StatuteReview(
+            issue="procedure",
+            article=article,
+            event="act",
+            appraisal=date(2023, 1, 1),
+            fallback="Official earlier text unavailable",
+        )
+        result = reference.project(CUTOFF, "a" * 64)
+        self.assertEqual(result["use"], "priority_review")
+        self.assertEqual(result["wording"], "conditional")
+        self.assertEqual(result["appraisal"], "2023-01-01")
+        self.assertEqual(result["on"], "2025-02-01")
+        for changed in (
+            {"available_at": None},
+            {"access_proof": None},
+            {"start": date(2024, 1, 1)},
+            {"displaced": True},
+            {"scope": "b" * 64},
+        ):
+            with self.assertRaises(ValueError):
+                reference.model_copy(
+                    update={"article": article.model_copy(update=changed)}
+                ).project(CUTOFF, "a" * 64)
+        earlier = assessment(open_end=False, end=date(2025, 1, 15))
+        self.assertEqual(
+            StatuteReview(
+                issue="merits",
+                article=earlier,
+                event="act",
+                appraisal=earlier.on,
+            ).project(CUTOFF, "a" * 64)["use"],
+            "basis",
+        )
+
     def test_metadata_is_not_a_legal_objection(self) -> None:
         known = assessment()
         self.assertEqual(known.grade, Grade.VERIFIED)

@@ -1,6 +1,6 @@
 """Resolve, review and refresh a single authorized pleading."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 
 from galadril_plugin_sdk.instances import InstanceId
@@ -22,6 +22,7 @@ from galadril_plugins.contentieux_administratif.pleadings.details import (
     event_day,
     inventory,
     parties,
+    postal_address,
     print_paragraphs,
     references,
     subject_line,
@@ -44,6 +45,7 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue, TypeAdapter
 
 from ..litigation.calendar import Measure
 from ..litigation.mediation import Authorization
+from ..research.identities import AddressResult, DirectorySpecialist
 from ..research.temporal import Digest
 from .joinder import JoinderRequest, project_request
 from .linked import Appendix, appendices, linked_exhibits
@@ -118,6 +120,11 @@ class Pleading:
     review_issues: tuple[str, ...] = ()
     proofs: tuple[ProofTarget, ...] = ()
     dated_events: tuple[DatedEvent, ...] = ()
+    address_searches: tuple[tuple[str, AddressResult], ...] = field(
+        default=(), repr=False, compare=False
+    )
+
+    address_alerts: tuple[str, ...] = field(default=(), repr=False)
 
     def date_gaps(self, pages: PageTexts) -> tuple[DateGap, ...]:
         """Review the current owner's cited originals without modifying the filing."""
@@ -150,7 +157,10 @@ class Pleading:
 
 
 async def prepare_pleading(
-    store: PleadingRecords, selection: Selection
+    store: PleadingRecords,
+    selection: Selection,
+    *,
+    identify_missing: DirectorySpecialist | None = None,
 ) -> Pleading:
     """Resolve the selected filing, parties, relief, authorities and exhibits.
 
@@ -212,6 +222,43 @@ async def prepare_pleading(
         claimants=claimants,
         defendants=defendants,
     )
+    searches: list[tuple[str, AddressResult]] = []
+    alerts: list[str] = []
+    if details["nature"] == "requete":
+        specialist = identify_missing or DirectorySpecialist(None, {})
+        if selection.historical and specialist.allow_live:
+            specialist = DirectorySpecialist(None, {})
+        for party in (*claimants, *defendants):
+            signer = party.instance_id == selection.author_id
+            if signer and selection.opening:
+                continue
+            invalid = f"party.{party.instance_id}.postal_address" in issues
+            if postal_address(party) and not invalid and not signer:
+                continue
+            if specialist.allow_live:
+                await evidence.refresh()
+            result = await specialist(party, refresh=True)
+            if specialist.allow_live:
+                await evidence.refresh()
+            searches.append((party.instance_id, result))
+            name = (
+                text(party, "name", optional=True)
+                if not signer
+                else "la partie signataire"
+            )
+            action = {
+                "client": "Ajouter le domicile depuis le coffre ou le demander au client.",
+                "closed": "Recherche en ligne interdite dans ce périmètre. Vérifier les sources autorisées.",
+                "identifier_required": "Identifier la personne morale ou son service dans un registre public.",
+                "unconfirmed": "Lever l’ambiguïté du résultat officiel.",
+                "unavailable": "Réessayer la recherche officielle indisponible.",
+                "candidate": "Contrôler le rattachement, la date et la nature de l’adresse avant enregistrement.",
+                "record": "Contrôler la fiche autorisée.",
+            }[result.status]
+            alerts.append(
+                f"Adresse de {name or 'la partie'} à compléter. {action}"
+            )
+            issues.add(f"party.{party.instance_id}.lookup_required")
     scope = {
         "filing": filing_id,
         "source": case.instance_id,
@@ -434,6 +481,8 @@ async def prepare_pleading(
         )
         if proofs
         else (),
+        tuple(searches),
+        tuple(alerts),
     )
 
 

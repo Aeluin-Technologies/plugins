@@ -2558,6 +2558,114 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ValueError):
             await prepare_pleading(self.store, self.selection)
 
+    async def test_missing_legal_address_dispatches_the_directory_before_review(
+        self,
+    ) -> None:
+        import httpx
+        from galadril_plugins.contentieux_administratif.research.identities import (
+            DirectorySpecialist,
+        )
+
+        self.store.rows[uid(6)] = record(
+            6,
+            "Party",
+            name="Association témoin",
+            party_kind="legal_person",
+            official_identifier="W111111111",
+        )
+        calls: list[str] = []
+
+        def lookup(request: httpx.Request) -> httpx.Response:
+            calls.append(request.url.host)
+            self.assertNotIn("Association", str(request.url))
+            return httpx.Response(
+                200,
+                json={
+                    "total_count": 1,
+                    "results": [
+                        dict(
+                            id="111111111",
+                            numero_rna="W111111111",
+                            titre="Association témoin",
+                            adresse_actuelle="3 rue Témoin",
+                            codepostal_actuel="75001",
+                            commune_actuelle="Paris",
+                        )
+                    ],
+                },
+            )
+
+        async with httpx.AsyncClient(
+            transport=httpx.MockTransport(lookup)
+        ) as http:
+            specialist = DirectorySpecialist(http, {}, True)
+            result = await prepare_pleading(
+                self.store, self.selection, identify_missing=specialist
+            )
+            self.assertEqual(calls, ["www.journal-officiel.gouv.fr"])
+            lead = dict(result.address_searches)[uid(6)]
+            self.assertEqual(lead.address, "3 rue Témoin, 75001 Paris")
+            self.assertNotIn("3 rue", result.variables["opponents"])
+            del self.store.rows[uid(30)]
+            locked = await prepare_pleading(
+                self.store,
+                self.selection.model_copy(
+                    update={"historical": frozenset({"a" * 64})}
+                ),
+                identify_missing=specialist,
+            )
+            self.assertEqual(
+                dict(locked.address_searches)[uid(6)].status, "closed"
+            )
+            self.assertEqual(len(calls), 1)
+
+    async def test_private_domicile_is_named_and_never_queried(self) -> None:
+        import httpx
+        from galadril_plugins.contentieux_administratif.research.identities import (
+            identify,
+        )
+
+        self.store.rows[uid(6)] = record(
+            6, "Party", name="Monsieur X", party_kind="natural_person"
+        )
+
+        def refuse(request: httpx.Request) -> httpx.Response:
+            self.fail("Forbidden external search")
+
+        async with httpx.AsyncClient(
+            transport=httpx.MockTransport(refuse)
+        ) as http:
+            result = await identify(
+                http, self.store.rows[uid(6)], allow_live=True
+            )
+            self.assertEqual(result.status, "client")
+            preview = await prepare_pleading(self.store, self.selection)
+            self.assertTrue(
+                any(
+                    "Monsieur X" in item and "domicile" in item
+                    for item in preview.address_alerts
+                )
+            )
+            self.assertIn(
+                "[adresse de Monsieur X manquante]",
+                preview.variables["opponents"],
+            )
+            self.assertIn(
+                f"party.{uid(6)}.postal_address", preview.review_issues
+            )
+            denied = await identify(
+                http,
+                record(
+                    7,
+                    "Party",
+                    name="Cabinet",
+                    party_kind="legal_person",
+                    official_identifier="W111111111",
+                ),
+                allow_live=False,
+            )
+            self.assertEqual(denied.status, "closed")
+
     async def test_party_addresses_do_not_depend_on_counsel(self) -> None:
         self.store.rows[uid(6)] = record(
             6,
@@ -2770,7 +2878,8 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn("opponents.postal_address", preview.review_issues)
         self.assertNotIn("postal_address", preview.variables["opponents"])
         self.assertIn(
-            "adresse postale à vérifier", preview.variables["opponents"]
+            "[adresse de Commune fictive manquante]",
+            preview.variables["opponents"],
         )
         with self.assertRaisesRegex(ValueError, "postal_address"):
             await reviewed_pleading(self.store, preview, self.bindings)

@@ -120,6 +120,16 @@ async def _capacity(
     return ", ".join(filter(None, (quality, location, representation)))
 
 
+def postal_address(party: Instance) -> str:
+    """Treat blank and diagnostic literals as missing, never as reviewed GOL data."""
+    raw = party.body.fields.get("public_postal_address")
+    if isinstance(raw, str) and (
+        not raw.strip() or raw.strip().startswith("[")
+    ):
+        return ""
+    return text(party, "public_postal_address", optional=True)
+
+
 async def parties(
     evidence: Evidence,
     proceeding: str,
@@ -202,7 +212,7 @@ async def parties(
             address = (
                 ""
                 if party.instance_id == author or details["nature"] != "requete"
-                else text(party, "public_postal_address", optional=True)
+                else postal_address(party)
             )
             identity = checked.get(party.instance_id)
             intro = kind.address_intro if kind and initial else ""
@@ -223,7 +233,13 @@ async def parties(
             ):
                 issues.add(f"{side}.postal_address")
                 intro = ""
-                address = "[adresse postale à vérifier]"
+                party_name = text(party, "name", optional=True)
+                address = (
+                    f"[adresse de {party_name} manquante]"
+                    if party_name
+                    else "[adresse postale à vérifier]"
+                )
+                issues.add(f"party.{party.instance_id}.postal_address")
             if kind is PartyKind.LEGAL and not appearance.body.roles.get(
                 "representative"
             ):

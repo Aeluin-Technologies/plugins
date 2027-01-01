@@ -36,7 +36,7 @@
 \ifblank{<<galadril:brief_number>>}{}{\NumeroMemoire{<<galadril:brief_number>>}}
 \ifstrequal{<<galadril:nature>>}{requete}{%
 \ifblank{<<galadril:vault_party_address>>}
-  {\AjouterPartie{pour}{<<galadril:vault_party_name>>}{<<galadril:quality>>}{}{}}
+  {\ifGaladrilSignatureFields\ClassError{recoursadmin}{Missing party address}{Complete the vault profile before signing.}\fi\AjouterPartie{pour}{<<galadril:vault_party_name>>}{[adresse de <<galadril:vault_party_name>> manquante]}{<<galadril:quality>>}{}}
   {\AjouterPartie{pour}{<<galadril:vault_party_name>>}{\ifblank{<<galadril:address_intro>>}{}{<<galadril:address_intro>>\space}<<galadril:vault_party_address>>}{<<galadril:quality>>}{}}
 }{\AjouterPartie{pour}{<<galadril:vault_party_name>>}{<<galadril:quality>>}{}{}}
 \ifblank{<<galadril:coparties>>}{}{\AjouterParties{pour}{<<galadril:coparties>>}}

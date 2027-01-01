@@ -81,6 +81,16 @@ class Submission(Record):
             or any(points[k].strength is None for k in questions)
         ):
             raise ValueError("Unresolved research disposition")
+        for point in points.values():
+            if (
+                point.strength == "serious" or point.instruction_target.strip()
+            ) and not point.inquiry:
+                raise ValueError("Missing reasoned inquiry disposition")
+        if any(
+            p.topic == "actions" and not p.action
+            for p in self.advice.paragraphs
+        ):
+            raise ValueError("Unassigned confidential action")
         if {p.topic for p in self.advice.paragraphs} != set(TOPICS):
             raise ValueError("Incomplete advice sections")
         if len(acts) > 1:
@@ -128,6 +138,8 @@ class Dossier:
     known_risks: frozenset[str] = frozenset()
     approved_duties: frozenset[str] = frozenset()
     approved_support: frozenset[str] = frozenset()
+    approved_inquiries: frozenset[str] = frozenset()
+    controlling: tuple[tuple[str, frozenset[str]], ...] = ()
     confirmed_withdrawals: frozenset[str] = frozenset()
     recapitulate: bool = False
     research: ResearchReview | None = None
@@ -147,6 +159,12 @@ async def record_draft(
     procedural order and allowed initiatives. Draft projection independently
     checks current links, exhibit pages, research and roles before release.
     """
+    if dossier.controlling or (
+        dossier.research_questions and dossier.authorities
+    ):
+        if len(dict(dossier.controlling)) != len(dossier.controlling):
+            raise ValueError("Duplicate legal issue")
+        submission.review.check_reasoning(dict(dossier.controlling))
     if (
         dossier.research_questions
         or dossier.challenged_acts
@@ -170,6 +188,7 @@ async def record_draft(
         approved_duties=dossier.approved_duties,
         known_risks=dossier.known_risks,
         approved_support=dossier.approved_support,
+        approved_inquiries=dossier.approved_inquiries,
         confirmed_withdrawals=dossier.confirmed_withdrawals,
     )
     kind = FilingKind(submission.kind)

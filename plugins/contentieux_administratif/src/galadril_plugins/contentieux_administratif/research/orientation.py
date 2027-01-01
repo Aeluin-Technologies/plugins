@@ -14,22 +14,22 @@ from galadril_plugins.contentieux_administratif.litigation.venue import (
 )
 from pydantic import BaseModel, ConfigDict, Field, Json, JsonValue
 
-_BASE = "https://api-lannuaire.service-public.gouv.fr/api/explore/v2.1/catalog/datasets/api-lannuaire-administration"
-_SCOPE = _BASE + "-locale-competence-geographique/records"
+DILA_BASE = "https://api-lannuaire.service-public.gouv.fr/api/explore/v2.1/catalog/datasets/api-lannuaire-administration"
+_SCOPE = DILA_BASE + "-locale-competence-geographique/records"
 
 
-class _Public(BaseModel):
+class DirectoryRecord(BaseModel):
     model_config = ConfigDict(strict=True, hide_input_in_errors=True)
 
 
-class _Match(_Public):
+class _Match(DirectoryRecord):
     id_service_local: Json[list[UUID]]
     code_insee_commune: str
     nom_commune: str
     code_type_service_local: str
 
 
-class _Address(_Public):
+class _Address(DirectoryRecord):
     type_adresse: str
     complement1: str = ""
     complement2: str = ""
@@ -55,7 +55,7 @@ class _Address(_Public):
         )
 
 
-class _Entry(_Public):
+class DirectoryEntry(DirectoryRecord):
     id: UUID
     nom: str
     code_insee_commune: str
@@ -65,7 +65,7 @@ class _Entry(_Public):
     adresse: Json[list[_Address]]
 
 
-class _Page[T: _Public](_Public):
+class DirectoryPage[T: DirectoryRecord](DirectoryRecord):
     total_count: int
     results: list[T]
 
@@ -75,7 +75,7 @@ class _Page[T: _Public](_Public):
         return self.results[0]
 
 
-async def _read(
+async def read_directory(
     http: httpx.AsyncClient, url: str, where: str, select: str
 ) -> bytes:
     params = {"where": where, "select": select, "limit": "2"}
@@ -100,26 +100,26 @@ async def _read(
 async def _municipality(
     http: httpx.AsyncClient, code: str
 ) -> dict[str, JsonValue]:
-    raw = await _read(
+    raw = await read_directory(
         http,
         _SCOPE,
         f'code_insee_commune="{code}" and code_type_service_local="mairie"',
         "code_insee_commune,nom_commune,code_type_service_local,id_service_local",
     )
-    match = _Page[_Match].model_validate_json(raw).unique()
+    match = DirectoryPage[_Match].model_validate_json(raw).unique()
     if (
         match.code_insee_commune != code
         or match.code_type_service_local != "mairie"
     ):
         raise ValueError("Mismatched municipality")
     (identifier,) = match.id_service_local
-    entry = await _read(
+    entry = await read_directory(
         http,
-        _BASE + "/records",
+        DILA_BASE + "/records",
         f'id="{identifier}"',
         "id,nom,code_insee_commune,url_service_public,adresse",
     )
-    service = _Page[_Entry].model_validate_json(entry).unique()
+    service = DirectoryPage[DirectoryEntry].model_validate_json(entry).unique()
     if (
         service.id != identifier
         or service.code_insee_commune != code
