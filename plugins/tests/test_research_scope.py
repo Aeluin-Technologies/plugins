@@ -518,6 +518,54 @@ class ResearchScope(unittest.IsolatedAsyncioTestCase):
             )
         )
 
+    def test_official_reading_excludes_navigation_but_preserves_conditions(
+        self,
+    ) -> None:
+        links: list[JsonValue] = [
+            {"textTitle": "Renvoi", "linkType": "CITATION"}
+        ] * 100
+        record = consultation(
+            "LEGIARTI000000000123",
+            {
+                "num": "R101",
+                "texte": "Prescription intégrale, sous réserve de la disposition suivante.",
+                "nota": "Entrée en vigueur différée",
+                "etat": "VIGUEUR",
+                "dateDebut": "2020-01-01",
+                "lienCitations": links,
+                "lienConcordes": links[:1],
+                "lienAutres": [],
+                "articleVersions": [{"id": "ancienne"}],
+                "lienModifications": [{"textTitle": "Décret modificatif"}],
+            },
+        )
+        version = official_version(record)
+        assert version is not None
+        record["official_version"] = version.model_dump(mode="json")
+        before = json.dumps(record)
+        view = piste_tools.reading(record)
+        self.assertEqual(json.dumps(record), before)
+        self.assertLess(len(json.dumps(view)), len(before) // 2)
+        self.assertEqual(view["source_sha256"], record["sha256"])
+        self.assertEqual(
+            view["omitted_metadata"],
+            ["articleVersions", "lienAutres", "lienCitations", "lienConcordes"],
+        )
+        data = view["data"]
+        assert isinstance(data, dict)
+        raw = data["article"]
+        assert isinstance(raw, dict)
+        self.assertEqual(raw["nota"], "Entrée en vigueur différée")
+        self.assertEqual(
+            raw["lienModifications"], [{"textTitle": "Décret modificatif"}]
+        )
+        self.assertEqual(
+            raw["texte"],
+            "Prescription intégrale, sous réserve de la disposition suivante.",
+        )
+        self.assertNotIn("lienCitations", raw)
+        self.assertIsNone(official_version(view))
+
     def test_official_reading_preserves_the_full_act_and_provenance(
         self,
     ) -> None:

@@ -80,6 +80,10 @@ def reading(record: dict[str, JsonValue]) -> dict[str, JsonValue]:
         "articlesChrono",
         "arborescence",
     }
+    if kind == "article":
+        navigation.update(
+            {"articleVersions", "lienCitations", "lienConcordes", "lienAutres"}
+        )
     present = sorted(navigation.intersection(raw))
     if not present:
         return record
