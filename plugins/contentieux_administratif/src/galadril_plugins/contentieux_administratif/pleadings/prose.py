@@ -1,6 +1,7 @@
 """Resolve previously served and current exhibits against the live case graph."""
 
 import re
+from collections import Counter
 from dataclasses import dataclass
 from datetime import date
 
@@ -90,6 +91,7 @@ async def _previous(
 class _Reference:
     display: str
     document: str
+    length: int | None
 
 
 async def _page(
@@ -119,20 +121,114 @@ async def _page(
     if not re.fullmatch(r"[1-9][0-9]{0,3}", number):
         raise ValueError("Invalid printed exhibit number")
     document = one(row.body.documents)
+    length = check.pages if check else None
     if page.filing is None:
-        return _Reference(f"[piece:{number}:{page.page}]", document)
+        return _Reference(f"[piece:{number}:{page.page}]", document, length)
     if check is None or not check.party:
         raise ValueError("Unconfirmed earlier author")
     if check.party == scope.author:
         return _Reference(
-            f"pièce n° {number} déjà produite, p. {page.page}", document
+            f"pièce n° {number} déjà produite, p. {page.page}", document, length
         )
     # Another party on the same side is not necessarily the opponent.
     party = await evidence.entity(check.party, "Party")
     return _Reference(
         f"{literal(text(party, 'name'))}, pièce n° {number}, p. {page.page}",
         document,
+        length,
     )
+
+
+_PIN = r"\[p[1-9]\d*\]"
+_RUN = rf"{_PIN}(?:\s*{_PIN})*"
+_GROUP = re.compile(
+    rf"(?:\({_RUN}\)|{_PIN})(?:\s*(?:\({_RUN}\)|{_PIN}))*|\[a[1-9]\d*\]"
+)
+
+
+def _references(
+    text_value: str,
+    paragraph: Passage,
+    pages: dict[Page, _Reference],
+    citations: dict[str, str],
+    local: dict[str, str],
+    numbers: set[str],
+) -> str:
+    """Group only structured anchors, never adjacent prose or legal authorities.
+
+    Pinpoints stay in GOL. Keep them on paper for multi-page extracts, multiple pages
+    of the same exhibit, and any source whose length is unknown or over five.
+    """
+    refs = tuple(pages[p] for p in paragraph.pages)
+    counts = Counter(ref.document for ref in refs)
+    compact = {
+        index
+        for index, ref in enumerate(refs, 1)
+        if ref.length is not None
+        and ref.length <= 5
+        and (ref.length == 1 or "«" not in text_value)
+        and counts[ref.document] == 1
+    }
+    named = paragraph.named_pages
+    display = 0
+
+    def group(match: re.Match[str]) -> str:
+        nonlocal display
+        left = match.string[: match.start()]
+        right = match.string[match.end() :]
+        values: list[str] = []
+        for anchor in ANCHOR.finditer(match[0]):
+            ordinal = int(anchor[2])
+            if anchor[1] == "a":
+                values.append(citations[paragraph.authorities[ordinal - 1]])
+                continue
+            if (
+                named == (ordinal,)
+                and right in ("", ".", "!", "?")
+                and not left.endswith("(")
+            ):
+                display = ordinal
+                continue
+            ref = refs[ordinal - 1]
+            link = ref.display
+            if ordinal in compact:
+                link = re.sub(r", p\. [0-9]+$", "", link)
+            values.append(link)
+        if not values:
+            return ""
+        joined = " ; ".join(values)
+        if left.endswith("(") and right.startswith(")"):
+            return joined
+        return (
+            ("" if not left or left[-1].isspace() else " ") + "(" + joined + ")"
+        )
+
+    rendered = _GROUP.sub(group, text_value)
+    if display:
+        rendered = re.sub(r"\s+([.!?]?)$", r"\1", rendered)
+    result = print_paragraphs(rendered, local, numbers)
+    if result.startswith("||C|"):
+        if len(named) > 1:
+            raise ValueError("A standalone extract can name only its own page")
+        return result
+    for ordinal, ref in enumerate(refs, 1):
+        if paragraph.pages[ordinal - 1].filing is not None:
+            continue
+        pin = re.fullmatch(r"\[piece:(\d+):(\d+)\]", ref.display)
+        if not pin:
+            raise ValueError("Unbound exhibit")
+        number, page = pin.groups()
+        original = f"||P|{number}|{page}||"
+        if ordinal in compact:
+            page = "-"
+        if ordinal == display:
+            result += f"||D|{number}|{page}||"
+        else:
+            if ordinal in named and result.count(original) != 1:
+                raise ValueError("Ambiguous principal exhibit locator")
+            kind = "I" if ordinal in named else "P"
+            result = result.replace(original, f"||{kind}|{number}|{page}||")
+    return result
 
 
 def _paragraph(
@@ -160,21 +256,6 @@ def _paragraph(
     if any("(" + label + ")" in paragraph.text for label in (*labels, *local)):
         raise ValueError("Unbound literal authority")
 
-    def expand(match: re.Match[str]) -> str:
-        index = int(match[2]) - 1
-        value = (
-            citations[paragraph.authorities[index]]
-            if match[1] == "a"
-            else pages[paragraph.pages[index]].display
-        )
-        left = match.string[: match.start()]
-        right = match.string[match.end() :]
-        if left.endswith("(") and right.startswith(")"):
-            return value
-        return (
-            ("" if not left or left[-1].isspace() else " ") + "(" + value + ")"
-        )
-
     normalized = re.sub(
         r"(?<=\w)\.\s*((?:\[[ap][1-9]\d*\]\s*)+)$",
         lambda m: " " + m[1].rstrip() + ".",
@@ -196,19 +277,9 @@ def _paragraph(
         and paragraph.pages[0].filing is None
     ):
         normalized = block[1] + " " + pages[paragraph.pages[0]].display
-    rendered = ANCHOR.sub(expand, normalized)
-    result = print_paragraphs(rendered, local, numbers)
-    if result.startswith("||C|") and len(paragraph.named_pages) > 1:
-        raise ValueError("A standalone extract can name only its own page")
-    for ordinal in () if result.startswith("||C|") else paragraph.named_pages:
-        link = pages[paragraph.pages[ordinal - 1]].display
-        match = re.fullmatch(r"\[piece:(\d+):(\d+)\]", link)
-        if not match:
-            raise ValueError("Unbound principal exhibit")
-        tag = f"|{match[1]}|{match[2]}||"
-        if result.count("||P" + tag) != 1:
-            raise ValueError("Ambiguous principal exhibit locator")
-        result = result.replace("||P" + tag, "||I" + tag)
+    result = _references(
+        normalized, paragraph, pages, citations, local, numbers
+    )
     for key in paragraph.authorities:
         if f"|{key}|" not in result:
             raise ValueError("Unprinted authority")

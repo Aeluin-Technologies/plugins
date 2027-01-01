@@ -65,7 +65,7 @@ Autre extrait.
 \CitationPiece[p.~7]{17}
 \NumeroterParagraphes
 \ChronologieGOL{0|Premier fait.\par 0|Second fait.}
-\DiscussionGOL{[moyen]Sur la preuve\par Premier argument (||I|17|8||) puis la suite.\par Seconde proposition.}
+\DiscussionGOL{[moyen]Sur la preuve\par Premier argument (||I|17|8||) puis la suite.\par Seconde proposition.||D|17|9||}
 \end{document}
 """,
                 encoding="utf-8",
@@ -91,7 +91,7 @@ Autre extrait.
                 " ".join(pdf_text.split()),
                 r"Premier argument \(Pièce n[ᵒº°o] 17 : Lettre du maire \(p\. 8\)\) puis la suite\.",
             )
-            for suffix in (" (p. 4)", " (pp. 5–6)", "", " (p. 7)"):
+            for suffix in (" (p. 4)", " (pp. 5–6)", "", " (p. 7)", " (p. 9)"):
                 self.assertRegex(
                     pdf_text,
                     r"(?m)^\s*Pièce\s+n[ᵒº°o]\s*17\s*:\s*Lettre du maire"

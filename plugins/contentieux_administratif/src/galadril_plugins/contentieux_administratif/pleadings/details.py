@@ -191,6 +191,8 @@ async def parties(
                 and not address
             ):
                 issues.add(f"{side}.postal_address")
+                intro = ""
+                address = "[adresse postale à vérifier]"
             if kind is PartyKind.LEGAL and not appearance.body.roles.get(
                 "representative"
             ):
@@ -489,7 +491,7 @@ def print_paragraphs(
         number, page = match.groups()
         if number not in numbers:
             raise ValueError("Unfiled evidence")
-        return f"||P|{number}|{page or ''}||"
+        return f"||P|{number}|{page or '-'}||"
 
     mapped: dict[str, str] = {}
     for label, key in labels.items():

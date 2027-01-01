@@ -443,12 +443,107 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
         )
         preview = await prepare_pleading(self.store, selection)
         body = preview.variables["body"]
-        self.assertIn("cet acte (||I|2|3||) (||I|1|2||). Le greffe", body)
+        self.assertIn("cet acte (||I|2|3|| ; ||I|1|-||). Le greffe", body)
         self.assertIn("M. (||P|2|1||) Dupont", body)
         self.assertEqual(body.count("||I|"), 2)
-        self.assertLess(body.index("||I|2|3||"), body.index("||I|1|2||"))
+        self.assertLess(body.index("||I|2|3||"), body.index("||I|1|-||"))
         self.assertEqual(len(preview.proofs), 1)
         self.assertEqual(len(preview.proofs[0].documents), 2)
+
+    async def test_exhibit_groups_use_authenticated_lengths_and_keep_page_pins(
+        self,
+    ) -> None:
+        from galadril_plugins.contentieux_administratif.pleadings.prose import (
+            ExhibitCheck,
+        )
+        from galadril_plugins.law.writing import (
+            FilingText,
+            Ground,
+            Page,
+            Passage,
+        )
+
+        del self.store.rows[uid(30)]
+        pages = tuple(Page(exhibit=uid(n + 9), page=n) for n in (1, 2, 3))
+        checks: list[ExhibitCheck] = []
+        for n, page in enumerate(pages, 1):
+            self.store.rows[page.exhibit] = record(
+                n + 9,
+                "Exhibit",
+                number=str(n),
+                title=f"Document {n}",
+                fingerprint=str(n) * 64,
+            )
+            if n < 3:
+                checks.append(
+                    ExhibitCheck(
+                        exhibit=page.exhibit,
+                        pages=4 + n,
+                        fingerprint=str(n) * 64,
+                    )
+                )
+        prose = FilingText(
+            grounds=(
+                Ground(
+                    heading="Publicité",
+                    paragraphs=(
+                        Passage(
+                            text="Deux affichages [p1] [p2][p3].", pages=pages
+                        ),
+                        Passage(
+                            text="Le délai ([p1]) ([p2]) est contesté [p3].",
+                            pages=pages,
+                        ),
+                        Passage(
+                            text="Le service écrit « avis » [p1].",
+                            pages=pages[:1],
+                        ),
+                        Passage(
+                            text="L’arrêté est publié [p1] [p2] [p3].",
+                            pages=pages,
+                            featured=2,
+                        ),
+                    ),
+                ),
+            )
+        )
+        self.store.rows[uid(3)] = record(
+            3,
+            "Filing",
+            title="Annulation de la mesure",
+            kind="requete",
+            revision_number="1",
+            body=prose.encode(),
+        )
+        selection = self.selection.model_copy(
+            update={
+                "exhibit_checks": tuple(checks),
+                "consulted_pages": frozenset(pages),
+            }
+        )
+        preview = await prepare_pleading(self.store, selection)
+        text = preview.variables["body"]
+        self.assertIn(
+            "Deux affichages (||P|1|-|| ; ||P|2|2|| ; ||P|3|3||).", text
+        )
+        self.assertIn(
+            "Le délai (||P|1|-|| ; ||P|2|2||) est contesté (||P|3|3||).", text
+        )
+        self.assertIn("||Q|avis|| (||P|1|1||).", text)
+        single = checks[0].model_copy(update={"pages": 1})
+        shortened = await prepare_pleading(
+            self.store,
+            selection.model_copy(
+                update={"exhibit_checks": (single, checks[1])}
+            ),
+        )
+        self.assertIn("||Q|avis|| (||P|1|-||).", shortened.variables["body"])
+        self.assertIn("publié (||P|1|-|| ; ||P|3|3||).||D|2|2||", text)
+        self.assertIn("unverified.page", preview.review_issues)
+        self.assertEqual(
+            FilingText.decode(str(self.store.rows[uid(3)].body.fields["body"])),
+            prose,
+        )
 
     async def test_source_review_is_private_and_bound_to_the_actual_paragraph(
         self,
@@ -559,7 +654,7 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
             }
         )
         emphasized = await prepare_pleading(self.store, selection)
-        self.assertIn("||I|1|1||", emphasized.variables["body"])
+        self.assertIn("établies.||D|1|-||", emphasized.variables["body"])
         self.assertNotEqual(emphasized.proofs[0].key, target.key)
         self.store.rows[uid(3)] = selected_row
         identity = ProofReview(key=target.key, result="identity_unresolved")
@@ -1516,9 +1611,29 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
         )
         draft = await prepare_pleading(self.store, selected)
         self.assertNotIn("exhibits.page_not_consulted", draft.review_issues)
-        self.assertIn(
-            "(Commune fictive, pièce n° 2, p. 3).", draft.variables["body"]
+        self.assertIn("(Commune fictive, pièce n° 2).", draft.variables["body"])
+        earlier = self.store.rows[uid(52)]
+        self.store.rows[uid(52)] = edge(
+            52,
+            "CasePositions",
+            source=1,
+            proceeding=2,
+            party=5,
+            filing=50,
+            target=53,
         )
+        own = selected.model_copy(
+            update={
+                "exhibit_checks": (
+                    checked.model_copy(update={"party": uid(5), "pages": 6}),
+                )
+            }
+        )
+        self.assertIn(
+            "(pièce n° 2 déjà produite, p. 3).",
+            (await prepare_pleading(self.store, own)).variables["body"],
+        )
+        self.store.rows[uid(52)] = earlier
         self.assertNotIn("Avis du service", draft.variables["exhibits"])
         self.assertNotIn("Interne", str(draft.variables))
         for alteration in (
@@ -1789,6 +1904,9 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
         preview = await prepare_pleading(self.store, self.selection)
         self.assertIn("opponents.postal_address", preview.review_issues)
         self.assertNotIn("postal_address", preview.variables["opponents"])
+        self.assertIn(
+            "adresse postale à vérifier", preview.variables["opponents"]
+        )
         with self.assertRaisesRegex(ValueError, "postal_address"):
             await reviewed_pleading(self.store, preview, self.bindings)
 
@@ -1831,6 +1949,9 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
         labels = {"art. R. 10 du CJA": "LEGIARTI000000000123"}
         text = print_paragraphs(
             "Le plan [piece:2:4] (art. R. 10 du CJA).", labels, {"2"}
+        )
+        self.assertEqual(
+            print_paragraphs("[piece:2]", labels, {"2"}), "||P|2|-||"
         )
         self.assertIn("||P|2|4||", text)
         self.assertEqual(

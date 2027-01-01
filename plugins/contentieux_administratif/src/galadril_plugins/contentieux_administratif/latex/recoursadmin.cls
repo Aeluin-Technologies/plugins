@@ -927,22 +927,21 @@
     {\tl_replace_all:Nnn \l_ra_print_label_tl {##1~}{##1\nobreakspace{}}}
   \tl_use:N \l_ra_print_label_tl
  }
+\cs_new_protected:Npn \ra_print_piece:Nnn #1#2#3
+ {
+  \ra@check{\A[1-9][0-9]{0,3}\Z}{#2}
+  \str_if_eq:nnTF {#3}{-}
+   {#1{#2}}
+   {\ra@check{\A[1-9][0-9]{0,4}\Z}{#3}#1[p.\nobreakspace{}#3]{#2}}
+ }
 \cs_new_protected:Npn \ra_print_ref:w #1|#2|#3\q_stop
  {
   \str_case:nnF {#1}
    {
-    {I}{
-      \ra@check{\A[1-9][0-9]{0,3}\Z}{#2}
-      \ra@check{\A[1-9][0-9]{0,4}\Z}{#3}
-      \group_begin:\RecoursCitationAttributiontrue
-      \CitationPiece[p.\nobreakspace{}#3]{#2}\group_end:
-    }
-    {P}{
-      \ra@check{\A[1-9][0-9]{0,3}\Z}{#2}
-      \tl_if_blank:nTF {#3}
-       {\RefPiece{#2}}
-       {\ra@check{\A[1-9][0-9]{0,4}\Z}{#3}\RefPiece[p.\nobreakspace{}#3]{#2}}
-    }
+    {I}{\group_begin:\RecoursCitationAttributiontrue
+         \ra_print_piece:Nnn \CitationPiece {#2}{#3}\group_end:}
+    {D}{\ra_print_piece:Nnn \CitationPiece {#2}{#3}}
+    {P}{\ra_print_piece:Nnn \RefPiece {#2}{#3}}
     {N}{\group_begin:\DeclarerNorme*{#2}{\ra_print_label:n{#3}}\Norme{#2}\group_end:}
     {A}{\group_begin:\DeclarerArret*{#2}{\ra_print_label:n{#3}}\Arret{#2}\group_end:}
    }
@@ -979,7 +978,7 @@
         \regex_match:nnTF {\A C\| [0-9]+ \| ([0-9]+|-) \| [^|]+ \Z} {##2}
          {\ra_print_evidence_quote:w ##2\q_stop}
          {
-          \regex_match:nnTF {\A [PINA]\| [A-Z0-9]+ \| [^|]* \Z} {##2}
+          \regex_match:nnTF {\A [PIDNA]\| [A-Z0-9]+ \| [^|]* \Z} {##2}
            {\ra_print_ref:w ##2\q_stop}
            {\ClassError{recoursadmin}{Invalid~reference}{Check~the~projection.}}
          }
