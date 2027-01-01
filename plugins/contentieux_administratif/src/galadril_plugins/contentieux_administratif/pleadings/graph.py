@@ -1,6 +1,7 @@
 """Read bounded, authorized evidence from the public GOL SDK."""
 
 from collections.abc import Awaitable
+from dataclasses import dataclass
 from typing import Protocol
 
 from galadril_plugin_sdk.instances import (
@@ -13,6 +14,7 @@ from galadril_plugins.contentieux_administratif.litigation.correspondence import
 )
 from galadril_plugins.contentieux_administratif.litigation.reads import (
     authorized_rows,
+    ordered_map,
     revisions_match,
 )
 
@@ -57,6 +59,15 @@ def text(row: Instance, key: str, *, optional: bool = False) -> str:
 
 
 _MAX_PREVIEW_SOURCES = 256
+
+
+@dataclass(frozen=True, slots=True)
+class Targets:
+    """One relation and its expected target type under the supplied scope."""
+
+    relation: str
+    entity: str
+    roles: dict[str, str]
 
 
 class Evidence:
@@ -142,28 +153,57 @@ class Evidence:
             for row in sorted(results, key=lambda match: match.instance_id)
         )
 
+    async def entities(
+        self, requests: tuple[tuple[str, str], ...]
+    ) -> tuple[Instance, ...]:
+        """Resolve independent endpoints once per preview, validating every occurrence."""
+        expected: dict[str, str] = {}
+        for identifier, symbol in requests:
+            if expected.setdefault(identifier, symbol) != symbol:
+                raise ValueError("Ambiguous target type")
+        missing = tuple(key for key in expected if key not in self._selected)
+        if len(self._selected) + len(missing) > _MAX_PREVIEW_SOURCES:
+            raise ValueError("Too many pleading preview sources")
+        async for row in authorized_rows(self.store, missing):
+            self._select(row, expected[row.instance_id], relation=False)
+        return tuple(
+            self._select(self._selected[key], symbol, relation=False)
+            for key, symbol in requests
+        )
+
+    async def related(
+        self, *requests: Targets
+    ) -> tuple[tuple[Instance, ...], ...]:
+        """Validate all edges before opening any targets, without nested fan-out."""
+
+        async def endpoints(request: Targets) -> tuple[str, ...]:
+            links = await self.links(request.relation, **request.roles)
+            ids = [
+                target
+                for link in links
+                for target in link.body.roles.get("target", ())
+            ]
+            if len(ids) != len(set(ids)) or len(ids) > 64:
+                raise ValueError("Ambiguous or oversized target set")
+            return tuple(sorted(ids))
+
+        groups = await ordered_map(requests, endpoints)
+        await self.entities(
+            tuple(
+                (key, request.entity)
+                for request, ids in zip(requests, groups, strict=True)
+                for key in ids
+            )
+        )
+        return tuple(
+            tuple(self._selected[key] for key in ids) for ids in groups
+        )
+
     async def targets(
         self, symbol: str, entity: str, **roles: str
     ) -> tuple[Instance, ...]:
         """Resolve all unique targets in a stable order independent of row order."""
-        links = await self.links(symbol, **roles)
-        ids = [
-            target
-            for link in links
-            for target in link.body.roles.get("target", ())
-        ]
-        if len(ids) != len(set(ids)) or len(ids) > 64:
-            raise ValueError("Ambiguous or oversized target set")
-        ordered = sorted(ids)
-        missing = tuple(key for key in ordered if key not in self._selected)
-        if len(self._selected) + len(missing) > _MAX_PREVIEW_SOURCES:
-            raise ValueError("Too many pleading preview sources")
-        async for row in authorized_rows(self.store, missing):
-            self._select(row, entity, relation=False)
-        return tuple(
-            self._select(self._selected[key], entity, relation=False)
-            for key in ordered
-        )
+        return one(await self.related(Targets(symbol, entity, roles)))
 
     async def refresh(self) -> None:
         """Reauthorize the exact pinned rows before persisting a derived assessment."""

@@ -30,6 +30,7 @@ from galadril_plugins.contentieux_administratif.pleadings.details import (
 from galadril_plugins.contentieux_administratif.pleadings.graph import (
     Evidence,
     PleadingRecords,
+    Targets,
     one,
     text,
 )
@@ -158,10 +159,15 @@ async def prepare_pleading(
             proceeding=proceeding_id,
         )
     )
-    proceeding = await evidence.entity(proceeding_id, "Proceeding")
-    filing = await evidence.entity(filing_id, "Filing")
-    venues = await evidence.targets(
-        "ProceedingCourt", "Court", source=proceeding_id
+    proceeding, filing = await evidence.entities(
+        ((proceeding_id, "Proceeding"), (filing_id, "Filing"))
+    )
+    participant_scope = {"source": proceeding_id}
+    venues, claimants, defendants, acts = await evidence.related(
+        Targets("ProceedingCourt", "Court", participant_scope),
+        Targets("ProceedingClaimants", "Party", participant_scope),
+        Targets("ProceedingDefendants", "Party", participant_scope),
+        Targets("ProceedingContestedActs", "ContestedAct", participant_scope),
     )
     issues: set[str] = set()
     court = venues[0] if len(venues) == 1 else None
@@ -188,18 +194,19 @@ async def prepare_pleading(
         issues,
         selection.opening,
         selection.signed_on,
-    )
-    acts = await evidence.targets(
-        "ProceedingContestedActs", "ContestedAct", source=proceeding_id
+        claimants=claimants,
+        defendants=defendants,
     )
     scope = {
         "filing": filing_id,
         "source": case.instance_id,
         "proceeding": proceeding_id,
     }
-    exhibits = await evidence.targets("CaseExhibits", "Exhibit", **scope)
-    positions = await evidence.targets(
-        "CasePositions", "Position", **scope, party=selection.author_id
+    exhibits, positions = await evidence.related(
+        Targets("CaseExhibits", "Exhibit", scope),
+        Targets(
+            "CasePositions", "Position", {**scope, "party": selection.author_id}
+        ),
     )
     if any(
         "counterargument" in position.body.fields

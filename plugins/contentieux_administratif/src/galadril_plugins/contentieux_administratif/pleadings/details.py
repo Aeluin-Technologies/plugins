@@ -117,14 +117,11 @@ async def parties(
     issues: set[str],
     opening: Opening | None,
     day: date,
+    *,
+    claimants: tuple[Instance, ...],
+    defendants: tuple[Instance, ...],
 ) -> dict[str, str]:
     """Resolve the signing side and keep the signatory's identity out of plain variables."""
-    claimants = await evidence.targets(
-        "ProceedingClaimants", "Party", source=proceeding
-    )
-    defendants = await evidence.targets(
-        "ProceedingDefendants", "Party", source=proceeding
-    )
     claimant_ids = {row.instance_id for row in claimants}
     defendant_ids = {row.instance_id for row in defendants}
     if (
@@ -151,21 +148,43 @@ async def parties(
         or set(checked) != claimant_ids | defendant_ids
     ):
         issues.add("parties.review_required")
+    appearances_by_party: dict[str, Instance] = {}
+    for member in (*claimants, *defendants):
+        appearance = one(
+            tuple(
+                item
+                for item in appearances
+                if role(item, "participant") == member.instance_id
+            )
+        )
+        if author in appearance.body.roles.get("representative", ()):
+            raise ValueError("Cannot publish signatory as representative")
+        appearances_by_party[member.instance_id] = appearance
+    capacities = await evidence.entities(
+        tuple(
+            (role(item, "capacity"), "Participation")
+            for item in appearances_by_party.values()
+        )
+    )
+    agents: list[tuple[str, str]] = []
+    for appearance, capacity in zip(
+        appearances_by_party.values(), capacities, strict=True
+    ):
+        if appearance.body.roles.get("representative"):
+            if (
+                text(capacity, "representation", optional=True)
+                == "self_represented"
+            ):
+                raise ValueError("Conflicting personal representation")
+            agents.append((role(appearance, "representative"), "Party"))
+    await evidence.entities(tuple(agents))
     for side, members in (
         ("coparties", defendants if defendant else claimants),
         ("opponents", claimants if defendant else defendants),
     ):
         descriptions: list[str] = []
         for party in members:
-            appearance = one(
-                tuple(
-                    item
-                    for item in appearances
-                    if role(item, "participant") == party.instance_id
-                )
-            )
-            if author in appearance.body.roles.get("representative", ()):
-                raise ValueError("Cannot publish signatory as representative")
+            appearance = appearances_by_party[party.instance_id]
             value = text(party, "party_kind", optional=True)
             kind = PartyKind(value) if value else None
             address = (

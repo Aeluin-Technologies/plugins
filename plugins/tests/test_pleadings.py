@@ -2448,6 +2448,90 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
             await prepare_pleading(self.store, self.selection)
         self.assertNotIn("Confidential", str(raised.exception))
 
+    async def test_independent_links_share_a_bounded_read_phase(self) -> None:
+        class Readers(Records):
+            active = 0
+            peak = 0
+            deny: str | None = None
+
+            def __init__(self) -> None:
+                super().__init__()
+                self.opened: list[str] = []
+                self.batches: list[list[str]] = []
+
+            async def touch(self, label: str) -> None:
+                if not self.active:
+                    self.batches.append([])
+                self.batches[-1].append(label)
+                self.active += 1
+                self.peak = max(self.active, self.peak)
+                try:
+                    await asyncio.sleep(0)
+                    if label == self.deny:
+                        raise PermissionError("Changed membership")
+                finally:
+                    self.active -= 1
+
+            async def get(self, instance_id: str) -> Instance:
+                self.opened.append(instance_id)
+                await self.touch(self.rows[instance_id].definition.symbol)
+                return await super().get(instance_id)
+
+            async def search(
+                self, query: InstanceSearch
+            ) -> tuple[Instance, ...]:
+                await self.touch(query.symbol)
+                return await super().search(query)
+
+        readers = Readers()
+        baseline = await prepare_pleading(self.store, self.selection)
+        self.assertEqual(
+            await prepare_pleading(readers, self.selection), baseline
+        )
+        self.assertEqual(readers.peak, 4)
+        self.assertIn(["Proceeding", "Filing"], readers.batches)
+        self.assertIn(
+            [
+                "ProceedingCourt",
+                "ProceedingClaimants",
+                "ProceedingDefendants",
+                "ProceedingContestedActs",
+            ],
+            readers.batches,
+        )
+        self.assertIn(["CaseExhibits", "CasePositions"], readers.batches)
+        self.assertEqual(len(readers.opened), len(set(readers.opened)))
+        self.assertEqual(readers.active, 0)
+        readers.opened.clear()
+        readers.deny = "ProceedingDefendants"
+        with self.assertRaises(PermissionError):
+            await reviewed_pleading(readers, baseline, self.bindings)
+        self.assertCountEqual(readers.opened, [uid(1), uid(2), uid(3)])
+        self.assertEqual(readers.active, 0)
+        readers.deny = "Participation"
+        readers.rows[uid(40)] = record(40, "Party", name="Mandataire")
+        readers.rows[uid(25)] = edge(
+            25,
+            "Appearance",
+            proceeding=2,
+            participant=5,
+            capacity=7,
+            representative=40,
+        )
+        readers.opened.clear()
+        with self.assertRaises(PermissionError):
+            await prepare_pleading(readers, self.selection)
+        self.assertNotIn(uid(40), readers.opened)
+        self.assertEqual(readers.active, 0)
+        readers.deny = None
+        readers.rows[uid(24)] = edge(
+            24, "ProceedingDefendants", source=2, target=4
+        )
+        with self.assertRaisesRegex(
+            ValueError, "conflicting|Invalid|Ambiguous"
+        ):
+            await prepare_pleading(readers, self.selection)
+
     async def test_target_reads_are_bounded_ordered_and_reauthorized(
         self,
     ) -> None:
