@@ -1,5 +1,6 @@
 """Owner-side legal reuse. A relationship never conveys an access grant."""
 
+from collections.abc import Awaitable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal, Protocol
@@ -26,7 +27,7 @@ from .purpose import FilingKind
 class Ledger(PleadingRecords, Protocol):
     """Only the live Gateway session may authorize and commit a revision."""
 
-    async def commit(self, command: InstanceCommit) -> Instance: ...
+    def commit(self, command: InstanceCommit) -> Awaitable[Instance]: ...
 
 
 class Host(Protocol):
