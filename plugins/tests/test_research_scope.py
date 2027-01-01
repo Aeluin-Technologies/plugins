@@ -245,6 +245,109 @@ class ResearchScope(unittest.IsolatedAsyncioTestCase):
                     else:
                         self.assertNotIn("official_excerpt", result)
 
+    async def test_discovery_view_preserves_consulted_text(self) -> None:
+        key = "CETATEXT000000000123"
+        body = "Texte officiel intégral. " * 128
+        source = consultation(
+            key,
+            {
+                "num": "220",
+                "juridiction": "Conseil d’État",
+                "dateTexte": "2003-02-01",
+                "texte": body,
+            },
+        )
+        page: dict[str, JsonValue] = {
+            "provider": "legifrance",
+            "operation": "search",
+            "citation_verified": False,
+            "data": {
+                "facets": [{"title": "x" * 8000}],
+                "totalResultNumber": 32,
+                "results": [
+                    {
+                        "id": key,
+                        "sections": [{"extracts": [{"value": "z" * 1800}]}],
+                    },
+                    {
+                        "id": "CETATEXT000000000222",
+                        "title": "Solution contraire",
+                    },
+                ],
+            },
+            "librejustice": {
+                "status": "ok",
+                "hits": [
+                    {"url": "https://example.test/1", "snippet": "y" * 1200}
+                ],
+            },
+        }
+        original = json.dumps(page)
+        async with httpx.AsyncClient() as client:
+            ctx = RunContext[Dependencies](
+                deps=Session(client, None), model=TestModel(), usage=RunUsage()
+            )
+            tools = piste_tools.research_tools()
+            available = await tools.get_tools(ctx)
+            name = "search_official_law"
+            output = TypeAdapter(dict[str, JsonValue])
+            with patch.object(
+                piste_tools,
+                "delegated_call",
+                side_effect=[page, source, page, source],
+            ) as provider:
+                view, full = [
+                    output.validate_python(
+                        await tools.call_tool(name, args, ctx, available[name])
+                    )
+                    for args in (
+                        {"query": "220"},
+                        {"query": "220", "full_metadata": True},
+                    )
+                ]
+                self.assertEqual(provider.await_count, 4)
+        self.assertEqual(json.dumps(page), original)
+        self.assertLess(len(json.dumps(view)), len(json.dumps(full)) // 2)
+        self.assertIn("Solution contraire", json.dumps(view))
+        self.assertIn("totalResultNumber", json.dumps(view))
+        self.assertIn("example.test/1", json.dumps(view))
+        self.assertNotIn("y" * 1024, json.dumps(view))
+        self.assertNotIn("z" * 1024, json.dumps(view))
+        self.assertTrue(view["search_results_abbreviated"])
+        self.assertFalse(view["citation_verified"])
+        self.assertEqual(view["official_excerpt"], body)
+        self.assertIs(view["excerpt_truncated"], False)
+        for field in (
+            "official_version",
+            "source_sha256",
+            "official_excerpt",
+            "excerpt_truncated",
+        ):
+            self.assertEqual(view[field], full[field])
+        for field in page:
+            self.assertEqual(full[field], page[field])
+
+    def test_discovery_keeps_failures_and_unrecognized_results(self) -> None:
+        large: dict[str, JsonValue] = {
+            "provider": "legifrance",
+            "operation": "search",
+            "citation_verified": False,
+            "data": {"facets": ["f" * 5000], "results": [{"id": "X"}]},
+        }
+        cases: tuple[dict[str, JsonValue], ...] = (
+            {"provider": "judilibre"},
+            {"operation": "consult"},
+            {"citation_verified": True},
+            {"status": "unavailable"},
+            {"legifrance_status": "rate_limited"},
+            {"data": {"results": ["unknown" * 800]}},
+            {"data": {"results": [{"text": "motifs" * 800}]}},
+            {"data": {"results": [{"snippet": "court"}]}},
+        )
+        for change in cases:
+            candidate = {**large, **change}
+            self.assertIs(piste_tools.discovery(candidate), candidate)
+
     async def test_long_judgment_requires_an_explicit_complete_read(
         self,
     ) -> None:

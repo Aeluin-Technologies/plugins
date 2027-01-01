@@ -1,6 +1,7 @@
 """Use the central MCP with attenuated user authority, never PISTE credentials."""
 
 import asyncio
+import json
 import os
 from datetime import date
 from typing import Literal
@@ -46,6 +47,83 @@ def _retain_public_version(payload: str) -> None:
     ) as stream:
         if stream.write(data) != len(data):
             raise OSError("Incomplete public version")
+
+
+def _preview_hits(
+    hits: list[JsonValue], *, extracts: bool = False, depth: int = 0
+) -> list[JsonValue]:
+    """Shorten only search snippets, retaining identifiers, order and qualifications."""
+    if depth > 7:
+        raise ValueError("Unexpected search depth")
+    rows: list[JsonValue] = []
+    for hit in hits:
+        if not isinstance(hit, dict):
+            raise ValueError("Unexpected search row")
+        row = hit.copy()
+        for key, value in hit.items():
+            if key in {"sections", "extracts", "titles"} and isinstance(
+                value, list
+            ):
+                row[key] = _preview_hits(
+                    value, extracts=key == "extracts", depth=depth + 1
+                )
+            elif (
+                (key == "snippet" or (extracts and key == "value"))
+                and isinstance(value, str)
+                and len(value) > 384
+            ):
+                row[key] = value[:384] + "…"
+        rows.append(row)
+    return rows
+
+
+def discovery(record: dict[str, JsonValue]) -> dict[str, JsonValue]:
+    """Leave direct consultations and provider failures intact.
+
+    Keep the version, original receipt, full consultation excerpt and its
+    truncation status separate from all abbreviated discovery snippets.
+    """
+    data = record.get("data")
+    if (
+        record.get("provider") != "legifrance"
+        or record.get("operation") != "search"
+        or record.get("citation_verified") is not False
+        or record.get("status") not in (None, "ok")
+        or record.get("legifrance_status") not in (None, "ok")
+        or not isinstance(data, dict)
+        or not isinstance(results := data.get("results"), list)
+    ):
+        return record
+    try:
+        extra = record.get("librejustice")
+        size = len(json.dumps([data, extra], ensure_ascii=False))
+        if size < 4096:
+            return record
+        page = {
+            k: v for k, v in data.items() if k not in ("facets", "facettes")
+        }
+        page["results"] = _preview_hits(results)
+        view = record.copy()
+        view["data"] = page
+        if (
+            isinstance(extra, dict)
+            and extra.get("status") == "ok"
+            and isinstance(hits := extra.get("hits"), list)
+        ):
+            view["librejustice"] = {**extra, "hits": _preview_hits(hits)}
+        if (
+            view == record
+            or len(
+                json.dumps([page, view.get("librejustice")], ensure_ascii=False)
+            )
+            + 64
+            >= size
+        ):
+            return record
+        view["search_results_abbreviated"] = True
+        return view
+    except (ValueError, RecursionError):
+        return record
 
 
 def reading(record: dict[str, JsonValue]) -> dict[str, JsonValue]:
@@ -308,8 +386,9 @@ def research_tools() -> FunctionToolset[Dependencies]:
         page: int = 1,
         decision_date: date | None = None,
         decision_number: str | None = None,
+        full_metadata: bool = False,
     ) -> dict[str, JsonValue]:
-        """Search Légifrance and LibreJustice together by default. Use a short public legal question or keywords in French. Normative dated funds require at_date. Keep private case details out of the query. For a known judgment supply decision_date and decision_number together. An exact numeric CETAT lookup uses the docket instead of keywords. Read official_excerpt for the grounds. If excerpt_truncated is true, use consult_official_law before relying on omitted passages. Verify applicability separately."""
+        """Search Légifrance and LibreJustice together by default. Use a short public legal question or keywords in French. Normative dated funds require at_date. Keep private case details out of the query. For a known judgment supply decision_date and decision_number together. An exact numeric CETAT lookup uses the docket instead of keywords. Ranked snippets may be shortened. Request full_metadata for complete leads. Read official_excerpt for the grounds. If excerpt_truncated is true, use consult_official_law before relying on omitted passages. Verify applicability separately."""
         expected = None
         if decision_date is not None or decision_number is not None:
             if (
@@ -334,7 +413,7 @@ def research_tools() -> FunctionToolset[Dependencies]:
                 ):
                     query = number = digits
             expected = (decision_date, number)
-        return await call(
+        response = await call(
             ctx,
             "search",
             {
@@ -346,6 +425,7 @@ def research_tools() -> FunctionToolset[Dependencies]:
             },
             expected,
         )
+        return response if full_metadata else discovery(response)
 
     @result.tool
     async def consult_official_law(

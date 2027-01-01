@@ -2228,10 +2228,10 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
             store.rows[uid(key)] = record(
                 key,
                 "ResearchNote",
-                **{
-                    **store.rows[uid(14)].body.fields,
-                    "source_id": f"Source {key}",
-                },
+                source_id=f"Source {key}",
+                source_version="A",
+                verified_on="2026-01-07",
+                applicable_on="2026-01-03",
             )
         store.rows[uid(30)] = edge(
             30,
