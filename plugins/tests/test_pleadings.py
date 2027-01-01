@@ -2035,6 +2035,52 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
             self.assertIn("filing.specific_purpose", preview.review_issues)
             self.assertNotEqual(preview.variables["subject"], label)
 
+    async def test_public_tribunal_reference_survives_reload(self) -> None:
+        from galadril_plugins.law.writing import FilingText, Ground, Passage
+
+        key = "TA75-DTA-2300123-20230418"
+        label = "TA Paris, 18 avril 2023, n° 2300123"
+        self.store.rows[uid(14)] = record(
+            14,
+            "ResearchNote",
+            question="Q",
+            analysis="Secret",
+            source_kind="case_law",
+            source_id=key,
+            source_version="2023-04-18 | " + label,
+            applicable_on="2026-01-03",
+            verified_on="2026-01-07",
+        )
+        prose = FilingText(
+            grounds=(
+                Ground(
+                    heading="Portée",
+                    paragraphs=(
+                        Passage(
+                            text="Selon [i1], la condition est remplie.",
+                            authorities=(key,),
+                        ),
+                    ),
+                ),
+            )
+        )
+        self.store.rows[uid(3)] = record(
+            3,
+            "Filing",
+            title="Observations après expertise",
+            kind="replique",
+            revision_number="1",
+            body=prose.encode(),
+        )
+        draft = await prepare_pleading(self.store, self.selection)
+        self.assertIn(
+            f"Selon ||A|{key}|{label}||, la condition", draft.variables["body"]
+        )
+        self.assertEqual(
+            draft, await prepare_pleading(self.store, self.selection)
+        )
+        self.assertNotIn("Secret", str(draft.variables))
+
     async def test_public_paragraphs_and_source_pins_survive_reload(
         self,
     ) -> None:

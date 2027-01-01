@@ -3,6 +3,7 @@
 import asyncio
 import json
 import os
+import re
 from datetime import date
 from typing import Literal
 
@@ -18,6 +19,7 @@ from galadril_plugins.contentieux_administratif.research.legal import (
 )
 from galadril_plugins.contentieux_administratif.research.piste_references import (
     ArticleReference,
+    ReadingProvider,
     lead_ids,
     official_version,
 )
@@ -267,6 +269,16 @@ def research_tools() -> FunctionToolset[Dependencies]:
                 "fallback": "Use authorized public web research. No source or citation has been verified by this failed call.",
             }
 
+        # A quotation check returns a correlation digest, never an admission receipt.
+        digest = result.get("source_sha256")
+        checked = (
+            tool == "verify_citation"
+            and result.get("identity_verified") is True
+            and result.get("passage_verified") is True
+            and result.get("applicability_verified") is False
+            and isinstance(digest, str)
+            and re.fullmatch(r"[a-f0-9]{64}", digest)
+        )
         # Only a digest-matched local consultation can mint a receipt or excerpt.
         result = {
             k: v
@@ -280,6 +292,8 @@ def research_tools() -> FunctionToolset[Dependencies]:
                 "identity_status",
             }
         }
+        if checked:
+            result["source_sha256"] = digest
         status = result.get("legifrance_status", result.get("status"))
         reason_code = result.get("legifrance_reason", result.get("reason"))
         if status in ("rate_limited", "unavailable") and reason_code not in (
@@ -327,8 +341,33 @@ def research_tools() -> FunctionToolset[Dependencies]:
             else:
                 leads = lead_ids(result)
             for lead in leads if expected else leads[:1]:
-                first = await consult(ctx, "legifrance", lead, expected)
+                source: ReadingProvider = "legifrance"
+                if lead.startswith("TA"):
+                    # Broad discovery must not download a monthly index per hit.
+                    if tool != "get_decision":
+                        continue
+                    from .tribunal import TribunalKey
+
+                    ref = TribunalKey.parse(lead)
+                    dockets = result.get("docket_numbers")
+                    if (
+                        result.get("official_url")
+                        not in (ref.url, ref.url + ".xml")
+                        or result.get("date") != ref.day.isoformat()
+                        or not isinstance(dockets, list)
+                        or ref.number not in dockets
+                    ):
+                        result["identity_status"] = "mismatch"
+                        return result
+                    source = "justice_administrative"
+                first = await consult(ctx, source, lead, expected)
                 if first.get("status") in ("unavailable", "rate_limited"):
+                    if source == "justice_administrative":
+                        result["official_lookup"] = {
+                            k: first.get(k)
+                            for k in ("status", "stage", "reason")
+                        }
+                        result["identity_status"] = "interrupted"
                     if expected:
                         result["identity_status"] = "interrupted"
                     break
@@ -377,7 +416,7 @@ def research_tools() -> FunctionToolset[Dependencies]:
     async def get_decision(
         ctx: RunContext[Dependencies], url: str
     ) -> dict[str, JsonValue]:
-        """Read the full public decision and appeal chronology. Verify French citations separately against Légifrance."""
+        """Read the public decision. Check official_version and official_excerpt before citing. Use justice_administrative for TA archive IDs. Availability and relevance require separate review."""
         return await call(ctx, "get_decision", {"url": url})
 
     @result.tool
@@ -455,7 +494,7 @@ def research_tools() -> FunctionToolset[Dependencies]:
     @result.tool
     async def consult_official_law(
         ctx: RunContext[Dependencies],
-        provider: Provider,
+        provider: ReadingProvider,
         identifier: str,
         full_metadata: bool = False,
     ) -> dict[str, JsonValue]:
@@ -465,7 +504,7 @@ def research_tools() -> FunctionToolset[Dependencies]:
 
     async def consult(
         ctx: RunContext[Dependencies],
-        provider: Provider,
+        provider: ReadingProvider,
         identifier: str,
         expected: tuple[date, str] | ArticleReference | None = None,
     ) -> dict[str, JsonValue]:
@@ -492,7 +531,8 @@ def research_tools() -> FunctionToolset[Dependencies]:
         if (
             version is not None
             and version.identifier == identifier
-            and provider == "legifrance"
+            and provider in ("legifrance", "justice_administrative")
+            and provider == result.get("provider")
         ):
             if os.environ.get("GALADRIL_E2E_QUALIFICATION") == "draft":
                 await asyncio.to_thread(
@@ -512,14 +552,14 @@ def research_tools() -> FunctionToolset[Dependencies]:
     @result.tool
     async def verify_official_citation(
         ctx: RunContext[Dependencies],
-        provider: Provider,
+        provider: ReadingProvider,
         identifier: str,
         number: str,
         court: str,
         decision_date: date,
         passage: str,
     ) -> dict[str, JsonValue]:
-        """Check source identity and an exact passage in Légifrance. Use provider=legifrance and its official identifier; discovery results never verify a citation."""
+        """Check source identity and an exact passage. Use justice_administrative for archive keys beginning TA and legifrance for Légifrance IDs; discovery results never verify a citation."""
         return await call(
             ctx,
             "verify_citation",

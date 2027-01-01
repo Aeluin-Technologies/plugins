@@ -321,7 +321,7 @@ class RenderTest(unittest.TestCase):
 \ChargerPiecesGOL{1. Rapport}
 \EnteteDocument
 \Discussion
-\DiscussionGOL{[interne]\par Selon ||Q|le rapport|| (||P|1|3||), le point est établi (||N|LEGIARTI000006449326|art. L. 521-1 du CJA||).\par Le juge statue (||A|CETATEXT000008206147|CE, 6 février 2004, n° 240560||).\par ||B|Une citation longue pour ce contrôle de composition.||}
+\DiscussionGOL{[interne]\par Selon ||Q|le rapport|| (||P|1|3||), le point est établi (||N|LEGIARTI000006449326|art. L. 521-1 du CJA||).\par Le juge statue (||A|CETATEXT000008206147|CE, 6 février 2004, n° 240560||).\par Voir ||A|TA75-DTA-2300123-20230418|TA Paris, 18 avril 2023, n° 2300123||.\par ||B|Une citation longue pour ce contrôle de composition.||}
 \ParCesMotifs
 \ConclusionsGOL{Annuler la décision.}
 \SignatureActe
@@ -332,12 +332,18 @@ class RenderTest(unittest.TestCase):
             for hidden in ("Sources citées", "CETATEXT", "LEGIARTI", "||"):
                 self.assertNotIn(hidden, text)
             self.assertIn("6 février 2004", text)
+            self.assertIn("18 avril 2023", text)
+            self.assertNotIn("TA75-DTA", text)
             self.assertIn("p. 3", text)
             objects = _read(
                 root, "qpdf", "--json", "--json-key=qpdf", "main.pdf"
             )
             self.assertIn(
                 "https://www.legifrance.gouv.fr/ceta/id/CETATEXT000008206147",
+                objects,
+            )
+            self.assertIn(
+                "https://opendata.justice-administrative.fr/recherche/shareFile/TA75/DTA_2300123_20230418",
                 objects,
             )
             self.assertIn(

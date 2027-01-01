@@ -1050,7 +1050,7 @@
         \regex_match:nnTF {\A C\| [0-9]+ \| ([0-9]+|-) \| [^|]+ \Z} {##2}
          {\ra_print_evidence_quote:w ##2\q_stop}
          {
-          \regex_match:nnTF {\A [PIDNA]\| [A-Z0-9]+ \| [^|]* \Z} {##2}
+          \regex_match:nnTF {\A [PIDNA]\| [A-Z0-9\-]+ \| [^|]* \Z} {##2}
            {\ra_print_ref:w ##2\q_stop}
            {\ClassError{recoursadmin}{Invalid~reference}{Check~the~projection.}}
          }
@@ -1342,13 +1342,20 @@
  {\IfBooleanTF{#1}{\ra_gol_case:nn}{\ra_named_case:}}
 \cs_new_protected:Npn \ra_gol_case:nn #1#2
  {
-  \ra@check{\A (CETATEXT|JURITEXT)[0-9]{12}\Z}{#1}\ra@required{#2}
+  \ra@check{\A ((CETATEXT|JURITEXT)[0-9]{12}|TA[0-9]{2,3}-(DTA|ORTA)-[0-9]{7}-[0-9]{8})\Z}{#1}\ra@required{#2}
   \ra_case_known:nT {#1}
     {\ClassError{recoursadmin}{Duplicate~case}{Use~a~unique~key.}}
   \prop_put:Nnn \g_ra_arrets_prop {#1/label}{#2}
-  \regex_match:nnTF {\A CETATEXT} {#1}
-   {\prop_put:Nnn \g_ra_arrets_prop {#1/url}{https\c_colon_str //www.legifrance.gouv.fr/ceta/id/#1}}
-   {\prop_put:Nnn \g_ra_arrets_prop {#1/url}{https\c_colon_str //www.legifrance.gouv.fr/juri/id/#1}}
+  \regex_match:nnTF {\A TA} {#1}
+   {\ra_gol_tribunal:w #1\q_stop}
+   {\regex_match:nnTF {\A CETATEXT} {#1}
+     {\prop_put:Nnn \g_ra_arrets_prop {#1/url}{https\c_colon_str //www.legifrance.gouv.fr/ceta/id/#1}}
+     {\prop_put:Nnn \g_ra_arrets_prop {#1/url}{https\c_colon_str //www.legifrance.gouv.fr/juri/id/#1}}}
+ }
+\cs_new_protected:Npn \ra_gol_tribunal:w #1-#2-#3-#4\q_stop
+ {
+  \prop_put:Nnx \g_ra_arrets_prop {#1-#2-#3-#4/url}
+   {https\c_colon_str //opendata.justice-administrative.fr/recherche/shareFile/#1/#2\c_underscore_str #3\c_underscore_str #4}
  }
 \NewDocumentCommand{\ra_named_case:}{mmmm O{}}
  {\ra_arret_enregistrer:nnnnn {#1}{#2}{#3}{#4}{#5}}

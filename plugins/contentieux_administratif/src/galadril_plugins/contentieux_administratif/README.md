@@ -216,6 +216,17 @@ les passages dans les bases officielles, notamment
 [les données ouvertes de la justice administrative](https://opendata.justice-administrative.fr/)
 et [Légifrance](https://www.legifrance.gouv.fr/codes/texte_lc/LEGITEXT000006070933/).
 
+Pour les décisions des TA liées au [répertoire public mensuel](https://opendata.justice-administrative.fr/DTA/),
+une recherche énumère des pistes. Seule la consultation ciblée ouvre le
+fichier XML correspondant. Le fournisseur MCP `justice_administrative`
+accepte les identifiants structurés des décisions et ordonnances DTA et ORTA.
+Il vérifie le tribunal, le numéro et la date dans l’archive. Confirmer le
+passage par une seconde lecture et rapprocher les empreintes des deux
+réponses. Une publication révisée nécessite un nouvel examen. La date de
+lecture du jugement et la date de modification technique du XML ne prouvent
+pas la disponibilité historique. Les liens isolés vers un site de juridiction
+restent à vérifier séparément.
+
 Chaque analyste reçoit le [socle](skills/administratif/core/) et une seule
 [fiche d’instance](skills/administratif/instances/). Pour chaque niveau du
 graphe, les équipes de questions indépendantes confrontent normes,

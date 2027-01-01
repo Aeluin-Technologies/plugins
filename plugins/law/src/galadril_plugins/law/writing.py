@@ -17,7 +17,10 @@ from pydantic import (
 )
 
 AuthorityId = Annotated[
-    str, Field(pattern=r"^(?:LEGIARTI|CETATEXT|JURITEXT)[0-9]{12}$")
+    str,
+    Field(
+        pattern=r"^(?:(?:LEGIARTI|CETATEXT|JURITEXT)[0-9]{12}|TA[0-9]{2,3}-(?:DTA|ORTA)-[0-9]{7}-[0-9]{8})$"
+    ),
 ]
 ANCHOR = re.compile(r"\[([pai])([1-9][0-9]*)\]")
 
@@ -35,7 +38,10 @@ def literal(value: str) -> str:
     if (
         not value.strip()
         or not value.replace("\u00a0", " ").replace("\u202f", " ").isprintable()
-        or re.search(r"[\[\]\\|]|(?:LEGIARTI|CETATEXT|JURITEXT)\d+", value)
+        or re.search(
+            r"[\[\]\\|]|(?:(?:LEGIARTI|CETATEXT|JURITEXT)\d+|TA[0-9]{2,3}-(?:DTA|ORTA)-[0-9]{7}-[0-9]{8})",
+            value,
+        )
     ):
         raise ValueError("Invalid literal paragraph")
     return value

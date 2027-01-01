@@ -522,7 +522,9 @@ async def references(
     return "\n\n".join(sorted(citations))
 
 
-_AUTHORITY = re.compile(r"(?:LEGIARTI|CETATEXT|JURITEXT)[0-9]{12}")
+_AUTHORITY = re.compile(
+    r"(?:(?:LEGIARTI|CETATEXT|JURITEXT)[0-9]{12}|TA[0-9]{2,3}-(?:DTA|ORTA)-[0-9]{7}-[0-9]{8})"
+)
 _LOCATOR = re.compile(r"\[piece:([1-9][0-9]{0,3})(?::([1-9][0-9]{0,4}))?\]")
 
 
@@ -552,9 +554,7 @@ def print_paragraphs(
         kind = "N" if key.startswith("LEGIARTI") else "A"
         mapped[f"({label})"] = f"(||{kind}|{key}|{label}||)"
 
-    reference = (
-        r"\(\|\|[NA]\|(?:LEGIARTI|CETATEXT|JURITEXT)[0-9]{12}\|[^|]+\|\|\)"
-    )
+    reference = r"\(\|\|[NA]\|(?:(?:LEGIARTI|CETATEXT|JURITEXT)[0-9]{12}|TA[0-9]{2,3}-(?:DTA|ORTA)-[0-9]{7}-[0-9]{8})\|[^|]+\|\|\)"
     chain = re.compile(rf"{reference}(?:\s+{reference})+")
     provision = re.compile(
         r"\|\|N\|(LEGIARTI[0-9]{12})\|art\. ([LRDA]\. [0-9-]+(?: bis)?) du ([^|,]+)\|\|"

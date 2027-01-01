@@ -464,7 +464,7 @@ async def prepare_application(
                 unresolved.append(role + ("." + key if key else ""))
             if key:
                 if not any(
-                    k.startswith(("CETATEXT", "JURITEXT"))
+                    k.startswith(("CETATEXT", "JURITEXT", "TA"))
                     for k in report.references
                 ):
                     unresolved.append("jurisprudence." + key)

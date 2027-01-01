@@ -7,7 +7,7 @@ import unicodedata
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from html import unescape
-from typing import Self
+from typing import Literal, Self
 
 from galadril_plugins.contentieux_administratif.research.legal import NormRead
 from galadril_plugins.contentieux_administratif.research.piste_api import (
@@ -15,12 +15,16 @@ from galadril_plugins.contentieux_administratif.research.piste_api import (
 )
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, field_validator
 
+from .tribunal import TribunalKey, public_lead
+
+ReadingProvider = Provider | Literal["justice_administrative"]
+
 
 class Citation(BaseModel):
     model_config = ConfigDict(
         extra="forbid", frozen=True, hide_input_in_errors=True
     )
-    provider: Provider
+    provider: ReadingProvider
     identifier: str = Field(min_length=1, max_length=96)
     number: str = Field(min_length=1, max_length=128)
     court: str = Field(min_length=1, max_length=256)
@@ -105,13 +109,17 @@ def verify_reference(
     data = record.get("data")
     raw = (
         data.get("text")
-        if isinstance(data, dict) and citation.provider == "legifrance"
+        if isinstance(data, dict)
+        and citation.provider in ("legifrance", "justice_administrative")
         else data
     )
     identity = False
     passage = False
     if isinstance(raw, dict) and _source_matches(citation, record):
-        identity = _identity_matches(citation, raw)
+        identity = _identity_matches(citation, raw) and (
+            citation.provider != "justice_administrative"
+            or official_version(record) is not None
+        )
         passage = identity and _supports_passage(citation, raw)
     return {
         "identity_verified": identity,
@@ -128,7 +136,9 @@ class OfficialVersion(BaseModel):
     model_config = ConfigDict(
         extra="forbid", frozen=True, hide_input_in_errors=True
     )
-    identifier: str = Field(pattern=r"^(?:LEGIARTI|CETATEXT|JURITEXT)\d{12}$")
+    identifier: str = Field(
+        pattern=r"^(?:(?:LEGIARTI|CETATEXT|JURITEXT)[0-9]{12}|TA[0-9]{2,3}-(?:DTA|ORTA)-[0-9]{7}-[0-9]{8})$"
+    )
     label: str = Field(min_length=2, max_length=200)
     start: date
     end: date | None
@@ -263,6 +273,12 @@ def lead_ids(result: dict[str, JsonValue]) -> tuple[str, ...]:
                 "text_id",
             ):
                 raw = value.get(key)
+                if (
+                    key == "official_url"
+                    and isinstance(raw, str)
+                    and (lead := public_lead(raw))
+                ):
+                    found[lead] = None
                 if isinstance(raw, str) and (
                     match := re.fullmatch(
                         r"(?:https://(?:www[.])?legifrance[.]gouv[.]fr/[^?#]*)?((?:LEGIARTI|CETATEXT|JURITEXT)[0-9]{12})/?(?:[?#].*)?",
@@ -436,7 +452,7 @@ def official_version(record: dict[str, JsonValue]) -> OfficialVersion | None:
     data = record.get("data")
     key = record.get("id")
     if (
-        record.get("provider") != "legifrance"
+        record.get("provider") not in ("legifrance", "justice_administrative")
         or record.get("operation") != "consult"
         or not isinstance(data, dict)
         or not isinstance(key, str)
@@ -445,6 +461,9 @@ def official_version(record: dict[str, JsonValue]) -> OfficialVersion | None:
         ).hexdigest()
         != record.get("sha256")
     ):
+        return None
+    tribunal = record.get("provider") == "justice_administrative"
+    if tribunal != key.startswith("TA"):
         return None
     statute = key.startswith("LEGIARTI")
     raw = data.get("article" if statute else "text")
@@ -487,6 +506,28 @@ def official_version(record: dict[str, JsonValue]) -> OfficialVersion | None:
         court = raw.get("juridiction")
         if not isinstance(court, str) or not court.strip():
             return None
+        if tribunal:
+            try:
+                ref = TribunalKey.parse(key)
+            except ValueError:
+                return None
+            xml_digest = data.get("xml_sha256")
+            if (
+                ref.number != number
+                or ref.day != start
+                or ref.url != data.get("official_url")
+                or ref.member != data.get("member")
+                or ref.archive != data.get("archive")
+                or not isinstance(xml_digest, str)
+                or not re.fullmatch(r"[a-f0-9]{64}", xml_digest)
+            ):
+                return None
+            court = re.sub(
+                r"^tribunal administratif (?:de |d['’])",
+                "TA ",
+                court,
+                flags=re.I,
+            )
         label = _case_label(court, start, number, raw)
     try:
         return OfficialVersion(

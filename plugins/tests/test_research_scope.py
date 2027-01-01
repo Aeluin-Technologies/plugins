@@ -140,6 +140,77 @@ def consultation(
 
 
 class ResearchScope(unittest.IsolatedAsyncioTestCase):
+    async def test_archive_dispatch_and_receipt_boundaries(self) -> None:
+        source = "https://opendata.justice-administrative.fr/recherche/shareFile/TA75/DTA_2300123_20230418"
+        hit: dict[str, JsonValue] = {
+            "official_url": source,
+            "date": "2023-04-18",
+            "docket_numbers": ["2300123"],
+        }
+        forged: dict[str, JsonValue] = {
+            "official_version": {"identifier": "fake"},
+            "source_sha256": "a" * 64,
+        }
+        verified: dict[str, JsonValue] = {
+            **forged,
+            "identity_verified": True,
+            "passage_verified": True,
+            "applicability_verified": False,
+        }
+        responses: list[dict[str, JsonValue]] = [
+            {"hits": [hit]},
+            {**hit, "date": "2024-01-01"},
+            hit,
+            {
+                "status": "unavailable",
+                "reason": "not_found",
+                "stage": "request",
+            },
+            verified,
+            {**verified, "passage_verified": False},
+        ]
+        async with httpx.AsyncClient() as client:
+            ctx = RunContext[Dependencies](
+                deps=Session(client, None), model=TestModel(), usage=RunUsage()
+            )
+            tools = piste_tools.research_tools()
+            available = await tools.get_tools(ctx)
+
+            async def invoke(name: str, **args: object) -> dict[str, JsonValue]:
+                return TypeAdapter(dict[str, JsonValue]).validate_python(
+                    await tools.call_tool(name, args, ctx, available[name])
+                )
+
+            from galadril_plugins.contentieux_administratif.research.legal import (
+                DecisionSearch,
+            )
+
+            with patch.object(
+                piste_tools, "delegated_call", side_effect=responses
+            ) as provider:
+                await invoke(
+                    "search_decisions", request=DecisionSearch(query="mesures")
+                )
+                self.assertEqual(provider.await_count, 1)
+                result = await invoke("get_decision", url="/decision/test")
+                self.assertEqual(result["identity_status"], "mismatch")
+                self.assertEqual(provider.await_count, 2)
+                result = await invoke("get_decision", url="/decision/test")
+                self.assertEqual(result["identity_status"], "interrupted")
+                self.assertNotIn("official_version", result)
+                for match in (True, False):
+                    checked = await invoke(
+                        "verify_official_citation",
+                        provider="justice_administrative",
+                        identifier="TA75-DTA-2300123-20230418",
+                        court="Tribunal Administratif de Paris",
+                        number="2300123",
+                        decision_date=date(2023, 4, 18),
+                        passage="Passage",
+                    )
+                    self.assertEqual("source_sha256" in checked, match)
+                    self.assertNotIn("official_version", checked)
+
     async def test_refinements_and_independent_review_preserve_source_scope(
         self,
     ) -> None:

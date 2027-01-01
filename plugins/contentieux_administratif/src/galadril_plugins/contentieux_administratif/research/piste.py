@@ -34,6 +34,7 @@ from galadril_plugins.contentieux_administratif.research.piste_api import (
 )
 from galadril_plugins.contentieux_administratif.research.piste_references import (
     Citation,
+    ReadingProvider,
     verify_reference,
 )
 from galadril_plugins.contentieux_administratif.research.registry import (
@@ -46,7 +47,8 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from pydantic import JsonValue, ValidationError
 
-from .diagnostics import Failure
+from .diagnostics import Failure, transport
+from .tribunal import ArchiveFailure, read_decision
 
 
 def _federated_result(
@@ -114,7 +116,7 @@ def register(
         return client
 
     def unavailable(
-        provider: Provider, failure: PisteUnavailable
+        provider: ReadingProvider, failure: PisteUnavailable
     ) -> dict[str, JsonValue]:
         """Missing credentials are an availability result, never a fabricated legal source."""
         logging.getLogger("galadril_plugins.mcp").warning(
@@ -131,7 +133,11 @@ def register(
             "stage": failure.stage,
             "reason": failure.reason.value,
         }
-        if client is not None and client.throttled(provider):
+        if (
+            provider != "justice_administrative"
+            and client is not None
+            and client.throttled(provider)
+        ):
             return {
                 **details,
                 "status": "rate_limited",
@@ -205,7 +211,7 @@ def register(
 
     @server.tool(annotations=annotations, meta=metadata)
     async def get_decision(url: str) -> dict[str, JsonValue]:
-        """Read the full LibreJustice decision and appeal chronology from the returned public URL. Verify the French citation against Légifrance separately."""
+        """Read the full LibreJustice decision and appeal chronology from the returned public URL. Check citations separately with fetch and verify_citation on the official provider."""
         require_legal_read()
         try:
             path = decision_path(url)
@@ -294,23 +300,42 @@ def register(
             )
         return result
 
+    async def official(
+        provider: ReadingProvider, identifier: str
+    ) -> dict[str, JsonValue]:
+        if provider != "justice_administrative":
+            return await piste().decision(provider, identifier)
+        try:
+            return await read_decision(http, identifier)
+        except (httpx.HTTPError, TimeoutError, ValueError) as error:
+            reason = (
+                error.reason
+                if isinstance(error, ArchiveFailure)
+                else transport(error)
+            )
+            raise PisteUnavailable(
+                "Administrative archive unavailable",
+                reason=reason,
+                stage="request",
+            ) from None
+
     @server.tool(annotations=annotations, meta=metadata)
     async def fetch(
-        identifier: str, provider: Provider = "legifrance"
+        identifier: str, provider: ReadingProvider = "legifrance"
     ) -> dict[str, JsonValue]:
         """Retrieve an exact official decision or article by ID. Returns its original metadata, text, retrieval date and source hash. Distinguish grounds, abstracts, rapporteur conclusions and doctrine."""
         require_legal_read()
         try:
             async with concurrency:
-                return await piste().decision(provider, identifier)
+                return await official(provider, identifier)
         except PisteUnavailable as error:
             return unavailable(provider, error)
 
     @server.tool(annotations=annotations, meta=metadata)
     async def verify_citation(citation: Citation) -> dict[str, JsonValue]:
-        """Re-fetch the Légifrance source and check identity and passage. Other providers supply discovery only."""
+        """Re-fetch the official XML or Légifrance source and check identity and passage. Other providers supply discovery only."""
         require_legal_read()
-        if citation.provider != "legifrance":
+        if citation.provider == "judilibre":
             return {
                 "status": "unverified",
                 "verified": False,
@@ -320,9 +345,7 @@ def register(
             async with concurrency:
                 return verify_reference(
                     citation,
-                    await piste().decision(
-                        citation.provider, citation.identifier
-                    ),
+                    await official(citation.provider, citation.identifier),
                 )
         except PisteUnavailable as error:
             return unavailable(citation.provider, error)
