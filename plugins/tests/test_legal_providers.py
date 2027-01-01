@@ -111,7 +111,12 @@ class LegalProviderTest(unittest.IsolatedAsyncioTestCase):
             (
                 "https://other.example" + norm,
                 [article],
-                {"status": "unavailable", "reason": "redirect"},
+                {
+                    "status": "unavailable",
+                    "reason": "redirect",
+                    "stage": "request",
+                    "http_status": 308,
+                },
             ),
         ):
 
@@ -373,7 +378,13 @@ class DiagnosticTest(unittest.IsolatedAsyncioTestCase):
                         operation="search_decisions",
                     )
                     self.assertEqual(
-                        result, {"status": "unavailable", "reason": expected}
+                        result,
+                        {
+                            "status": "unavailable",
+                            "reason": expected,
+                            "stage": "decode" if code == 200 else "request",
+                            "http_status": code if code > 0 else None,
+                        },
                     )
         with patch.dict(os.environ, {}, clear=True):
             async with httpx.AsyncClient(

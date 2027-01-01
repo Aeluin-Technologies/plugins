@@ -12,7 +12,7 @@ from typing import Literal
 from galadril_plugin_clients.mcp import MCPUnavailable
 from pydantic import JsonValue
 
-from ..research.diagnostics import Failure, delegated_failure
+from ..research.diagnostics import delegated_failure, safe_failure
 from ..research.legal import DecisionSearch, NormSearch
 from ..research.piste_references import lead_ids
 
@@ -80,11 +80,10 @@ async def collect(
         ):
             status = str(result["status"])
             if stage is None:
-                stage = "provider_result"
-                cause = result.get("reason", status)
-                reason = next(
-                    (f.value for f in Failure if f.value == cause),
-                    "unconfirmed",
+                stage, reason, http_status = safe_failure(
+                    result.get("stage", "provider_result"),
+                    result.get("reason", status),
+                    result.get("http_status"),
                 )
         elif isinstance(hits, list) and all(
             isinstance(hit, dict) for hit in hits

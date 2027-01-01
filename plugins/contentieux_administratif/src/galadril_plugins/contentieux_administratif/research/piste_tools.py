@@ -262,6 +262,7 @@ def research_tools() -> FunctionToolset[Dependencies]:
             result = {
                 "stage": stage,
                 "reason": reason,
+                "http_status": status_code,
                 "status": "unavailable",
                 "fallback": "Use authorized public web research. No source or citation has been verified by this failed call.",
             }

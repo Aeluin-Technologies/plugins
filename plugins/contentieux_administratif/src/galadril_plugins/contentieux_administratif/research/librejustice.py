@@ -120,6 +120,7 @@ async def read_public(
     started = monotonic()
     outcome = "unavailable"
     failure = Failure.MISSING
+    http_status: int | None = None
     stage = "credentials"
     with trace.get_tracer("galadril.mcp").start_as_current_span(
         "mcp.librejustice.request",
@@ -133,6 +134,7 @@ async def read_public(
                 if key:
                     for _ in range(2):
                         stage = "request"
+                        http_status = None
                         async with http.stream(
                             "GET",
                             _ORIGIN + path,
@@ -142,6 +144,7 @@ async def read_public(
                             follow_redirects=False,
                         ) as response:
                             status = response.status_code
+                            http_status = status
                             span.set_attribute(
                                 "http.response.status_code", status
                             )
@@ -189,7 +192,12 @@ async def read_public(
                 {"operation": operation, "outcome": outcome},
             )
         failure.record(span, stage)
-        return {"status": "unavailable", "reason": failure.value}
+        return {
+            "status": "unavailable",
+            "reason": failure.value,
+            "stage": stage,
+            "http_status": http_status,
+        }
 
 
 async def read_norm(

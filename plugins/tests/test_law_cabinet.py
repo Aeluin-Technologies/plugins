@@ -303,8 +303,18 @@ class Cabinet(unittest.IsolatedAsyncioTestCase):
             if query.jurisdiction_type == ("TA",):
                 raise MCPUnavailable("secret detail")
             if query.jurisdiction_type == ("CAA",):
-                return {"status": "unavailable", "reason": "secret detail"}
-            return {"status": "unavailable", "reason": "read_timeout"}
+                return {
+                    "status": "unavailable",
+                    "reason": "secret detail",
+                    "stage": "secret detail",
+                    "http_status": True,
+                }
+            return {
+                "status": "unavailable",
+                "reason": "read_timeout",
+                "stage": "provider_transport",
+                "http_status": 504,
+            }
 
         async def norms(query: NormSearch) -> dict[str, JsonValue]:
             return {"status": "rate_limited", "reason": "rate_limited"}
@@ -325,7 +335,11 @@ class Cabinet(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(traces[0].reason, "rate_limited")
         self.assertEqual(traces[1].stage, "unconfirmed")
         self.assertEqual(traces[4].reason, "unconfirmed")
+        self.assertEqual(traces[4].stage, "unconfirmed")
+        self.assertIsNone(traces[4].http_status)
         self.assertEqual(traces[-1].reason, "read_timeout")
+        self.assertEqual(traces[-1].stage, "provider_transport")
+        self.assertEqual(traces[-1].http_status, 504)
         self.assertNotIn("secret", repr(traces))
 
     async def test_initiating_application_requires_each_specialist(

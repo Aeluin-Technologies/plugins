@@ -82,27 +82,28 @@ def delegated_failure(error: Exception) -> tuple[str, str, int | None]:
     kind: object = getattr(error, "kind", None)
     stage: object = getattr(error, "stage", None)
     status: object = getattr(error, "status", None)
+    return safe_failure(stage, kind, status)
+
+
+def safe_failure(
+    stage: object, kind: object, status: object
+) -> tuple[str, str, int | None]:
+    """Accept only closed vocabulary metadata from a transport or tool response."""
     known = {
-        "authentication",
-        "access_denied",
+        *(f.value for f in Failure),
         "catalogue_mismatch",
-        "connection",
         "unsupported_encoding",
         "authority_expired",
-        "http_error",
-        "invalid_response",
-        "response_too_large",
         "multiple_failures",
-        "protocol",
-        "rate_limited",
-        "redirect",
-        "timeout",
-        "transport",
         "unavailable",
         "unconfirmed",
-        "upstream",
     }
     stages = {
+        "credentials",
+        "oauth",
+        "request",
+        "cooldown",
+        "decode",
         "gateway_transport",
         "delegation_rejected",
         "delegation_response",
