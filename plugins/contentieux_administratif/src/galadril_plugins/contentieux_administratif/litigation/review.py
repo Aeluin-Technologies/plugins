@@ -42,15 +42,17 @@ async def run_json[T: BaseModel](
     spec: TaskSpec,
     *,
     before_send: Callable[[], Awaitable[None]] | None = None,
+    retry_invalid: bool = True,
 ) -> tuple[TaskResult, T]:
-    """Retry malformed JSON once, renewing scoped reads before each dispatch."""
+    """Renew reads before each dispatch. Respect single-attempt workflows."""
     if before_send is not None:
         await before_send()
     result = await _run(graph, spec)
     try:
         return result, model.model_validate_json(result.content)
     except ValidationError:
-        pass
+        if not retry_invalid:
+            raise ValueError("Invalid response retained for review") from None
     retry = TaskSpec.model_validate(
         {
             **spec.model_dump(),

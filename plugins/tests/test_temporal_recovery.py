@@ -179,6 +179,24 @@ class RecoveryTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn(provision, recovered.private_note())
         self.assertIsNotNone(recovered.release(CUTOFF, seed.scope))
         self.assertIsNone(seed.start)
+        original = decree["articles"]
+        decree["articles"] = [
+            {"id": provision, "num": "9", "content": "Remplacer un mot."}
+        ]
+        incomplete = await recover(seed, fetch)
+        self.assertEqual(incomplete.grade, Grade.PLAUSIBLE)
+        self.assertIsNotNone(incomplete.release(CUTOFF, seed.scope))
+        self.assertIsNone(incomplete.published)
+        decree["articles"] = original
+        article["lienModifications"] = [
+            {
+                "linkOrientation": "cible",
+                "linkType": "MODIFIE",
+                "textCid": creator,
+                "articleNum": "9",
+            }
+        ]
+        self.assertEqual((await recover(seed, fetch)).grade, Grade.VERIFIED)
         wrong = await recover(
             seed, fetch, Plan(creator=creator, provision="JORFARTI000000000111")
         )
@@ -203,3 +221,80 @@ class RecoveryTest(unittest.IsolatedAsyncioTestCase):
         unavailable = await recover(seed, offline, Plan())
         self.assertEqual(unavailable.grade, Grade.UNVERIFIED)
         self.assertIsNone(unavailable.release(CUTOFF, seed.scope))
+
+    async def test_unavailable_creator_never_erases_authenticated_version(
+        self,
+    ) -> None:
+        from galadril_plugins.contentieux_administratif.litigation.tools import (
+            Cabinet,
+        )
+
+        key = "LEGIARTI000000000123"
+        creator = "JORFTEXT000000000987"
+        text = "Rédaction témoin sous contrôle."
+        calls: list[str] = []
+
+        async def fetch(k: str) -> dict[str, JsonValue]:
+            calls.append(k)
+            if k != key:
+                raise TimeoutError
+            data: dict[str, JsonValue] = {
+                "article": {
+                    "id": key,
+                    "texte": text,
+                    "dateDebut": "2020-01-01",
+                    "dateFin": "2999-01-01",
+                    "etat": "VIGUEUR",
+                    "lienModifications": [
+                        {
+                            "linkType": "CREATION",
+                            "linkOrientation": "source",
+                            "textCid": creator,
+                            "articleNum": "2",
+                        }
+                    ],
+                }
+            }
+            return dict(
+                id=k,
+                provider="legifrance",
+                operation="consult",
+                data=data,
+                sha256=hashlib.sha256(
+                    json.dumps(
+                        data, sort_keys=True, ensure_ascii=False
+                    ).encode()
+                ).hexdigest(),
+            )
+
+        for essential in (True, False):
+            seed = assessment(
+                checks=(),
+                start=None,
+                published=None,
+                open_end=False,
+                passage=passage_digest(text),
+                indispensable=essential,
+            )
+            calls.clear()
+            record = await Cabinet.assess_statute(seed, fetch)
+            self.assertEqual(calls, [key, creator])
+            self.assertEqual(record.start, date(2020, 1, 1))
+            self.assertEqual(record.grade, Grade.PLAUSIBLE)
+            release = record.release(CUTOFF, seed.scope)
+            assert release is not None
+            self.assertEqual(
+                release["use"], "priority_review" if essential else "supplement"
+            )
+            self.assertIn("unavailable", record.private_note())
+            for field in ("available_at", "access_proof"):
+                self.assertIsNone(
+                    record.model_copy(update={field: None}).release(
+                        CUTOFF, seed.scope
+                    )
+                )
+            self.assertIsNone(
+                record.model_copy(update={"on": date(2019, 12, 31)}).release(
+                    CUTOFF, seed.scope
+                )
+            )

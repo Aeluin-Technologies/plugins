@@ -21,6 +21,7 @@ from pydantic_ai import RunContext
 
 from ..pleadings.authoring import Writer
 from ..pleadings.graph import PleadingRecords
+from ..research.recovery import recover
 from .monitor import (
     CabinetScope,
     Incoming,
@@ -39,6 +40,7 @@ from .workspace import Workspace
 class Cabinet(WorkflowToolset):
     """Offer the host a separate, explicitly selected, always provisional text path."""
 
+    assess_statute = staticmethod(recover)
     prepare_application = staticmethod(prepare_application)
     linked_proceedings = Workspace
     reminders = staticmethod(reminders)

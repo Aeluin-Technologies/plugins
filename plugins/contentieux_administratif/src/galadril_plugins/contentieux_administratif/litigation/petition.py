@@ -111,11 +111,21 @@ async def prepare_application(
     """Require a fresh grant even for retries, report reuse and final release."""
     packet = await authorize()
     admitted = packet.verify()
-    pin = identifier("petition-v1", packet.model_dump_json())
+
+    def scope_key(current: Packet) -> str:
+        # Keep task keys stable across workers with different hash seeds.
+        data = current.model_dump(mode="json")
+        data["unresolved"] = sorted(current.unresolved)
+        return identifier(
+            "petition-v1",
+            json.dumps(data, ensure_ascii=False, separators=(",", ":")),
+        )
+
+    pin = scope_key(packet)
 
     async def refresh() -> None:
         current = await authorize()
-        if identifier("petition-v1", current.model_dump_json()) != pin:
+        if scope_key(current) != pin:
             raise ValueError("Changed application scope")
 
     context = json.dumps(
@@ -171,11 +181,13 @@ async def prepare_application(
             Findings,
         )
         result, report = await run_json(
-            graph, Findings, spec, before_send=refresh
+            graph, Findings, spec, before_send=refresh, retry_invalid=False
         )
         expected = packet.parties if role == "procedure" else packet.acts
         if (
-            sorted(report.checked) != sorted(expected)
+            len(set(report.checked)) != len(report.checked)
+            or not set(expected) <= set(report.checked)
+            or not set(report.checked) <= set(packet.parties + packet.acts)
             or not set(report.references) <= admitted
         ):
             raise ValueError("Incomplete review or unauthorized authority")
@@ -198,6 +210,7 @@ async def prepare_application(
             Submission,
         ),
         before_send=refresh,
+        retry_invalid=False,
     )
     await refresh()
     submission.advice.reconcile(

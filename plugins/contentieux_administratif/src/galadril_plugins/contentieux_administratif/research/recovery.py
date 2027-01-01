@@ -179,8 +179,13 @@ def _origin(article: dict[str, JsonValue]) -> tuple[str, str] | None:
     links = {
         (cid, number)
         for link in _rows(article, "lienModifications")
-        if link.get("linkOrientation") == "source"
-        and link.get("linkType") in ("CREATION", "MODIFICATION", "CODIFICATION")
+        if (
+            link.get("linkOrientation") == "source"
+            and link.get("linkType")
+            in ("CREATION", "MODIFICATION", "CODIFICATION")
+            or link.get("linkOrientation") == "cible"
+            and link.get("linkType") in ("CREE", "MODIFIE")
+        )
         and isinstance(cid := link.get("textCid"), str)
         and re.fullmatch("JORFTEXT[0-9]{12}", cid)
         and isinstance(number := link.get("articleNum"), str)
@@ -189,8 +194,11 @@ def _origin(article: dict[str, JsonValue]) -> tuple[str, str] | None:
     return next(iter(links)) if len(links) == 1 else None
 
 
-async def recover(seed: Assessment, fetch: Fetch, plan: Plan) -> Assessment:
+async def recover(
+    seed: Assessment, fetch: Fetch, plan: Plan | None = None
+) -> Assessment:
     """Return a new reviewed candidate. Never supply an access proof or move a cutoff."""
+    plan = plan or Plan()
     read = await _read(fetch, seed.identifier)
     checks = list(seed.checks)
     if not read:
@@ -286,7 +294,14 @@ async def recover(seed: Assessment, fetch: Fetch, plan: Plan) -> Assessment:
                     kind="creator",
                     identifier=creator,
                     provision=matched[0] if match else plan.provision,
-                    outcome="matched" if match else "conflict",
+                    # An amending text may contain only a word substitution.
+                    # Failure to reconstruct the consolidated text from it is
+                    # not a contradiction of the official version.
+                    outcome="matched"
+                    if match
+                    else "unresolved"
+                    if automatic
+                    else "conflict",
                     digest=digest,
                     available_on=day,
                 )

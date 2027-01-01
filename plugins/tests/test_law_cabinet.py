@@ -296,9 +296,13 @@ class Cabinet(unittest.IsolatedAsyncioTestCase):
         )
 
         class Graph(SyntheticGraph):
+            coverage: tuple[str, ...] = packet.parties + packet.acts
+
             async def run(self, spec: TaskSpec) -> TaskResult:
                 self.specs.append(spec)
-                if spec.role == "redaction":
+                if self.invalid == "shape":
+                    content = "{}"
+                elif spec.role == "redaction":
                     content = answer.model_dump_json()
                 else:
                     content = json.dumps(
@@ -306,7 +310,7 @@ class Cabinet(unittest.IsolatedAsyncioTestCase):
                             findings="Constat de test",
                             gaps=["Réserve"],
                             checked=list(
-                                packet.parties
+                                self.coverage
                                 if spec.role == "procedure"
                                 else packet.acts
                             ),
@@ -340,6 +344,21 @@ class Cabinet(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(result.trace), 7)
         self.assertIn("jurisprudence", result.unresolved)
         self.assertNotIn("Incidence interne", repr(result))
+        graph = Graph()
+        graph.invalid = "shape"
+        with self.assertRaises(ValueError):
+            await Workflow.prepare_application(graph, authorized)
+        self.assertEqual(len(graph.specs), 1)
+        for coverage in (
+            packet.parties[:-1] + packet.acts,
+            packet.parties + ("out-of-scope",),
+            packet.parties + packet.parties,
+        ):
+            graph = Graph()
+            graph.coverage = coverage
+            with self.assertRaises(ValueError):
+                await Workflow.prepare_application(graph, authorized)
+            self.assertEqual(len(graph.specs), 1)
         graph = Graph()
 
         async def revoked() -> Packet:

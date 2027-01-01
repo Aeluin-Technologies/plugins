@@ -158,6 +158,13 @@ class Assessment(BaseModel):
             return False
         return all(
             (c.identifier == self.identifier and c.available_on is None)
+            # A failed lookup supplied no extra source. The independent proof
+            # for the article is still mandatory, even for a tentative use.
+            or (
+                c.outcome in ("unavailable", "missing")
+                and c.digest is None
+                and c.available_on is None
+            )
             or (c.available_on is not None and c.available_on < cutoff.date())
             for c in self.checks
         )
