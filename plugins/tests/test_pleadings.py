@@ -1509,6 +1509,143 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(ValueError, "narrative"):
             await prepare_pleading(self.store, self.selection)
 
+    async def test_prior_inventory_is_scoped_to_author_and_preview(
+        self,
+    ) -> None:
+        from galadril_plugins.contentieux_administratif.pleadings.prose import (
+            ExhibitCheck,
+        )
+        from galadril_plugins.law.writing import (
+            FilingText,
+            Ground,
+            Page,
+            Passage,
+        )
+
+        class Meter(Records):
+            searches = 0
+
+            async def search(
+                self, query: InstanceSearch
+            ) -> tuple[Instance, ...]:
+                if query.related_to == uid(50):
+                    self.searches += 1
+                return await super().search(query)
+
+        store = Meter()
+        pages = tuple(
+            Page(exhibit=uid(n), filing=uid(50), page=p)
+            for n, p in ((54, 3), (56, 1), (54, 1))
+        )
+        body = FilingText(
+            grounds=(
+                Ground(
+                    heading="Portée des avis",
+                    paragraphs=(
+                        Passage(
+                            text="Les avis [p1] [p2] concernent deux accès [p3].",
+                            pages=pages,
+                        ),
+                    ),
+                ),
+            )
+        )
+        prior = record(
+            50, "Filing", title="Défense", kind="defense", revision_number="1"
+        )
+        for row in (
+            record(
+                3,
+                "Filing",
+                title="Observations sur les avis",
+                kind="replique",
+                revision_number="1",
+                body=body.encode(),
+            ),
+            prior.model_copy(
+                update={
+                    "body": prior.body.model_copy(
+                        update={"documents": (f"{50:032x}",)}
+                    )
+                }
+            ),
+            edge(51, "CaseFilings", source=1, proceeding=2, target=50),
+            edge(
+                52,
+                "CasePositions",
+                source=1,
+                proceeding=2,
+                party=6,
+                filing=50,
+                target=53,
+            ),
+            record(53, "Position", relief="Rejet", grounds="Interne"),
+            record(
+                54, "Exhibit", title="Avis", number="2", fingerprint="a" * 64
+            ),
+            edge(
+                55,
+                "CaseExhibits",
+                source=1,
+                proceeding=2,
+                filing=50,
+                target=(54, 56),
+            ),
+            record(
+                56, "Exhibit", title="Plan", number="3", fingerprint="b" * 64
+            ),
+        ):
+            store.rows[row.instance_id] = row
+        first = ExhibitCheck(
+            exhibit=uid(54),
+            party=uid(6),
+            communicated_on=date(2026, 1, 7),
+            pages=6,
+            fingerprint="a" * 64,
+        )
+        second = first.model_copy(
+            update={"exhibit": uid(56), "fingerprint": "b" * 64}
+        )
+        selected = self.selection.model_copy(
+            update={
+                "exhibit_checks": (first, second),
+                "consulted_pages": frozenset(pages),
+            }
+        )
+        for expected in (3, 6):
+            preview = await prepare_pleading(store, selected)
+            self.assertEqual(store.searches, expected)
+            self.assertNotIn(
+                "exhibits.page_not_consulted", preview.review_issues
+            )
+            self.assertIn("pièce n° 3, p. 1", preview.variables["body"])
+        for alteration in (
+            {"party": uid(5)},
+            {"communicated_on": date(2026, 1, 11)},
+            {"fingerprint": "a" * 64},
+        ):
+            with self.assertRaises(ValueError):
+                await prepare_pleading(
+                    store,
+                    selected.model_copy(
+                        update={
+                            "exhibit_checks": (
+                                first,
+                                second.model_copy(update=alteration),
+                            )
+                        }
+                    ),
+                )
+        store.revoked.add(f"{56:032x}")
+        with self.assertRaises(PermissionError):
+            await prepare_pleading(store, selected)
+        store.revoked.clear()
+        store.rows[uid(55)] = edge(
+            55, "CaseExhibits", source=1, proceeding=2, filing=50, target=54
+        )
+        with self.assertRaises(ValueError):
+            await prepare_pleading(store, selected)
+
     async def test_prior_production_bound_to_role_hash_date_page_and_live_reads(
         self,
     ) -> None:

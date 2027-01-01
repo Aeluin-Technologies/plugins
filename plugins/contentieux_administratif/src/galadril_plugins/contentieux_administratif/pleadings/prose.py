@@ -51,26 +51,23 @@ class Scope:
     day: date
 
 
-async def _previous(
-    evidence: Evidence, scope: Scope, filing: str, check: ExhibitCheck
-) -> Instance:
-    if (
-        filing == scope.filing
-        or not check.party
-        or not check.communicated_on
-        or check.communicated_on > scope.day
-    ):
-        raise ValueError("Missing or future service")
+type _Inventories = dict[tuple[str, str], dict[str, Instance]]
+
+
+async def _inventory(
+    evidence: Evidence, scope: Scope, filing: str, party: str
+) -> dict[str, Instance]:
+    """Bind the whole inventory to a verified filing and author for one projection."""
     case = {"source": scope.case, "proceeding": scope.proceeding}
     one(await evidence.links("CaseFilings", target=filing, **case))
     prior = await evidence.entity(filing, "Filing")
     if len(prior.body.documents) != 1:
         raise ValueError("Missing earlier pleading")
     if not await evidence.links(
-        "CasePositions", filing=filing, party=check.party, **case
+        "CasePositions", filing=filing, party=party, **case
     ):
         raise ValueError("Missing earlier author")
-    if check.party != scope.author:
+    if party != scope.author:
         parties = (
             *await evidence.targets(
                 "ProceedingClaimants", "Party", source=scope.proceeding
@@ -79,12 +76,35 @@ async def _previous(
                 "ProceedingDefendants", "Party", source=scope.proceeding
             ),
         )
-        if check.party not in {row.instance_id for row in parties}:
+        if party not in {row.instance_id for row in parties}:
             raise ValueError("Unknown earlier party")
     rows = await evidence.targets(
         "CaseExhibits", "Exhibit", filing=filing, **case
     )
-    return one(tuple(row for row in rows if row.instance_id == check.exhibit))
+    return {row.instance_id: row for row in rows}
+
+
+async def _previous(
+    evidence: Evidence,
+    scope: Scope,
+    filing: str,
+    check: ExhibitCheck,
+    served: _Inventories,
+) -> Instance:
+    if (
+        filing == scope.filing
+        or not check.party
+        or not check.communicated_on
+        or check.communicated_on > scope.day
+    ):
+        raise ValueError("Missing or future service")
+    key = (filing, check.party)
+    if key not in served:
+        served[key] = await _inventory(evidence, scope, filing, check.party)
+    row = served[key].get(check.exhibit)
+    if row is None:
+        raise ValueError("Exhibit outside earlier production")
+    return row
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -100,13 +120,14 @@ async def _page(
     scope: Scope,
     exhibits: dict[str, Instance],
     pins: dict[str, ExhibitCheck],
+    served: _Inventories,
     issues: set[str],
 ) -> _Reference:
     check = pins.get(page.exhibit)
     if page.filing is not None:
         if check is None or page.exhibit in exhibits:
             raise ValueError("Unverified earlier production")
-        row = await _previous(evidence, scope, page.filing, check)
+        row = await _previous(evidence, scope, page.filing, check, served)
     else:
         if page.exhibit not in exhibits:
             raise ValueError("Unfiled evidence")
@@ -323,6 +344,7 @@ async def project(
     inventory = {row.instance_id: row for row in exhibits}
     numbers = {text(row, "number") for row in exhibits}
     timeline = {row.instance_id: row for row in events}
+    served: _Inventories = {}
     pages: dict[Page, _Reference] = {}
     passages = [p for ground in prose.grounds for p in ground.paragraphs]
     if {key for p in passages for key in p.authorities} != set(labels.values()):
@@ -331,7 +353,7 @@ async def project(
         for page in paragraph.pages:
             if page not in pages:
                 pages[page] = await _page(
-                    page, evidence, scope, inventory, pins, issues
+                    page, evidence, scope, inventory, pins, served, issues
                 )
     facts: list[str] = []
     for fact in prose.narrative:
