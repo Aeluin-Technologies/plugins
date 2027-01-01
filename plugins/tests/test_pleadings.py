@@ -391,6 +391,60 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(PermissionError):
             await prepare_pleading(self.store, selection)
 
+    async def test_two_named_exhibits_survive_filing_and_projection(
+        self,
+    ) -> None:
+        from galadril_plugins.contentieux_administratif.pleadings.prose import (
+            ExhibitCheck,
+        )
+        from galadril_plugins.law.composition import Binder
+        from galadril_plugins.law.writing import FilingText, Page
+
+        del self.store.rows[uid(30)]
+        pages: dict[tuple[str, int], Page] = {}
+        checks: list[ExhibitCheck] = []
+        for n, title, page in ((1, "Acte", 2), (2, "Reçu", 3)):
+            exhibit = uid(n + 9)
+            fingerprint = str(n) * 64
+            self.store.rows[exhibit] = record(
+                n + 9,
+                "Exhibit",
+                number=str(n),
+                title=title,
+                fingerprint=fingerprint,
+            )
+            pages[(f"D{n + 4:02}", page)] = Page(exhibit=exhibit, page=page)
+            checks.append(
+                ExhibitCheck(
+                    exhibit=exhibit, pages=page, fingerprint=fingerprint
+                )
+            )
+        ground = Binder(pages, {}).ground(
+            "Notification", "Le reçu [p6:3!] vise cet acte [p5:2!].", ()
+        )
+        filing = FilingText(grounds=(ground,))
+        self.assertEqual(FilingText.decode(filing.encode()), filing)
+        self.store.rows[uid(3)] = record(
+            3,
+            "Filing",
+            title="Annulation de la mesure",
+            kind="requete",
+            revision_number="1",
+            body=filing.encode(),
+        )
+        selection = self.selection.model_copy(
+            update={
+                "exhibit_checks": tuple(checks),
+                "consulted_pages": frozenset(pages.values()),
+            }
+        )
+        preview = await prepare_pleading(self.store, selection)
+        body = preview.variables["body"]
+        self.assertEqual(body.count("||I|"), 2)
+        self.assertLess(body.index("||I|2|3||"), body.index("||I|1|2||"))
+        self.assertEqual(len(preview.proofs), 1)
+        self.assertEqual(len(preview.proofs[0].documents), 2)
+
     async def test_source_review_is_private_and_bound_to_the_actual_paragraph(
         self,
     ) -> None:

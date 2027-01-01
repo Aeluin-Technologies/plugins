@@ -190,8 +190,10 @@ def _paragraph(
         normalized = block[1] + " " + pages[paragraph.pages[0]].display
     rendered = ANCHOR.sub(expand, normalized)
     result = print_paragraphs(rendered, local, numbers)
-    if paragraph.featured and not result.startswith("||C|"):
-        link = pages[paragraph.pages[paragraph.featured - 1]].display
+    if result.startswith("||C|") and len(paragraph.named_pages) > 1:
+        raise ValueError("A standalone extract can name only its own page")
+    for ordinal in () if result.startswith("||C|") else paragraph.named_pages:
+        link = pages[paragraph.pages[ordinal - 1]].display
         match = re.fullmatch(r"\[piece:(\d+):(\d+)\]", link)
         if not match:
             raise ValueError("Unbound principal exhibit")

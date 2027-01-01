@@ -31,10 +31,9 @@ class Binder:
         pages: list[Page] = []
         authorities: list[AuthorityId] = []
 
-        featured: int | None = None
+        featured: list[int] = []
 
         def locate(match: re.Match[str]) -> str:
-            nonlocal featured
             key = (f"D{int(match[1]):02}", int(match[2]))
             if key not in self.pages:
                 raise ValueError("Unknown exhibit page")
@@ -45,9 +44,7 @@ class Binder:
                 pages.append(page)
             ordinal = 1 + pages.index(page)
             if match[3]:
-                if featured is not None:
-                    raise ValueError("Ambiguous principal exhibit")
-                featured = ordinal
+                featured.append(ordinal)
             return f"[p{ordinal}]"
 
         def cite(match: re.Match[str]) -> str:
@@ -62,7 +59,9 @@ class Binder:
         bound = _LAW.sub(cite, _PAGE.sub(locate, line))
         return Passage(
             text=bound,
-            featured=featured,
+            featured=featured[0]
+            if len(featured) == 1
+            else tuple(featured) or None,
             pages=tuple(pages),
             authorities=tuple(authorities),
         )

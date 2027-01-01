@@ -53,7 +53,11 @@ class Page(Record):
         return hash((self.filing, self.exhibit, self.page))
 
 
-def _unmarked(value: int | None) -> bool:
+type _Ordinal = Annotated[int, Field(ge=1)]
+type _Featured = _Ordinal | Annotated[tuple[_Ordinal, ...], Field(min_length=2)]
+
+
+def _unmarked(value: _Featured | None) -> bool:
     return value is None
 
 
@@ -62,11 +66,10 @@ class Passage(Record):
 
     text: str
     pages: tuple[Page, ...] = ()
-    featured: int | None = Field(
+    featured: _Featured | None = Field(
         default=None,
-        ge=1,
         exclude_if=_unmarked,
-        description="Ordinal of the decisive current exhibit page to name at its anchor.",
+        description="One ordinal or several distinct current pages to name at their anchors.",
     )
     authorities: tuple[AuthorityId, ...] = ()
     locators: tuple[
@@ -79,15 +82,26 @@ class Passage(Record):
         ...,
     ] = ()
 
+    @property
+    def named_pages(self) -> tuple[int, ...]:
+        """Keep previous single-page filings byte compatible on the wire."""
+        if self.featured is None:
+            return ()
+        if isinstance(self.featured, int):
+            return (self.featured,)
+        return self.featured
+
     @model_validator(mode="after")
     def placements(self) -> "Passage":
         literal(ANCHOR.sub("", self.text))
-        if self.featured is not None and (
-            self.featured > len(self.pages)
-            or self.pages[self.featured - 1].filing is not None
-            or self.text.count(f"[p{self.featured}]") != 1
+        named = self.named_pages
+        if len(set(named)) != len(named) or any(
+            ordinal > len(self.pages)
+            or self.pages[ordinal - 1].filing is not None
+            or self.text.count(f"[p{ordinal}]") != 1
+            for ordinal in named
         ):
-            raise ValueError("Expected one current principal exhibit anchor")
+            raise ValueError("Expected one current anchor per named page")
         if self.locators and len(self.locators) != len(self.authorities):
             raise ValueError("Unbound pinpoint")
         if any(ANCHOR.search(q[0]) for q in re.finditer("«[^»]+»", self.text)):

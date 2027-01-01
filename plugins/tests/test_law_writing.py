@@ -347,6 +347,42 @@ if __name__ == "__main__":
 
 
 class CompositionTests(unittest.TestCase):
+    def test_distinct_named_exhibits_keep_their_own_pages(self) -> None:
+        from uuid import UUID
+
+        from galadril_plugins.law.composition import Binder
+        from galadril_plugins.law.writing import Narrative, Page
+
+        first = Page(exhibit=str(UUID(int=4)), page=2)
+        second = Page(exhibit=str(UUID(int=7)), page=5)
+        plain = Page(exhibit=str(UUID(int=8)), page=3)
+        event = str(UUID(int=9))
+        binder = Binder(
+            {("D03", 2): first, ("D07", 5): second, ("D08", 3): plain},
+            {p.exhibit: (event,) for p in (first, second, plain)},
+        )
+        line = "Le plan [p7:5!] et le constat [p3:2!] concordent avec la photo [p8:3]."
+        (fact,) = binder.narrate(line)
+        self.assertEqual(
+            Narrative.model_validate_json(fact.model_dump_json()), fact
+        )
+        self.assertEqual(fact.featured, (1, 2))
+        point = binder.ground("Le plan", line, ())
+        self.assertEqual(point.paragraphs[0].pages, (second, first, plain))
+        self.assertEqual(point.paragraphs[0].featured, (1, 2))
+        for marks in ((1, 1), (2, 4), (0, 1), (), (1,)):
+            with self.subTest(marks=marks), self.assertRaises(ValueError):
+                Passage(text=fact.text, pages=fact.pages, featured=marks)
+        previous = Page(exhibit=first.exhibit, page=2, filing=event)
+        with self.assertRaises(ValueError):
+            Passage(
+                text=fact.text, pages=(second, previous, plain), featured=(1, 2)
+            )
+        with self.assertRaises(ValueError):
+            binder.narrate(line + " Voir aussi [p7:5].")
+        with self.assertRaises(ValueError):
+            binder.narrate(line + " Page inconnue [p7:6!].")
+
     def test_scoped_anchors_and_paragraph_boundaries(self) -> None:
         from uuid import UUID
 
