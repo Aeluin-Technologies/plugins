@@ -1076,7 +1076,8 @@
     "recoursadmin.json",
     "dossier.json",
     "pleadings.json",
-    "pleadings_copy.json"
+    "pleadings_copy.json",
+    "consultation.json"
   ],
   "ontologies": [
     {
@@ -1250,6 +1251,12 @@
               "required": true
             },
             {
+              "id": "tenant_name",
+              "label": "Nom du cabinet ou de l’organisation destinataire des consultations internes",
+              "type": "text",
+              "required": false
+            },
+            {
               "id": "number_paragraphs",
               "label": "Numéroter les paragraphes des faits et de la discussion",
               "type": "boolean",
@@ -1312,6 +1319,19 @@
         "documents": true,
         "max_nodes": 64,
         "vault": [
+          {
+            "slot": "tenant_name",
+            "kind": "private",
+            "purposes": [
+              "create",
+              "update",
+              "rotate",
+              "document_inject",
+              "revoke",
+              "delete"
+            ],
+            "retention_days": 365
+          },
           {
             "slot": "party_name",
             "kind": "private",

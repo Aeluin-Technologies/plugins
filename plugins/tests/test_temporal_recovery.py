@@ -1,0 +1,205 @@
+"""An omitted extraction field is neither an exclusion nor evidence of availability."""
+
+import hashlib
+import json
+import unittest
+from datetime import UTC, date, datetime, timedelta
+
+from galadril_plugins.contentieux_administratif.research.applicability import (
+    Assessment,
+    Check,
+    Grade,
+)
+from galadril_plugins.contentieux_administratif.research.recovery import (
+    Plan,
+    passage_digest,
+    recover,
+)
+from pydantic import JsonValue
+
+NOW = datetime(2026, 1, 1, tzinfo=UTC)
+CUTOFF = datetime(2025, 2, 1, tzinfo=UTC)
+
+
+def assessment(**updates: object) -> Assessment:
+    fields: dict[str, object] = dict(
+        identifier="LEGIARTI000000000123",
+        scope="a" * 64,
+        passage="b" * 64,
+        question=1,
+        proposition="Condition de renouvellement",
+        on=date(2025, 1, 1),
+        start=date(2020, 1, 1),
+        published=date(2019, 12, 30),
+        open_end=True,
+        available_at=CUTOFF,
+        access_proof="d" * 64,
+        checked_at=NOW,
+        reason="Vérification indépendante du régime.",
+        impact="Risque d’irrecevabilité",
+        checks=(
+            Check(
+                kind="chronology",
+                identifier="LEGIARTI000000000123",
+                outcome="matched",
+                digest="b" * 64,
+            ),
+        ),
+        uncertainty="none",
+    )
+    return Assessment.model_validate({**fields, **updates})
+
+
+class UseTest(unittest.TestCase):
+    def test_metadata_is_not_a_legal_objection(self) -> None:
+        known = assessment()
+        self.assertEqual(known.grade, Grade.VERIFIED)
+        partial = assessment(published=None)
+        self.assertEqual(partial.grade, Grade.STRONG)
+
+        def project(value: Assessment) -> dict[str, JsonValue]:
+            result = value.release(CUTOFF, "a" * 64)
+            assert result is not None
+            return result
+
+        self.assertEqual(project(partial)["use"], "supplement")
+        self.assertNotIn("publication", str(project(partial)))
+        self.assertIn("publication", partial.private_note())
+        unknown = assessment(start=None)
+        self.assertEqual(unknown.grade, Grade.PLAUSIBLE)
+        self.assertEqual(project(unknown)["use"], "supplement")
+        self.assertEqual(
+            project(assessment(start=None, indispensable=True))["use"],
+            "priority_review",
+        )
+        self.assertEqual(
+            project(assessment(uncertainty="ambiguïté transitoire"))["wording"],
+            "conditional",
+        )
+        self.assertEqual(
+            assessment(conflict=True, uncertainty="Conflit de versions").grade,
+            Grade.CONTESTED,
+        )
+        self.assertEqual(assessment(passage=None).grade, Grade.UNVERIFIED)
+        self.assertEqual(
+            assessment(open_end=False, end=date(2025, 1, 1)).grade,
+            Grade.EXCLUDED,
+        )
+
+    def test_visibility_never_follows_from_confidence(self) -> None:
+        for record in (
+            assessment(available_at=None),
+            assessment(access_proof=None),
+            assessment(available_at=CUTOFF + timedelta(microseconds=1)),
+            assessment(passage=None),
+            assessment(start=date(2025, 1, 2)),
+            assessment(published=date(2026, 1, 1)),
+        ):
+            self.assertIsNone(record.release(CUTOFF, "a" * 64))
+        self.assertIsNone(assessment().release(CUTOFF, "f" * 64))
+        self.assertIsNone(
+            assessment().release(CUTOFF.replace(tzinfo=None), "a" * 64)
+        )
+        self.assertEqual(assessment(available_at=None).grade, Grade.VERIFIED)
+        self.assertEqual(assessment(open_end=False).grade, Grade.STRONG)
+        self.assertEqual(
+            assessment(published=None, open_end=False).grade, Grade.PLAUSIBLE
+        )
+        self.assertIsNone(
+            assessment(conflict=True, uncertainty="Deux sources").release(
+                CUTOFF, "a" * 64
+            )
+        )
+
+
+class RecoveryTest(unittest.IsolatedAsyncioTestCase):
+    async def test_bound_chronology_and_publication(self) -> None:
+        key = "LEGIARTI000000000123"
+        creator = "JORFTEXT000000000234"
+        provision = "JORFARTI000000000345"
+        article: dict[str, JsonValue] = {
+            "id": key,
+            "texte": "Texte intégral du cas synthétique.",
+            "articleVersions": [
+                {"id": key, "dateDebut": "2020-01-01"},
+                {"id": "other", "dateDebut": "2010-01-01"},
+            ],
+            "dateFin": "2999-01-01",
+            "etat": "VIGUEUR",
+            "lienModifications": [
+                {
+                    "linkOrientation": "source",
+                    "linkType": "CREATION",
+                    "textCid": creator,
+                    "articleNum": "9",
+                }
+            ],
+        }
+        decree: dict[str, JsonValue] = {
+            "cid": creator,
+            "dateParution": "2019-12-30",
+            "articles": [
+                {
+                    "id": provision,
+                    "num": "9",
+                    "content": "Article témoin. Texte intégral du cas synthétique.",
+                }
+            ],
+        }
+        calls: list[str] = []
+
+        async def fetch(k: str) -> dict[str, JsonValue]:
+            calls.append(k)
+            data: dict[str, JsonValue] = (
+                {"article": article} if k == key else decree
+            )
+            return {
+                "operation": "consult",
+                "provider": "legifrance",
+                "id": k,
+                "data": data,
+                "sha256": hashlib.sha256(
+                    json.dumps(
+                        data, sort_keys=True, ensure_ascii=False
+                    ).encode()
+                ).hexdigest(),
+            }
+
+        seed = assessment(
+            start=None,
+            open_end=False,
+            published=None,
+            checks=(),
+            passage=passage_digest("Texte intégral du cas synthétique."),
+        )
+        recovered = await recover(seed, fetch, Plan())
+        self.assertEqual(calls, [key, creator])
+        self.assertEqual(recovered.grade, Grade.VERIFIED)
+        self.assertEqual(recovered.published, date(2019, 12, 30))
+        self.assertIn(provision, recovered.private_note())
+        self.assertIsNotNone(recovered.release(CUTOFF, seed.scope))
+        self.assertIsNone(seed.start)
+        wrong = await recover(
+            seed, fetch, Plan(creator=creator, provision="JORFARTI000000000111")
+        )
+        self.assertEqual(wrong.grade, Grade.CONTESTED)
+        self.assertIsNone(wrong.release(CUTOFF, seed.scope))
+        article["nota"] = (
+            "Une disposition transitoire précise la date d’entrée en vigueur."
+        )
+        pending = await recover(seed, fetch, Plan())
+        self.assertEqual(pending.grade, Grade.PLAUSIBLE)
+        self.assertNotEqual(pending.uncertainty, "none")
+        article["dateDebut"] = "2021-01-01"
+        conflicting = await recover(seed, fetch, Plan())
+        self.assertEqual(conflicting.grade, Grade.CONTESTED)
+        article["texte"] = "Autre rédaction."
+        mismatch = await recover(seed, fetch, Plan())
+        self.assertIsNone(mismatch.release(CUTOFF, seed.scope))
+
+        async def offline(k: str) -> dict[str, JsonValue]:
+            raise TimeoutError
+
+        unavailable = await recover(seed, offline, Plan())
+        self.assertEqual(unavailable.grade, Grade.UNVERIFIED)
+        self.assertIsNone(unavailable.release(CUTOFF, seed.scope))

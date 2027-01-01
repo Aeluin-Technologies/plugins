@@ -24,6 +24,7 @@ from galadril_plugins.contentieux_administratif.pleadings import (
     prepare_pleading,
     reviewed_pleading,
 )
+from galadril_plugins.law.strategy import Advice, AdviceParagraph
 from pydantic import JsonValue, TypeAdapter
 
 
@@ -236,6 +237,16 @@ class MemoryWriter:
                 },
             )
         )
+
+
+def advice(key: str) -> Advice:
+    return Advice(
+        subject="Évaluation du risque",
+        paragraphs=(
+            AdviceParagraph(points=(key,), text="Réserve strictement interne."),
+        ),
+        recommendation="Vérifier la date du registre.",
+    )
 
 
 class PleadingsTest(unittest.IsolatedAsyncioTestCase):
@@ -546,6 +557,28 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(preview.proofs), 1)
         self.assertEqual(len(preview.proofs[0].documents), 2)
 
+    def test_authorities_share_parentheses(self) -> None:
+        from galadril_plugins.contentieux_administratif.pleadings.details import (
+            print_paragraphs,
+        )
+
+        labels = {
+            "art. R. 10 du code du travail": "LEGIARTI000000000101",
+            "art. L. 5 du code du travail": "LEGIARTI000000000102",
+            "art. R. 12 du code du travail": "LEGIARTI000000000103",
+            "CE, 1er mars 2000, n° 123": "CETATEXT000000000104",
+            "art. R. 9 du CJA": "LEGIARTI000000000105",
+        }
+        result = print_paragraphs(
+            "Texte " + " ".join(f"({v})" for v in labels) + ".", labels, set()
+        )
+        self.assertEqual(result.count(" du code du travail"), 1)
+        self.assertEqual(result.count(" ; "), 2)
+        self.assertNotIn(") (", result)
+        for key in labels.values():
+            self.assertEqual(result.count(key), 1)
+        self.assertEqual(print_paragraphs("(a) (b)", labels, set()), "(a) (b)")
+
     async def test_exhibit_groups_use_authenticated_lengths_and_keep_page_pins(
         self,
     ) -> None:
@@ -581,8 +614,18 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
         prose = FilingText(
             grounds=(
                 Ground(
+                    section="Sur les moyens communs",
                     heading="Publicité",
                     paragraphs=(
+                        Passage(
+                            text="Le dossier [p1] [p2] [p3].",
+                            pages=(
+                                pages[1],
+                                pages[0],
+                                Page(exhibit=uid(11), page=5),
+                            ),
+                            featured=1,
+                        ),
                         Passage(
                             text="Deux affichages [p1] [p2][p3].", pages=pages
                         ),
@@ -619,6 +662,8 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
         )
         preview = await prepare_pleading(self.store, selection)
         text = preview.variables["body"]
+        self.assertIn("[partie]Sur les moyens communs", text)
+        self.assertIn("||I|2|2, 5|| ; ||P|1|-||", text)
         self.assertIn(
             "Deux affichages (||P|1|-|| ; ||P|2|2|| ; ||P|3|3||).", text
         )
@@ -915,9 +960,75 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
                     day=date(2025, 1, 2),
                 )
             self.assertEqual(tuple(writer.saved), before)
+        from datetime import UTC, datetime
+
+        from galadril_plugins.contentieux_administratif.litigation.research_graph import (
+            assessment_scope,
+        )
+        from galadril_plugins.contentieux_administratif.research.applicability import (
+            Assessment,
+            Check,
+        )
+
+        cutoff = datetime(2025, 1, 2, tzinfo=UTC)
+        owner = assessment_scope(
+            case,
+            await self.store.get(uid(2)),
+            await self.store.get(uid(5)),
+            cutoff,
+        )
+        audit = Assessment(
+            identifier="LEGIARTI000000000321",
+            scope=owner,
+            passage="b" * 64,
+            question=1,
+            proposition=inquiry.issues[0].rule,
+            on=inquiry.issues[0].on,
+            start=date(2020, 1, 1),
+            published=None,
+            open_end=True,
+            available_at=cutoff,
+            access_proof="d" * 64,
+            checked_at=datetime(2026, 1, 1, tzinfo=UTC),
+            reason="Source consultée",
+            impact="secret temporel",
+            checks=(
+                Check(
+                    kind="chronology",
+                    identifier="LEGIARTI000000000321",
+                    outcome="matched",
+                    digest="b" * 64,
+                ),
+            ),
+            uncertainty="none",
+            indispensable=True,
+        )
+        for replacement in (
+            {"scope": "c" * 64},
+            {"available_at": None},
+            {"proposition": "Autre question"},
+        ):
+            rejected = Writer()
+            with self.assertRaisesRegex(ValueError, "invalid_receipt"):
+                await record_inquiry(
+                    rejected,
+                    case=case,
+                    proceeding=await self.store.get(uid(2)),
+                    claimant=await self.store.get(uid(5)),
+                    aliases={"D01": "a" * 32, "D02": "b" * 32},
+                    inquiry=inquiry,
+                    observed=inquiry.evidence(),
+                    consulted={},
+                    day=cutoff.date(),
+                    cutoff=cutoff,
+                    assessments=(audit.model_copy(update=replacement),),
+                )
+            self.assertFalse(rejected.saved)
         writer = Writer()
         graph = await record_inquiry(
             writer,
+            cutoff=cutoff,
+            assessments=(audit,),
             case=case,
             proceeding=await self.store.get(uid(2)),
             claimant=await self.store.get(uid(5)),
@@ -954,6 +1065,19 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(graph.questions), 4)
         self.assertNotIn("Une attestation manque", repr(graph.questions))
         note = await graph.recall(self.store, "q1")
+        self.assertIn("priority_review", json.dumps(note))
+        self.assertNotIn("secret temporel", json.dumps(note))
+        private = [
+            row
+            for row in graph.records
+            if row.definition.symbol == "ResearchNote"
+        ]
+        self.assertEqual(len(private), 1)
+        self.assertIn(
+            "secret temporel", str(private[0].body.fields["hypothesis"])
+        )
+        self.assertIn("publication", str(private[0].body.fields["analysis"]))
+        self.assertEqual(note["authorities"], [])
         self.assertEqual(note["support"], ["D01"])
         self.assertEqual(note["against"], ["D02"])
         self.assertEqual(note["gap"], "Une attestation manque")
@@ -1621,6 +1745,7 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
             )
         )
         submission = Submission(
+            advice=advice("retard"),
             kind="demande_instruction",
             subject="Communication du registre et calendrier",
             review=review,
@@ -1706,6 +1831,7 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
             ground=Ground(heading="Horaires", paragraphs=(paragraph,)),
         )
         submission = Submission(
+            advice=advice("point"),
             kind="requete",
             subject="Annulation du refus",
             review=SelectionReview(assessments=(request,)),
@@ -1745,6 +1871,7 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
         from galadril_plugins.law.writing import Ground, Passage
 
         proposal = Submission(
+            advice=advice("risk"),
             kind="replique",
             subject="Observations sur la réponse du service",
             review=SelectionReview(
@@ -1776,11 +1903,28 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
             Submission(
                 kind="replique",
                 subject="Réplique – conclusions",
+                advice=proposal.advice,
                 review=proposal.review,
             )
+        from galadril_plugins.contentieux_administratif.pleadings import (
+            AdviceBindings,
+            advice_request,
+        )
+
+        for bad in (advice("support"), advice("nonexistent")):
+            with self.assertRaises(ValueError):
+                Submission.model_validate(
+                    {**proposal.model_dump(), "advice": bad}
+                )
+        with self.assertRaises(ValueError):
+            Submission.model_validate(proposal.model_dump(exclude={"advice"}))
         note = proposal.review.confidential_note()
         self.assertIn("Audit privé.", note)
         self.assertIn("Étudier un accord.", note)
+        with self.assertRaises(ValueError):
+            proposal.advice.check_public(
+                "Texte public. Réserve strictement interne."
+            )
         writer = MemoryWriter(self.store)
         dossier = Dossier(
             case=self.store.rows[uid(1)],
@@ -1790,6 +1934,7 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
             approved_support=frozenset({"support"}),
         )
         for bad in (
+            replace(dossier, unresolved=frozenset({"support"})),
             replace(dossier, requests=()),
             replace(dossier, approved_support=frozenset()),
             replace(
@@ -1821,6 +1966,53 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
             draft.variables["relief"], "\n\n".join(dossier.requests)
         )
         self.assertEqual(draft, await prepare_pleading(self.store, selected))
+        self.assertNotIn("Réserve strictement interne", str(draft.variables))
+        position = self.store.rows[uid(103)]
+        binding = AdviceBindings(
+            activation_revision=self.bindings.activation_revision,
+            template_id=self.bindings.template_id,
+            template_version=self.bindings.template_version,
+            tenant_name=self.bindings.party_name,
+        )
+
+        async def letter(tenant: str) -> dict[str, JsonValue]:
+            return await advice_request(
+                self.store,
+                binding,
+                tenant_id=tenant,
+                case_id=uid(1),
+                proceeding_id=uid(2),
+                party_id=uid(5),
+                position_id=position.instance_id,
+            )
+
+        payload = await letter("test")
+        doc = payload["document"]
+        assert isinstance(doc, dict)
+        self.assertEqual(
+            doc["variables"],
+            {
+                "advice_subject": proposal.advice.subject,
+                "advice_body": "Réserve strictement interne.",
+                "recommendation": proposal.advice.recommendation,
+            },
+        )
+        self.assertIn("tenant_name", str(doc["bindings"]))
+        self.assertNotIn("party_address", str(doc["bindings"]))
+        self.assertNotIn("Audit privé", str(doc))
+        with self.assertRaises(ValueError):
+            await letter("other")
+        self.store.revoked.add("revoked")
+        self.store.rows[uid(103)] = position.model_copy(
+            update={
+                "body": position.body.model_copy(
+                    update={"documents": ("revoked",)}
+                )
+            }
+        )
+        with self.assertRaises(PermissionError):
+            await letter("test")
+        self.store.rows[uid(103)] = position
         for label in (
             "Réplique",
             "Mémoire en réplique",
@@ -2390,6 +2582,85 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(draft.variables["opponent_names"], "Commune")
         self.assertEqual(draft.variables["coparty_names"], "Coauteur")
         self.assertEqual(draft.variables["address_intro"], "")
+
+    async def test_state_and_beneficiary_have_distinct_appearances(
+        self,
+    ) -> None:
+        from galadril_plugins.contentieux_administratif.pleadings.opening import (
+            PartyCheck,
+        )
+
+        self._complete_public_addresses()
+        opening = self.selection.opening
+        assert opening is not None
+        self.store.rows[uid(24)] = edge(
+            24, "ProceedingDefendants", source=2, target=(6, 17)
+        )
+        self.store.rows[uid(26)] = edge(
+            26,
+            "Appearance",
+            proceeding=2,
+            participant=6,
+            capacity=8,
+            representative=33,
+        )
+        self.store.rows[uid(32)] = edge(
+            32,
+            "Appearance",
+            proceeding=2,
+            participant=17,
+            capacity=18,
+            representative=19,
+        )
+        for n, name in ((33, "le préfet"), (19, "sa présidente")):
+            self.store.rows[uid(n)] = record(n, "Party", name=name)
+        for n, quality in ((8, "défendeur"), (18, "bénéficiaire")):
+            self.store.rows[uid(n)] = record(
+                n,
+                "Participation",
+                quality=quality,
+                representation="statutory_representative",
+            )
+        for n, name in ((6, "État"), (17, "Entreprise")):
+            self.store.rows[uid(n)] = record(
+                n,
+                "Party",
+                name=name,
+                party_kind="legal_person",
+                public_postal_address=f"{n} voie de test",
+            )
+        state = PartyCheck(
+            party=uid(6),
+            revision=1,
+            identity="confirmed",
+            nature="state",
+            address_kind="administrative",
+            checked_on=self.selection.signed_on,
+            source="record:acte",
+        )
+        company = state.model_copy(
+            update={
+                "party": uid(17),
+                "nature": "private",
+                "address_kind": "registered",
+            }
+        )
+        checks = tuple(c for c in opening.parties if c.party != uid(6)) + (
+            state,
+            company,
+        )
+        selected = self.selection.model_copy(
+            update={"opening": opening.model_copy(update={"parties": checks})}
+        )
+        draft = await prepare_pleading(self.store, selected)
+        self.assertEqual(
+            draft.variables["opponents"].splitlines()[0],
+            "État, adresse administrative 6 voie de test, représenté par le préfet",
+        )
+        self.assertIn(
+            "\n\nEntreprise, bénéficiaire, dont le siège social est situé 17 voie de test, représentée par sa présidente",
+            draft.variables["opponents"],
+        )
 
     async def test_statutory_representation_and_dated_subject(self) -> None:
         self.store.rows[uid(6)] = record(

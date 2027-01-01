@@ -72,6 +72,32 @@ def main() -> None:
         json.dumps(letter, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
+    consultation = {
+        "name": "Consultation confidentielle — diffusion interne",
+        "description": "Lettre interne réservée au tenant, sans signature ni dépôt.",
+        "entrypoint": "main.tex",
+        "assets": [
+            {"path": path.name, "data": path.read_text(encoding="utf-8")}
+            for path in (
+                source / "recoursadmin.cls",
+                source / "consultation" / "main.tex",
+            )
+        ],
+        "variables": {
+            key: {"kind": "text", "required": True}
+            for key in (
+                "vault_tenant_name",
+                "advice_subject",
+                "advice_body",
+                "recommendation",
+            )
+        },
+    }
+    root.joinpath("consultation.json").write_text(
+        json.dumps(consultation, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
     assets_for_filing = [
         {"path": path.name, "data": path.read_text(encoding="utf-8")}
         for path in (

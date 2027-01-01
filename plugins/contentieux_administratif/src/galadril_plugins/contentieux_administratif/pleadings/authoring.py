@@ -11,9 +11,9 @@ from galadril_plugins.contentieux_administratif.litigation.purpose import (
     FilingKind,
     specific_purpose,
 )
-from galadril_plugins.law.strategy import Prior, SelectionReview
+from galadril_plugins.law.strategy import Advice, Prior, SelectionReview
 from galadril_plugins.law.writing import Page, Record, literal
-from pydantic import JsonValue, model_validator
+from pydantic import Field, JsonValue, model_validator
 
 from .consultations import Omission, ResearchReview
 from .opening import Opening
@@ -51,10 +51,12 @@ class Submission(Record):
     ]
     subject: str
     review: SelectionReview
+    advice: Advice = Field(repr=False)
     omitted_authorities: tuple[Omission, ...] = ()
 
     @model_validator(mode="after")
     def purpose(self) -> "Submission":
+        self.advice.reconcile(self.review.assessments)
         if not specific_purpose(literal(self.subject), FilingKind(self.kind)):
             raise ValueError("Missing distinct filing purpose")
         return self
@@ -74,6 +76,7 @@ class Dossier:
     authorities: tuple[Instance, ...] = ()
     opening: Opening | None = None
     instruction: InstructionPlan | None = None
+    unresolved: frozenset[str] = frozenset()
     known_risks: frozenset[str] = frozenset()
     approved_duties: frozenset[str] = frozenset()
     approved_support: frozenset[str] = frozenset()
@@ -96,6 +99,9 @@ async def record_draft(
     procedural order and allowed initiatives. Draft projection independently
     checks current links, exhibit pages, research and roles before release.
     """
+    submission.advice.reconcile(
+        submission.review.assessments, unresolved=dossier.unresolved
+    )
     public = submission.review.select(
         dossier.prior,
         served,
@@ -162,6 +168,9 @@ async def record_draft(
         raise ValueError("Missing distinct filing purpose")
     relief = "\n\n".join(literal(value) for value in dossier.requests)
     submission.review.check_confidentiality(submission.subject + "\n" + relief)
+    submission.advice.check_public(
+        "\n".join((submission.subject, relief, body))
+    )
     if plan and any(
         secret.casefold()
         in " ".join((submission.subject, relief, body)).casefold()
@@ -201,6 +210,13 @@ async def record_draft(
             relief="Analyse interne",
             argument=submission.kind,
             counterargument=submission.review.confidential_note(),
+        ),
+        await writer.entity(
+            "Position",
+            grounds="Consultation confidentielle",
+            relief="Analyse interne",
+            argument="law.advice/1",
+            counterargument=submission.advice.model_dump_json(),
         ),
     )
     if plan:

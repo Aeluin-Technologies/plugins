@@ -28,7 +28,7 @@ class Citation(BaseModel):
     passage: str = Field(min_length=1, max_length=8192)
 
 
-def _normalize(value: str) -> str:
+def normalize_passage(value: str) -> str:
     """Ignore presentation differences without paraphrasing the source text."""
     return " ".join(
         unicodedata.normalize("NFC", unescape(re.sub(r"<[^>]*>", " ", value)))
@@ -37,7 +37,7 @@ def _normalize(value: str) -> str:
     ).casefold()
 
 
-def _decision_date(value: JsonValue) -> date | None:
+def official_date(value: JsonValue) -> date | None:
     """Read an ISO date or millisecond timestamp from an official record.
 
     A Boolean carries no date, even though Python's int type accepts it.
@@ -73,8 +73,8 @@ def _identity_matches(citation: Citation, raw: dict[str, JsonValue]) -> bool:
     return (
         raw.get("id") == citation.identifier
         and raw.get("num", raw.get("number")) == citation.number
-        and _normalize(court) == _normalize(citation.court)
-        and _decision_date(raw.get("dateTexte", raw.get("decision_date")))
+        and normalize_passage(court) == normalize_passage(citation.court)
+        and official_date(raw.get("dateTexte", raw.get("decision_date")))
         == citation.date
     )
 
@@ -82,9 +82,11 @@ def _identity_matches(citation: Citation, raw: dict[str, JsonValue]) -> bool:
 def _supports_passage(citation: Citation, raw: dict[str, JsonValue]) -> bool:
     """Reject empty normalized quotes, which otherwise match every source."""
     text = raw.get("texte", raw.get("text"))
-    passage = _normalize(citation.passage)
+    passage = normalize_passage(citation.passage)
     return (
-        bool(passage) and isinstance(text, str) and passage in _normalize(text)
+        bool(passage)
+        and isinstance(text, str)
+        and passage in normalize_passage(text)
     )
 
 
@@ -154,7 +156,9 @@ class OfficialVersion(BaseModel):
 
 def _article_key(value: str) -> str:
     """Compare only spacing and punctuation of a public article prefix."""
-    return re.sub(r"^([lrda])\.?\s*(?=\d)", r"\1", value.strip().casefold())
+    return re.sub(
+        r"^([lrda])(?:\*|\.)?\s*(?=\d)", r"\1", value.strip().casefold()
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -364,7 +368,9 @@ def _same_code(requested: str, article: dict[str, JsonValue]) -> bool:
 def _statute_label(article: dict[str, JsonValue], number: str) -> str:
     """Resolve the code from official metadata only, never from an article number."""
     _, short = _parent_text(article)
-    article_number = re.sub(r"^([LRDA])\.?\s*(?=\d)", r"\1. ", number.strip())
+    article_number = re.sub(
+        r"^([LRDA])(?:\*|\.)?\s*(?=\d)", r"\1. ", number.strip()
+    )
     suffix = f" du {short}" if short else ""
     return f"art. {article_number}{suffix}"
 
@@ -440,16 +446,28 @@ def official_version(record: dict[str, JsonValue]) -> OfficialVersion | None:
         not isinstance(number, str)
         or not number.strip()
         or not isinstance(body, str)
-        or not _normalize(body)
+        or not normalize_passage(body)
     ):
         return None
-    start = _decision_date(raw.get("dateDebut" if statute else "dateTexte"))
+    start = official_date(raw.get("dateDebut" if statute else "dateTexte"))
+    if statute and raw.get("dateDebut") is None:
+        chronology = raw.get("articleVersions")
+        if isinstance(chronology, list):
+            matches = [
+                a
+                for a in chronology
+                if isinstance(a, dict) and a.get("id") == key
+            ]
+            if len(matches) == 1:
+                start = official_date(matches[0].get("dateDebut"))
     if start is None:
         return None
-    end = _decision_date(raw.get("dateFin")) if statute else None
+    end = official_date(raw.get("dateFin")) if statute else None
     if statute:
         if raw.get("dateFin") is not None and (end is None or end <= start):
             return None
+        if end == date(2999, 1, 1):
+            end = None
         if end is None and raw.get("etat") != "VIGUEUR":
             return None
         try:

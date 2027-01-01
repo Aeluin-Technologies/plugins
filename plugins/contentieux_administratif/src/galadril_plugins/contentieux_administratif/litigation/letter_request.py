@@ -17,8 +17,8 @@ from galadril_plugins.contentieux_administratif.litigation.correspondence import
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
 
-class LetterBindings(BaseModel):
-    """Pin one installed template and case-scoped signatory and presentation handles."""
+class DocumentBindings(BaseModel):
+    """Pin one installed template."""
 
     model_config = ConfigDict(
         extra="forbid", strict=True, frozen=True, hide_input_in_errors=True
@@ -26,6 +26,17 @@ class LetterBindings(BaseModel):
     activation_revision: InstanceId
     template_id: str = Field(pattern=r"^[a-f0-9]{32}$")
     template_version: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
+class AdviceBindings(DocumentBindings):
+    """Owner-provisioned tenant display name, independent of all litigation parties."""
+
+    tenant_name: VaultReference = Field(repr=False)
+
+
+class LetterBindings(DocumentBindings):
+    """Party identity handles for court documents only."""
+
     party_name: VaultReference = Field(repr=False)
     party_address: VaultReference = Field(repr=False)
     number_paragraphs: VaultReference | None = Field(default=None, repr=False)
@@ -81,9 +92,13 @@ async def document_request(
     sources: tuple[Source, ...],
     workspace_id: str,
     variables: dict[str, str],
-    bindings: LetterBindings,
+    bindings: LetterBindings | AdviceBindings,
 ) -> dict[str, JsonValue]:
     """Serialize a reviewed case document without secret values or TeX overrides."""
+    if isinstance(bindings, AdviceBindings) != (
+        set(variables) == {"advice_subject", "advice_body", "recommendation"}
+    ):
+        raise ValueError("Invalid confidential document bindings")
     pins = {row.instance_id: row.revision for row in sources}
     if (
         len(pins) != len(sources)
@@ -117,14 +132,18 @@ async def document_request(
                     "revision": handle.revision,
                 }
                 for slot, handle in (
-                    ("party_name", bindings.party_name),
-                    ("party_address", bindings.party_address),
-                    (
-                        "number_paragraphs",
-                        bindings.number_paragraphs
-                        if "nature" in variables
-                        else None,
-                    ),
+                    (("tenant_name", bindings.tenant_name),)
+                    if isinstance(bindings, AdviceBindings)
+                    else (
+                        ("party_name", bindings.party_name),
+                        ("party_address", bindings.party_address),
+                        (
+                            "number_paragraphs",
+                            bindings.number_paragraphs
+                            if "nature" in variables
+                            else None,
+                        ),
+                    )
                 )
                 if handle is not None
             ],

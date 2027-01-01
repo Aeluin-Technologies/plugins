@@ -52,7 +52,12 @@ def document_type(
 
 
 async def _representation(
-    evidence: Evidence, appearance: Instance, mode: str, kind: PartyKind | None
+    evidence: Evidence,
+    appearance: Instance,
+    mode: str,
+    kind: PartyKind | None,
+    *,
+    state: bool = False,
 ) -> str:
     """Never infer personal appearance from the absence of an agent."""
     linked = appearance.body.roles.get("representative")
@@ -77,7 +82,9 @@ async def _representation(
             return "ayant pour mandataire " + name
         case "statutory_representative":
             if kind is PartyKind.LEGAL:
-                return "représentée par " + name
+                return (
+                    "représenté par " if state else "représentée par "
+                ) + name
             return "ayant pour représentant légal " + name
         case "" | "other":
             return "représentation par " + name
@@ -93,6 +100,7 @@ async def _capacity(
     address: str,
     intro: str,
     kind: PartyKind | None,
+    state: bool = False,
 ) -> str:
     capacity = await evidence.entity(
         role(appearance, "capacity"), "Participation"
@@ -105,7 +113,9 @@ async def _capacity(
     }:
         quality = ""
     mode = text(capacity, "representation", optional=True)
-    representation = await _representation(evidence, appearance, mode, kind)
+    representation = await _representation(
+        evidence, appearance, mode, kind, state=state
+    )
     location = " ".join(filter(None, (intro, address))) if address else ""
     return ", ".join(filter(None, (quality, location, representation)))
 
@@ -222,6 +232,9 @@ async def parties(
                 evidence,
                 appearance,
                 opponent=side == "opponents",
+                state=identity is not None
+                and identity.nature == "state"
+                and identity.valid(party, kind, day),
                 kind=kind,
                 address=address,
                 intro=intro,
@@ -238,7 +251,7 @@ async def parties(
         details[
             "opponent_names" if side == "opponents" else "coparty_names"
         ] = " et ".join(names)
-        details[side] = ". ".join(descriptions)
+        details[side] = "\n\n".join(descriptions)
     return details
 
 
@@ -523,14 +536,45 @@ def print_paragraphs(
         kind = "N" if key.startswith("LEGIARTI") else "A"
         mapped[f"({label})"] = f"(||{kind}|{key}|{label}||)"
 
-    def paired(match: re.Match[str]) -> str:
-        first_key, first, code, second_key, second = match.groups()
-        return f"(||N|{first_key}|art. {first}|| et ||N|{second_key}|{second} du {code}||)"
-
-    pair = re.compile(
-        r"\(\|\|N\|(LEGIARTI[0-9]{12})\|art\. ([LRDA]\. [0-9-]+) du ([A-Z0-9]+)\|\|\) "
-        r"\(\|\|N\|(LEGIARTI[0-9]{12})\|art\. ([LRDA]\. [0-9-]+) du \3\|\|\)"
+    reference = (
+        r"\(\|\|[NA]\|(?:LEGIARTI|CETATEXT|JURITEXT)[0-9]{12}\|[^|]+\|\|\)"
     )
+    chain = re.compile(rf"{reference}(?:\s+{reference})+")
+    provision = re.compile(
+        r"\|\|N\|(LEGIARTI[0-9]{12})\|art\. ([LRDA]\. [0-9-]+(?: bis)?) du ([^|,]+)\|\|"
+    )
+
+    def grouped(match: re.Match[str]) -> str:
+        # Keep each link and the author's order, sharing only identical adjacent code names.
+        groups: list[str] = []
+        pending: list[tuple[str, str]] = []
+        code = ""
+
+        def flush() -> None:
+            if pending:
+                parts = [
+                    f"||N|{key}|{'art. ' if i == 0 else ''}{number}{' du ' + code if i == len(pending) - 1 else ''}||"
+                    for i, (key, number) in enumerate(pending)
+                ]
+                groups.append(
+                    ", ".join(parts[:-1]) + " et " + parts[-1]
+                    if len(parts) > 1
+                    else parts[0]
+                )
+                pending.clear()
+
+        for row in re.finditer(reference, match[0]):
+            token = row[0][1:-1]
+            item = provision.fullmatch(token)
+            if not item or item[3] != code:
+                flush()
+            if item:
+                code = item[3]
+                pending.append((item[1], item[2]))
+            else:
+                groups.append(token)
+        flush()
+        return "(" + " ; ".join(groups) + ")"
 
     block = re.compile(r"«([^«»|\n]+)» +" + _LOCATOR.pattern)
 
@@ -575,7 +619,7 @@ def print_paragraphs(
         "|".join([_LOCATOR.pattern, r"«[^«»|\n]+»", *map(re.escape, mapped)])
     )
     return "\n\n".join(
-        pair.sub(paired, compose(row))
+        chain.sub(grouped, compose(row))
         for row in re.split(r"\n+", value)
         if row.strip()
     )

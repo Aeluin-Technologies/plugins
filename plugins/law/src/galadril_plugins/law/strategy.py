@@ -2,7 +2,13 @@
 
 from typing import Annotated, Literal
 
-from galadril_plugins.law.writing import FilingText, Ground, Narrative, Record
+from galadril_plugins.law.writing import (
+    FilingText,
+    Ground,
+    Narrative,
+    Record,
+    literal,
+)
 from pydantic import Field, model_validator
 
 Key = Annotated[str, Field(pattern=r"^[a-zA-Z0-9._-]{1,100}$")]
@@ -99,6 +105,61 @@ class Assessment(Record):
         if self.ground and self.ground.new != new_ground:
             raise ValueError("Inconsistent new ground")
         return self
+
+
+class AdviceParagraph(Record):
+    """Agent-authored prose with private pointers to the assessed issues."""
+
+    points: tuple[Key, ...] = Field(min_length=1, max_length=64)
+    text: str = Field(repr=False)
+
+    @model_validator(mode="after")
+    def validate_text(self) -> "AdviceParagraph":
+        literal(self.text)
+        if len(set(self.points)) != len(self.points):
+            raise ValueError("Repeated advice reference")
+        return self
+
+
+class Advice(Record):
+    """The agent supplies every substantive sentence, including its recommendation."""
+
+    subject: str = Field(repr=False)
+    paragraphs: tuple[AdviceParagraph, ...] = Field(
+        min_length=1, max_length=96, repr=False
+    )
+    recommendation: str = Field(repr=False)
+
+    @model_validator(mode="after")
+    def validate_text(self) -> "Advice":
+        literal(self.subject)
+        literal(self.recommendation)
+        if len(self.model_dump_json().encode()) > 24000:
+            raise ValueError("Advice exceeds private document budget")
+        return self
+
+    def reconcile(
+        self,
+        points: tuple[Assessment, ...],
+        *,
+        unresolved: frozenset[str] = frozenset(),
+    ) -> None:
+        """Reject unknown references and silent omissions of private assessments."""
+        cited = {k for paragraph in self.paragraphs for k in paragraph.points}
+        required = {
+            p.key for p in points if p.risk or p.use in {"internal", "duty"}
+        } | unresolved
+        if not required <= cited <= {p.key for p in points}:
+            raise ValueError("Incomplete confidential advice")
+
+    def check_public(self, public: str) -> None:
+        """Catch verbatim disclosure. Semantic review remains necessary."""
+        view = _plain(public)
+        if any(
+            _plain(t) in view
+            for t in (self.recommendation, *(p.text for p in self.paragraphs))
+        ):
+            raise ValueError("Private advice in public writing")
 
 
 class SelectionReview(Record):

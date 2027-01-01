@@ -29,6 +29,7 @@ class PartyCheck(Record):
         "individual",
         "private",
         "administration",
+        "state",
         "municipality",
         "public_body",
         "unknown",
@@ -89,6 +90,8 @@ class PartyCheck(Record):
     def introduction(self) -> str:
         if self.nature == "individual":
             return "demeurant"
+        if self.nature == "state":
+            return "adresse administrative"
         if self.nature == "private":
             return "dont le siège social est situé"
         return "dont le siège administratif est situé"

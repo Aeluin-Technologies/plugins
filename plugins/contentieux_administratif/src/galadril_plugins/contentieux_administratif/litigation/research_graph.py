@@ -1,7 +1,9 @@
 """Attach authorized legal assessments to the installed Law ontology."""
 
+import hashlib
+import json
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from typing import Protocol
 
 from galadril_plugin_sdk.instances import Instance, InstanceContext
@@ -16,6 +18,9 @@ from galadril_plugins.contentieux_administratif.litigation.reads import (
 from galadril_plugins.contentieux_administratif.litigation.reads import (
     ordered_map,
     revisions_match,
+)
+from galadril_plugins.contentieux_administratif.research.applicability import (
+    Assessment,
 )
 from galadril_plugins.contentieux_administratif.research.temporal import (
     TemporalReceipt,
@@ -52,6 +57,8 @@ class QuestionSnapshot:
     topic: str
     payload: str
     participants: tuple[Instance, ...]
+    assessments: tuple[Assessment, ...] = ()
+    cutoff: datetime | None = None
 
 
 @dataclass(frozen=True, repr=False)
@@ -107,12 +114,11 @@ class WorkingRecord:
             await self._validate(store, ())
         return tuple(self._finding(q) for q in selected)
 
-    @staticmethod
-    def _finding(question: QuestionSnapshot) -> dict[str, JsonValue]:
+    def _finding(self, question: QuestionSnapshot) -> dict[str, JsonValue]:
         issue = Issue.model_validate_json(question.payload)
         if issue.topic != question.topic:
             raise ValueError("Changed research topic")
-        return {
+        result: dict[str, JsonValue] = {
             "question": question.key,
             "topic": issue.topic,
             "on": issue.on.isoformat(),
@@ -125,6 +131,25 @@ class WorkingRecord:
             "authorities": list(issue.authorities),
         }
 
+        if question.cutoff and question.assessments:
+            released: list[JsonValue] = []
+            for assessment in question.assessments:
+                if not any(
+                    row.definition.symbol == "ResearchNote"
+                    and row.body.fields.get("hypothesis")
+                    == _hypothesis(assessment)
+                    for row in question.participants
+                ):
+                    raise ValueError("Unbound applicability review")
+                decision = assessment.release(
+                    question.cutoff,
+                    assessment_scope(*self.anchors, question.cutoff),
+                )
+                if decision is not None:
+                    released.append(decision)
+            result["applicability"] = released
+        return result
+
     async def recheck(self, store: ReadingPort) -> None:
         """Recheck each participant under the active principal before reuse."""
         await self._validate(store, self.records)
@@ -134,6 +159,34 @@ class WorkingRecord:
     ) -> None:
         if not await revisions_match(store, self.anchors + rows):
             raise ValueError("Changed or withdrawn research")
+
+
+def _hypothesis(audit: Assessment) -> str:
+    return json.dumps(
+        {
+            "schema": "law.applicability/1",
+            "assessment": audit.model_dump(mode="json"),
+        },
+        ensure_ascii=False,
+    )
+
+
+def assessment_scope(
+    case: Instance, proceeding: Instance, claimant: Instance, cutoff: datetime
+) -> str:
+    """Bind the reviewer to a single owner, stage and set of authenticated revisions."""
+    anchors = [
+        (r.instance_id, r.revision) for r in (case, proceeding, claimant)
+    ]
+    stamp = [
+        case.tenant_id,
+        case.actor_id,
+        case.workspace_id,
+        case.installation_id,
+        anchors,
+        cutoff.isoformat(),
+    ]
+    return hashlib.sha256(json.dumps(stamp).encode()).hexdigest()
 
 
 async def record_inquiry(
@@ -148,6 +201,8 @@ async def record_inquiry(
     consulted: dict[str, str],
     day: date,
     temporal: tuple[TemporalReceipt, ...] = (),
+    assessments: tuple[Assessment, ...] = (),
+    cutoff: datetime | None = None,
 ) -> WorkingRecord:
     """Bind conditions and competing evidence to separate, non-filed positions."""
     inquiry.validate_record(observed, consulted, day, temporal=temporal)
@@ -169,6 +224,37 @@ async def record_inquiry(
         )
     ):
         raise PreparationRejected("stale_scope")
+    pending: dict[int, list[Assessment]] = {}
+    if assessments:
+        if (
+            cutoff is None
+            or cutoff.date() != day
+            or cutoff.utcoffset() is None
+            or any(
+                t.reading.cutoff.isoformat() != cutoff.isoformat()
+                for t in temporal
+            )
+        ):
+            raise PreparationRejected("invalid_receipt")
+        owner = assessment_scope(case, proceeding, claimant, cutoff)
+        for assessment in assessments:
+            if assessment.question > len(
+                inquiry.issues
+            ) or not assessment.visible(cutoff, owner):
+                raise PreparationRejected("invalid_receipt")
+            current = inquiry.issues[assessment.question - 1]
+            group = pending.setdefault(assessment.question - 1, [])
+            if (
+                assessment.on != current.on
+                or assessment.proposition != current.rule
+                or assessment.identifier in current.authorities
+                or any(r.identifier == assessment.identifier for r in group)
+                or len(group) >= 8
+                or not assessment.checks
+                or len(assessment.model_dump_json().encode()) > 30000
+            ):
+                raise PreparationRejected("invalid_receipt")
+            group.append(assessment)
     scope = {"source": case, "proceeding": proceeding}
     versions = {v.identifier: v for v in inquiry.versions}
     notes: dict[str, Instance] = {}
@@ -274,7 +360,23 @@ async def record_inquiry(
         await branch.link(
             "CaseFacts", **scope, position=position, target=tuple(predicates)
         )
-        linked = tuple(notes[key] for key in issue.authorities)
+        # These private notes never enter the verified catalog or court-facing labels.
+        extra: list[Instance] = []
+        for audit in pending.get(number, []):
+            extra.append(
+                await branch.entity(
+                    "ResearchNote",
+                    question=audit.proposition,
+                    analysis=audit.private_note(),
+                    hypothesis=_hypothesis(audit),
+                    source_kind="legislation",
+                    source_id=audit.identifier,
+                    source_version=f"{audit.start or 'unknown'} | {audit.grade.value}",
+                    applicable_on=audit.on.isoformat(),
+                    verified_on=audit.checked_at.date().isoformat(),
+                )
+            )
+        linked = tuple(notes[key] for key in issue.authorities) + tuple(extra)
         if linked:
             await branch.link(
                 "CaseResearch", **scope, position=position, target=linked
@@ -283,7 +385,9 @@ async def record_inquiry(
             f"q{number + 1}",
             issue.topic,
             issue.model_dump_json(),
-            (*branch.saved, *linked),
+            (*branch.saved, *(notes[key] for key in issue.authorities)),
+            tuple(pending.get(number, [])),
+            cutoff,
         )
 
     try:

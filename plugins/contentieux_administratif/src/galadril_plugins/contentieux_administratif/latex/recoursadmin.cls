@@ -19,6 +19,11 @@
   \RequirePackage[activate={true,nocompatibility},final]{microtype}
 \fi
 \RequirePackage{csquotes}
+% XeTeX with the legacy T1 text fonts otherwise maps these to unrelated glyphs.
+\ifXeTeX
+  \catcode"00B2=13 \protected\def²{\textsuperscript{2}}
+  \catcode"00B3=13 \protected\def³{\textsuperscript{3}}
+\fi
 \RequirePackage{enumitem}
 \RequirePackage{array}
 \RequirePackage{amsmath}
@@ -379,16 +384,39 @@
 \ExplSyntaxOn
 \NewDocumentCommand{\PositionAuteur}{m}
   {\ra@check{\A(requerant|defendeur)\Z}{#1}\gdef\ra@position{#1}}
+% The offline T1 subset has no TS1 companion. Use the same Utopia face in 8r.
+\IfFileExists{futr8r.tfm}
+ {\font\ra@pucefont=futr8r~at~8pt\relax
+  \newcommand{\ra@puce}{{\ra@pucefont\char149}}}
+ {\newcommand{\ra@puce}{\textbullet}}
+\seq_new:N \g_ra_pour_seq
+\seq_new:N \g_ra_contre_seq
 \NewDocumentCommand{\AjouterParties}{m +m}
   {
     \ra@check{\A(pour|contre)\Z}{#1}\ra@required{#2}
-    \csgappto{ra@#1}{#2\par}
+    \seq_set_split:Nnn \l_tmpa_seq {\par} {#2}
+    \seq_map_inline:Nn \l_tmpa_seq
+      {\ra@required{##1}\seq_gput_right:cn {g_ra_#1_seq} {##1\par}}
   }
 \NewDocumentCommand{\AjouterPartie}{mmmmm}
   {
     \ra@check{\A(pour|contre)\Z}{#1}\ra@required{#2}\ra@required{#3}
-    \csgappto{ra@#1}{\ra@partie{#2}{#3}{#4}{#5}}
+    \seq_gput_right:cn {g_ra_#1_seq}{\ra@partie{#2}{#3}{#4}{#5}}
   }
+\cs_new_protected:Npn \ra_party_list:nnn #1#2#3
+ {
+  \seq_set_eq:Nc \l_tmpa_seq {g_ra_#1_seq}
+  \ifdefempty{#2}{}{\seq_put_left:Nn \l_tmpa_seq {#3}}
+  \int_compare:nNnTF {\seq_count:N\l_tmpa_seq}>{1}
+   {
+    \par\nointerlineskip\vspace{-\ht\strutbox}
+    \begin{itemize}[label={\raisebox{.08ex}[0pt][0pt]{\color{MetaTexte}\ra@puce}},leftmargin=1.1em,nosep,itemsep=.15em]
+      \seq_map_inline:Nn \l_tmpa_seq {\item{}\strut##1}
+    \end{itemize}
+   }
+   {\seq_use:Nn \l_tmpa_seq {}}
+ }
+\cs_new_eq:NN \ra@liste \ra_party_list:nnn
 \ExplSyntaxOff
 \newcommand{\ra@partie}[4]{%
   \textbf{#1}\ifstrequal{#2}{partie défenderesse}{}{, #2}\ifblank{#3}{}{, #3}\ifblank{#4}{}{, #4}.\par}
@@ -484,9 +512,9 @@
   }\par\endgroup}
 \newcommand{\ra@pourcontre}{%
   \ra@champ{POUR :}{%
-  \ifdefstring{\ra@position}{defendeur}{\ra@adversaire}{\ra@demandeur}\ra@pour}
+  \ifdefstring{\ra@position}{defendeur}{\ra@liste{pour}{\ra@defendeur}{\ra@adversaire}}{\ra@liste{pour}{\ra@nom}{\ra@demandeur}}}
   \ra@champ{CONTRE :}{%
-  \ifdefstring{\ra@position}{defendeur}{\ra@demandeur}{\ra@adversaire}\ra@contre}}
+  \ifdefstring{\ra@position}{defendeur}{\ra@liste{contre}{\ra@nom}{\ra@demandeur}}{\ra@liste{contre}{\ra@defendeur}{\ra@adversaire}}}}
 \newcommand{\ra@catdossier}{%
   \ifcsempty{ra@article@\ra@mode}{%
     \ifboolexpr{test {\ifdefstring{\ra@mode}{fond}} or
@@ -937,6 +965,8 @@
      {\ClassError{recoursadmin}{Invalid~timeline~row}{Check~the~GOL~projection.}}
    }
  }
+\cs_new_protected:Npn \ra_load_section:w [partie]#1\q_stop
+ {\ra@required{#1}\Needspace{9\baselineskip}\SousTitre{#1}}
 \cs_new_protected:Npn \ra_load_ground:w [moyen]#1\q_stop
  {\ra@required{#1}\Moyen*{#1}}
 \cs_new_protected:Npn \ra_load_new_ground:w [moyen-nouveau]#1\q_stop
@@ -974,7 +1004,7 @@
   \ra@check{\A[1-9][0-9]{0,3}\Z}{#2}
   \str_if_eq:nnTF {#3}{-}
    {#1{#2}}
-   {\ra@check{\A[1-9][0-9]{0,4}\Z}{#3}#1[p.\nobreakspace{}#3]{#2}}
+   {\ra@check{\A[1-9][0-9]{0,4}(,\s*[1-9][0-9]{0,4})*\Z}{#3}#1[p.\nobreakspace{}#3]{#2}}
  }
 \cs_new_protected:Npn \ra_print_ref:w #1|#2|#3\q_stop
  {
@@ -1051,25 +1081,45 @@
        {
         \regex_match:nnTF {\A\[moyen-nouveau\]} {##1}
          {\ra_load_new_ground:w ##1\q_stop}
-         {\ra_prose:n{##1}}
+         {\regex_match:nnTF {\A\[partie\]} {##1}
+           {\ra_load_section:w ##1\q_stop}
+           {\ra_prose:n{##1}}}
        }
      }
    }
  }
 
+% The author supplies the introductory preposition or a bare infinitive.
+% Never rephrase multi-sentence requests or expand escaped party text.
+\bool_new:N \l_ra_bare_requests_bool
+\cs_new_protected:Npn \ra_request:n #1
+ {
+  \bool_if:NTF \l_ra_bare_requests_bool
+   {
+    \regex_match:nnTF {\A[AEÉIOUaeéiou]} {#1}{d’}{de~}
+    \text_lowercase:n{\tl_head:n{#1}}\tl_set:Nx \l_tmpa_tl {\tl_tail:n{#1}}\exp_args:NV \ra_print_text:n \l_tmpa_tl
+   }
+   {\ra_print_text:n{#1}}
+ }
 \NewDocumentCommand{\ConclusionsGOL}{+m}
  {
+  \bool_set_false:N \l_ra_bare_requests_bool
   \ifRAFormuleProduite\else
     \regex_match:nnTF {\A\s*([Dd]e\s|[Dd]['’])} {#1}
       {\ra@formule{Il~est~demandé~\ra@destinataire{}~:}}
-      {\ra@formule{\ra@formuleauto}}
+      {
+       \regex_match:nnTF {\A[A-ZÉÀa-zéà][a-zà-ÿ]+(er|ir|re|oir)\s} {#1}
+        {\bool_set_true:N\l_ra_bare_requests_bool
+         \ra@formule{Il~est~demandé~\ra@destinataire{}~:}}
+        {\ra@formule{\ra@formuleauto}}
+      }
   \fi
   \seq_set_split:Nnn \l_ra_rows_seq {\par} {#1}
   % Keep the last request with the closing block while allowing long lists to split.
   \begin{conclusions}[beginpenalty=10000,endpenalty=10000,midpenalty=500]
     \interlinepenalty=5000\relax
     \seq_map_inline:Nn \l_ra_rows_seq
-      {\ra@required{##1}\item {\ra_print_text:n{##1}}}
+      {\ra@required{##1}\item {\ra_request:n{##1}}}
   \end{conclusions}
  }
 

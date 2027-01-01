@@ -88,6 +88,13 @@ def specific_purpose(
     ):
         return False
     if kind.initial:
+        if words.startswith(
+            (
+                "recours pour exces de pouvoir de ",
+                "recours pour exces de pouvoir tendant ",
+            )
+        ):
+            return False
         if procedure == "rep":
             return bool(
                 re.search(r"\b(?:annulation|annuler|exces de pouvoir)\b", words)

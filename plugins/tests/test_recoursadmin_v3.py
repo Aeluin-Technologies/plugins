@@ -38,6 +38,7 @@ class CatalogTest(unittest.TestCase):
             ("recoursadmin.json", source),
             ("pleadings.json", source / "pleadings"),
             ("dossier.json", source / "dossier"),
+            ("consultation.json", source / "consultation"),
         ):
             with self.subTest(name=name):
                 paths = list(folder.glob("*.tex"))
@@ -171,6 +172,93 @@ def _text(root: Path) -> str:
 
 @unittest.skipUnless(_OFFLINE, "Requires cached Tectonic, Poppler and qpdf")
 class RenderTest(unittest.TestCase):
+    def test_multi_party_numbering(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            result = _render(
+                root,
+                r"""
+\begin{document}
+\AjouterPartie{pour}{Première partie}{requérante}{voie A}{mandataire A}
+\AjouterParties{pour}{Seconde partie, voie B, mandataire B}
+\AjouterParties{contre}{Personne C, voie C\par Personne D, voie D}
+\EnteteDocument
+\DeclarerPiece{4}{Acte déterminant}
+\NumeroterParagraphes
+\Faits
+\ChronologieGOL{0|Une surface de 25 m².||D|4|2, 5||\par 0|Deuxième fait.}
+\Discussion
+\DiscussionGOL{[partie]Sur les moyens communs\par [moyen]Sur le délai\par Troisième paragraphe.}
+\ParCesMotifs*\ConclusionsGOL{Annuler la décision.}
+""",
+            )
+            self.assertEqual(result.returncode, 0, result.stderr[-520:])
+            plain = _text(root)
+            self.assertNotIn("mš", plain)
+            self.assertIn("25 m2", plain)
+            self.assertIn("2, 5", plain)
+            self.assertRegex(
+                plain, r"1\. Une surface.*2\. Deuxième fait.*3\. Troisième"
+            )
+            self.assertIn("Sur les moyens communs", plain)
+            self.assertIn("Acte déterminant", plain)
+            self.assertIn("d’annuler la décision", plain)
+            self.assertGreaterEqual(plain.count("•"), 4)
+            lines = _read(
+                root, "pdftotext", "-layout", "main.pdf", "-"
+            ).splitlines()
+            for heading, party in (("POUR", "NOM382"), ("CONTRE", "VILLE196")):
+                self.assertTrue(
+                    any(
+                        heading in line and "•" in line and party in line
+                        for line in lines
+                    ),
+                    lines,
+                )
+
+    def test_private_letter(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            parts = _assets("consultation.json")
+            source = parts["main.tex"]
+            for key, value in {
+                "vault_tenant_name": "Cabinet Exemple",
+                "advice_subject": "Analyse interne",
+                "advice_body": "Point incertain.",
+                "recommendation": "Vérification indispensable.",
+            }.items():
+                source = source.replace("<<galadril:" + key + ">>", value)
+            self.assertNotIn("<<galadril:", source)
+            (root / "recoursadmin.cls").write_text(parts["recoursadmin.cls"])
+            (root / "main.tex").write_text(source)
+            _read(
+                root,
+                "tectonic",
+                "--only-cached",
+                "--untrusted",
+                "--reruns",
+                "2",
+                "main.tex",
+            )
+            _read(root, "qpdf", "--check", "main.pdf")
+            result = _text(root)
+            for printed in (
+                "Cabinet Exemple",
+                "Point incertain",
+                "Vérification indispensable",
+                "confidentiel",
+            ):
+                self.assertIn(printed.casefold(), result.casefold())
+            for absent in (
+                "greffe",
+                "tribunal",
+                "signature",
+                "bordereau",
+                "déposé",
+            ):
+                self.assertNotIn(absent, result.casefold())
+            self.assertNotIn("AcroForm", _read(root, "pdfinfo", "main.pdf"))
+
     def test_joinder_uses_babel_numbers_and_csquotes(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

@@ -215,6 +215,142 @@ class SyntheticGraph:
 
 
 class Cabinet(unittest.IsolatedAsyncioTestCase):
+    async def test_initiating_application_requires_each_specialist(
+        self,
+    ) -> None:
+        from datetime import UTC, date, datetime
+
+        from galadril_plugins.contentieux_administratif.litigation.computation import (
+            Regime,
+        )
+        from galadril_plugins.contentieux_administratif.litigation.petition import (
+            Packet,
+            Timing,
+        )
+        from galadril_plugins.contentieux_administratif.litigation.tools import (
+            Cabinet as Workflow,
+        )
+        from galadril_plugins.contentieux_administratif.pleadings import (
+            Submission,
+        )
+        from galadril_plugins.law.strategy import (
+            Advice,
+            AdviceParagraph,
+            Assessment,
+            SelectionReview,
+        )
+        from galadril_plugins.law.writing import Ground, Passage
+
+        packet = Packet(
+            scope="a" * 64,
+            cutoff=datetime(2023, 1, 1, tzinfo=UTC),
+            mandate="Contester les deux refus",
+            parties=("client", "administration"),
+            acts=("act1", "act2"),
+            evidence=(0,),
+            route="rep",
+            timing=(
+                Timing(
+                    trigger=date(2022, 12, 30),
+                    regime=Regime(
+                        rule="exemple", version="v1", unit="clear", count=2
+                    ),
+                ),
+                Timing(trigger=None, regime=None),
+            ),
+        )
+        self.assertEqual(packet.dates(), ("2023-01-02", None))
+        answer = Submission(
+            kind="requete",
+            subject="Annulation de deux refus",
+            review=SelectionReview(
+                assessments=(
+                    Assessment(
+                        key="risk",
+                        use="internal",
+                        reason="Point à vérifier",
+                        change="initial",
+                    ),
+                    Assessment(
+                        key="substance",
+                        use="support",
+                        reason="Constat",
+                        change="initial",
+                        ground=Ground(
+                            section="Sur les deux actes",
+                            heading="Le défaut de procédure",
+                            paragraphs=(Passage(text="Constat de test."),),
+                        ),
+                    ),
+                ),
+            ),
+            advice=Advice(
+                subject="Contrôle",
+                paragraphs=(
+                    AdviceParagraph(
+                        points=("risk",), text="Incidence interne."
+                    ),
+                ),
+                recommendation="Contrôle prioritaire.",
+            ),
+        )
+
+        class Graph(SyntheticGraph):
+            async def run(self, spec: TaskSpec) -> TaskResult:
+                self.specs.append(spec)
+                if spec.role == "redaction":
+                    content = answer.model_dump_json()
+                else:
+                    content = json.dumps(
+                        dict(
+                            findings="Constat de test",
+                            gaps=["Réserve"],
+                            checked=list(
+                                packet.parties
+                                if spec.role == "procedure"
+                                else packet.acts
+                            ),
+                            references=[],
+                        )
+                    )
+                return TaskResult(
+                    id=spec.id, content=content, report_id=spec.id
+                )
+
+        graph = Graph()
+
+        async def authorized() -> Packet:
+            return packet
+
+        result = await Workflow.prepare_application(graph, authorized)
+        self.assertEqual(
+            [s.role for s in graph.specs],
+            [
+                "procedure",
+                "faits",
+                "normes",
+                "jurisprudence",
+                "objections",
+                "synthese",
+                "redaction",
+            ],
+        )
+        self.assertTrue(all(s.output_kind == "internal" for s in graph.specs))
+        self.assertEqual(result.submission, answer)
+        self.assertEqual(len(result.trace), 7)
+        self.assertIn("jurisprudence", result.unresolved)
+        self.assertNotIn("Incidence interne", repr(result))
+        graph = Graph()
+
+        async def revoked() -> Packet:
+            if len(graph.specs) >= 5:
+                raise PermissionError
+            return packet
+
+        with self.assertRaises(PermissionError):
+            await Workflow.prepare_application(graph, revoked)
+        self.assertEqual(len(graph.specs), 5)
+
     async def test_messages_premises_and_blocking_recheck(self) -> None:
         graph = SyntheticGraph()
         result = await instruct(graph, "fait", (0, 1), (1,))

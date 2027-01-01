@@ -141,6 +141,15 @@ class Ground(Record):
     heading: str
     paragraphs: tuple[Passage, ...] = Field(min_length=1)
     new: bool = False
+    section: str | None = Field(
+        default=None,
+        description="Author-approved heading grouping grounds by disputed act or common issue.",
+    )
+
+    @field_validator("section")
+    @classmethod
+    def heading_group(cls, value: str | None) -> str | None:
+        return literal(value) if value is not None else None
 
     @field_validator("heading")
     @classmethod

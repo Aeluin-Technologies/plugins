@@ -167,6 +167,28 @@ _GROUP = re.compile(
 )
 
 
+_CURRENT = r"\|\|([PI])\|(\d+)\|(\d+|-)\|\|"
+
+
+def _merge_pages(value: str) -> str:
+    """Merge only adjacent groups of current exhibit pins after every page was checked."""
+
+    def merge(match: re.Match[str]) -> str:
+        by_number: dict[str, dict[str, None]] = {}
+        featured: set[str] = set()
+        for mark in re.finditer(_CURRENT, match[0]):
+            kind, number, page = mark.groups()
+            by_number.setdefault(number, {})[page] = None
+            if kind == "I":
+                featured.add(number)
+        return " ; ".join(
+            f"||{'I' if n in featured else 'P'}|{n}|{', '.join(pages)}||"
+            for n, pages in by_number.items()
+        )
+
+    return re.sub(rf"{_CURRENT}(?: ; {_CURRENT})+", merge, value)
+
+
 def _references(
     text_value: str,
     paragraph: Passage,
@@ -205,6 +227,7 @@ def _references(
                 continue
             if (
                 named == (ordinal,)
+                and counts[refs[ordinal - 1].document] == 1
                 and right in ("", ".", "!", "?")
                 and not left.endswith("(")
             ):
@@ -249,7 +272,7 @@ def _references(
                 raise ValueError("Ambiguous principal exhibit locator")
             kind = "I" if ordinal in named else "P"
             result = result.replace(original, f"||{kind}|{number}|{page}||")
-    return result
+    return _merge_pages(result)
 
 
 def _paragraph(
@@ -360,7 +383,13 @@ async def project(
         _check_sources(fact, timeline, pages)
         facts.append("0|" + _paragraph(fact, pages, labels, numbers, pinpoints))
     discussion: list[str] = []
+    section = None
     for ground in prose.grounds:
+        if ground.section and ground.section != section:
+            if letter:
+                raise ValueError("Unexpected heading in correspondence")
+            section = ground.section
+            discussion.append("[partie]" + section)
         if letter and ground.new:
             raise ValueError("New ground in correspondence")
         if not letter:

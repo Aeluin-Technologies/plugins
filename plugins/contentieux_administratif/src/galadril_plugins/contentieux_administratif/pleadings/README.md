@@ -5,6 +5,12 @@ Le client du titulaire prépare une requête, un mémoire ou une note en délib�
 de `contentieux_administratif.algorithm.propose_evidence` et une
 seule publication active de `law.core` en version `0.10.0`.
 
+## Consultation du tenant
+
+Pour chaque nouvelle rédaction, l’agent remet aussi `Submission.advice`. Il rédige l’objet, les paragraphes et la recommandation. Les clés des paragraphes renvoient à ses appréciations. Le titulaire fournit les risques connus et les points non résolus (`Dossier.known_risks` et `Dossier.unresolved`). La couverture des clés est vérifiée avant toute écriture. Elle ne garantit pas la qualité de l’analyse.
+
+`record_draft` conserve cette réponse dans une `Position` privée de type `law.advice/1` liée à l’affaire, à l’instance et au mandant, sans rôle `filing`. Le titulaire sélectionne cette position et appelle `advice_request` dans sa session avec l’identifiant de tenant authentifié et les références du modèle installé `consultation.json`. Le coffre fournit le libellé du destinataire via `tenant_name`. Ce champ est distinct des noms et adresses des parties. Envoyer la demande de compilation au coffre du titulaire uniquement. La lettre utilise la classe commune en mode courrier. Aucun envoi ni ajout au bordereau. Ne jamais fabriquer une lettre à partir des traces ou de la note brute d’un essai antérieur.
+
 ## Préparer les données
 
 | Élément | Source et contrôles |

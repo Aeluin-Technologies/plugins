@@ -285,6 +285,7 @@ Autre extrait.
                 "dossier.json",
                 "pleadings.json",
                 "pleadings_copy.json",
+                "consultation.json",
             ],
         )
         letter = next(
