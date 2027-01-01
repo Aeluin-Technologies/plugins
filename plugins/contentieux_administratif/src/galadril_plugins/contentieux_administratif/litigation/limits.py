@@ -163,13 +163,13 @@ def _relative(
     number = match["number"].lower()
     n = int(number) if number.isdigit() else _NUMBERS[number]
     extra = re.search(r"\((\d+)\)", match[0])
-    tail = text[match.end() :].lower().strip()
     if (
         not n
         or (extra and int(extra[1]) != n)
-        or re.match(
-            r"(?:à (?:compter|partir) (?!de (?:la |sa |cette |la présente )?(?:réception|notification)\b)|dès |suivant |après |avant )",
-            tail,
+        or re.search(
+            r"\b(?:après|avant|suivant|dès|à (?:compter|partir) (?!de (?:la |sa |cette |la présente )?(?:réception|notification)\b))",
+            text,
+            re.I,
         )
     ):
         return Limit(
@@ -251,7 +251,7 @@ def _candidate(
 
 
 _CONDITIONS = re.compile(
-    r"(?:^|(?<=[.!?]))[^.!?]*(?:à défaut|désist|irrecev|sous réserve|en l.absence|à peine|si vous|à compter|faute de|réputé|passé ce délai|sauf |sanction|invité|destinataire|sous condition)[^.!?]*[.!?]?",
+    r"(?:^|(?<=[.!?]))[^.!?]*(?:à défaut|désist|irrecev|sous réserve|en l.absence|à peine|si vous|à compter|à partir|dès |suivant |après |avant |faute de|réputé|passé ce délai|sauf |sanction|invité|destinataire|sous condition)[^.!?]*[.!?]?",
     re.I,
 )
 _PROMPT = re.compile(
@@ -332,21 +332,16 @@ def extract(
         and value.review
         in ("verify_counting_and_extensions", "check_special_unit")
     ):
-        if not re.search(
-            r"\b(?:après|avant|suivant|à (?:compter|partir) (?!de (?:la |sa |cette |la présente )?(?:réception|notification)\b))",
-            text,
-            re.I,
-        ):
-            conservative = compute_day(local.date(), regime)
-            legal_day = compute_day(legal, regime) if legal else None
-            value = value.model_copy(
-                update={
-                    "basis": "relative",
-                    "day": conservative,
-                    "review": "check_time" if legal_day else "check_receipt",
-                }
-            )
-            nature = "express"
+        conservative = compute_day(local.date(), regime)
+        legal_day = compute_day(legal, regime) if legal else None
+        value = value.model_copy(
+            update={
+                "basis": "relative",
+                "day": conservative,
+                "review": "check_time" if legal_day else "check_receipt",
+            }
+        )
+        nature = "express"
     if (
         value.basis == "relative"
         and not regime
@@ -399,7 +394,7 @@ def extract(
             "rule": regime,
             "nature": nature,
             "attested": confirmed,
-            "legal_start": legal,
+            "legal_start": legal if value.basis != "review" else None,
             "legal_day": legal_day,
         }
     )

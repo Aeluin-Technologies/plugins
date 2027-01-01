@@ -489,11 +489,17 @@ class Monitoring(unittest.IsolatedAsyncioTestCase):
             "Répondre sous dix jours à partir de l’audience.",
             "Répondre sous dix jours à compter du dépôt.",
             "Répondre sous dix jours dès la remise du dossier.",
+            "À partir de l’audience, répondre sous dix jours.",
+            "Dans les dix jours suivant la séance, répondre.",
+            "Dès la remise du dossier, répondre sous dix jours.",
         ):
             with self.subTest(passage=passage):
                 limit = extract(passage, AT, "Europe/Paris", None, regime=rule)
                 self.assertIsNone(limit.legal_day)
                 self.assertIsNone(limit.day)
+                self.assertIsNone(limit.legal_start)
+                if "audience" in passage:
+                    self.assertIn(passage, limit.notices)
                 self.assertEqual(limit.confidence, "uncertain")
                 self.assertTrue(limit.review)
         for passage in (
