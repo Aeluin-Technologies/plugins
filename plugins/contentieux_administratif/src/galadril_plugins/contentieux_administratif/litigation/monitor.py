@@ -2,19 +2,26 @@
 
 import json
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from hashlib import sha256
 from typing import Literal
 
 from galadril_plugin_sdk.instances import Instance, InstanceId, InstanceSearch
 from galadril_plugin_sdk.scribe import TaskGraph, TaskSpec
+from pydantic import JsonValue
 
 from ..pleadings.authoring import Writer
 from ..pleadings.graph import Evidence, PleadingRecords, one, text
-from .calendar import Act, Kind, Notice, detect
+from .calendar import DATED_STEPS, Act, Kind, Notice, detect
 from .conditions import Record, Source
 from .exchange import identifier
-from .incidents import Acknowledgment, Decision, Finding, Revision
+from .incidents import (
+    Acknowledgment,
+    Decision,
+    Finding,
+    InstructionPlan,
+    Revision,
+)
 from .review import run_json
 from .staff import Route, skills
 
@@ -51,6 +58,103 @@ def _digest(value: str) -> str:
     return sha256(value.encode()).hexdigest()
 
 
+def timeline_fields(notice: Notice) -> dict[str, JsonValue]:
+    """Project only authenticated observations, never a private procedural assessment."""
+    fields: dict[str, JsonValue] = {
+        "step": notice.kind.value,
+        "event_at": notice.at.isoformat(),
+        "available_at": notice.available.isoformat(),
+    }
+    state = {
+        Kind.FORECAST: "planned",
+        Kind.SUMMONS: "scheduled",
+        Kind.HEARING_LIST: "scheduled",
+        Kind.POSTPONE: "postponed",
+        Kind.CANCEL_HEARING: "cancelled",
+        Kind.HEARING: "held",
+    }.get(notice.kind)
+    if state:
+        fields["hearing_state"] = state
+    for name, value in (
+        (
+            "hearing_at",
+            notice.at if notice.kind == Kind.HEARING else notice.hearing,
+        ),
+        ("previous_hearing_at", notice.previous_hearing),
+        ("deadline_at", notice.due if notice.kind in DATED_STEPS else None),
+    ):
+        if value:
+            fields[name] = value.isoformat()
+    for name, value_text in (
+        ("rapporteur_direction", notice.rapporteur_direction),
+        ("rapporteur_proposal", notice.rapporteur_proposal),
+        ("rapporteur_summary", notice.rapporteur_summary),
+    ):
+        if value_text:
+            fields[name] = value_text
+    if notice.measures:
+        fields["measures"] = list(notice.measures)
+    if notice.items:
+        fields["items"] = list(notice.items)
+    return fields
+
+
+async def _decision(
+    evidence: Evidence, scope: CabinetScope, notice: Notice
+) -> Instance:
+    """Bind the judgment's operative part to the actual case and release date."""
+    if not notice.decision:
+        raise ValueError("Missing linked decision")
+    row = await evidence.entity(notice.decision, "JudicialDecision")
+    one(
+        await evidence.links(
+            "ProceedingDecisions",
+            source=scope.proceeding,
+            target=notice.decision,
+        )
+    )
+    if day := text(row, "date", optional=True):
+        if date.fromisoformat(day) > notice.at.date():
+            raise ValueError("Premature decision")
+    return row
+
+
+async def _request(
+    evidence: Evidence, scope: CabinetScope, notice: Notice
+) -> Instance:
+    """Resolve the earlier request through the same cabinet's authorized receipt."""
+    if not notice.request:
+        raise ValueError("Missing linked request")
+    row = await evidence.entity(notice.request, "TimelineEntry")
+    one(
+        await evidence.links(
+            "CaseTimeline",
+            target=notice.request,
+            source=scope.case,
+            proceeding=scope.proceeding,
+            recipient=scope.party,
+        )
+    )
+    if text(row, "step") not in {
+        Kind.MOTION,
+        Kind.INQUIRY,
+        Kind.DEMAND,
+        Kind.REMINDER,
+        Kind.LIMITED,
+        Kind.REGULARIZE,
+        Kind.ORDER,
+    }:
+        raise ValueError("Unrelated procedural request")
+    stamp = datetime.fromisoformat(text(row, "available_at"))
+    if (
+        stamp.utcoffset() is None
+        or stamp > notice.available
+        or datetime.fromisoformat(text(row, "event_at")) > notice.at
+    ):
+        raise ValueError("Premature procedural response")
+    return row
+
+
 async def _trigger(evidence: Evidence, scope: CabinetScope, act: Act) -> str:
     row = await evidence.entity(act.event, "TimelineEntry")
     links = await evidence.links(
@@ -61,8 +165,42 @@ async def _trigger(evidence: Evidence, scope: CabinetScope, act: Act) -> str:
     )
     if not any(r.body.roles.get("recipient") == (scope.party,) for r in links):
         raise ValueError("Missing party receipt")
+    if act.request:
+        if act.event == act.request:
+            raise ValueError("Circular request")
+        await _request(evidence, scope, act)
+    if act.decision:
+        await _decision(evidence, scope, act)
+    if not any(
+        r.body.roles.get("recipient") == (scope.party,)
+        and r.body.roles.get("request", ())
+        == ((act.request,) if act.request else ())
+        and r.body.roles.get("decision", ())
+        == ((act.decision,) if act.decision else ())
+        for r in links
+    ):
+        raise ValueError("Unbound judicial decision")
+    if row.body.fields.get("step") is not None or (
+        row.definition.module_version == "0.9.0"
+        and str(row.body.fields.get("channel", "")).startswith("receipt/")
+    ):
+        native = {
+            k: v
+            for k, v in row.body.fields.items()
+            if k
+            not in {
+                "kind",
+                "occurred_on",
+                "receipt_on",
+                "description",
+                "channel",
+            }
+        }
+        if native != timeline_fields(act):
+            raise ValueError("Changed procedural details")
     if act.court_copy:
         if act.kind not in (
+            Kind.MOTION,
             Kind.FILING,
             Kind.DEFENCE,
             Kind.NOTE,
@@ -224,9 +362,18 @@ async def admit(
     evidence = Evidence(store)
     case, proceeding, party = await _scope(evidence, scope)
     roles = {"source": case, "proceeding": proceeding, "recipient": party}
+    if case.definition.module_version != "0.9.0":
+        raise ValueError(
+            "Use the receipt adapter of the installed schema version"
+        )
+    if notice.request:
+        roles["request"] = await _request(evidence, scope, notice)
+    if notice.decision:
+        roles["decision"] = await _decision(evidence, scope, notice)
     documents = item.documents
     if notice.court_copy:
         if notice.kind not in (
+            Kind.MOTION,
             Kind.FILING,
             Kind.DEFENCE,
             Kind.NOTE,
@@ -264,28 +411,28 @@ async def admit(
     )
     kind = {
         Kind.JUDGMENT: "decision",
+        Kind.MOTION: "filing",
         Kind.HEARING: "hearing",
         Kind.DEFENCE: "filing",
         Kind.FILING: "filing",
     }.get(notice.kind, "notification")
+    details = timeline_fields(notice)
+    details.update(
+        kind=kind,
+        channel=channel,
+        description=item.projection,
+        occurred_on=notice.at.date().isoformat(),
+        receipt_on=notice.available.date().isoformat(),
+    )
     if matches:
         row = await evidence.entity(one(matches).instance_id, "TimelineEntry")
-        if (
-            row.body.documents != documents
-            or text(row, "channel") != channel
-            or text(row, "description") != item.projection
-            or text(row, "kind") != kind
-        ):
+        if row.body.documents != documents or row.body.fields != details:
             raise ValueError("Conflicting delivery")
     else:
         row = await writer.entity(
             "TimelineEntry",
-            kind=kind,
-            channel=channel,
-            description=item.projection,
-            occurred_on=notice.at.date().isoformat(),
-            receipt_on=notice.available.date().isoformat(),
             documents=documents,
+            **details,
         )
     links = await evidence.links(
         "CaseTimeline",
@@ -296,6 +443,12 @@ async def admit(
     )
     if not links:
         await writer.link("CaseTimeline", target=row, **roles)
+    elif any(
+        one(links).body.roles.get(name, ())
+        != ((roles[name].instance_id,) if name in roles else ())
+        for name in ("decision", "filing", "request")
+    ):
+        raise ValueError("Conflicting procedural link")
     act = Act.model_validate(
         {
             **notice.model_dump(),
@@ -311,6 +464,31 @@ async def admit(
         item.submitted,
         item.verified,
     )
+
+
+async def instruction_options(
+    store: PleadingRecords,
+    scope: CabinetScope,
+    assessment: InstanceId,
+    now: datetime,
+) -> dict[str, InstructionPlan]:
+    """Reauthorize the initiating act and suggestions for the owner's decision."""
+    evidence = Evidence(store)
+    await _scope(evidence, scope)
+    review = await _private(evidence, scope, assessment)
+    if review.trigger.available > now:
+        raise ValueError("Future instruction review")
+    await _trigger(evidence, scope, review.trigger)
+    await evidence.refresh()
+    options = {
+        "suivi-instance": review.finding.initiative,
+        "coordination": review.decision.initiative,
+    }
+    for alert, response in zip(
+        review.decision.alerts, review.acknowledgments, strict=True
+    ):
+        options[alert.role] = response.initiative
+    return {role: plan for role, plan in options.items() if plan is not None}
 
 
 async def receive(
@@ -349,11 +527,9 @@ async def receive(
         {
             "client": scope.side,
             "acte": receipt.projection,
-            "type": act.kind,
-            "date": act.at.isoformat(),
-            "accessible": act.available.isoformat(),
-            "éléments": act.items,
-            "audience": act.hearing.isoformat() if act.hearing else None,
+            "instruction": timeline_fields(act),
+            "décision_liée": act.decision is not None,
+            "demande_liée": act.request is not None,
             "calendrier": calendar.model_dump(mode="json"),
             "antécédents": prior,
             "déposé": lodged,
@@ -397,7 +573,7 @@ async def receive(
         task(
             "suivi-instance",
             Finding,
-            "Règles et exceptions à vérifier. Seuls les passages contrôlés fournis peuvent étayer le constat. Sinon qualifier potential.\n"
+            "Si utile, propose une initiative motivée au juge et les vérifications préalables, sans présumer sa décision. Règles et exceptions à vérifier. Seuls les passages contrôlés fournis peuvent étayer le constat. Sinon qualifier potential.\n"
             + prompt,
         ),
     )
@@ -421,7 +597,7 @@ async def receive(
             task(
                 alert.role,
                 Acknowledgment,
-                "Indique la conséquence sur ta mission, sans action externe.\n"
+                "Indique l’effet sur ta mission et, si utile, une initiative à soumettre au juge. Aucun envoi.\n"
                 + alert.message,
             ),
         )

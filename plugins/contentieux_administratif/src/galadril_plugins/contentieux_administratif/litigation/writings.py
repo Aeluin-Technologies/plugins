@@ -115,8 +115,8 @@ def _inventory(dossier: Dossier, filing: Filing) -> list[str]:
 
 
 def _brief_header(filing: Brief) -> list[str]:
-    if filing.kind == "note_delibere":
-        return [r"\NatureActe{note-delibere}"]
+    if title := FilingKind(filing.kind).letter_title:
+        return [r"\NatureActe{courrier}", rf"\TitreDocumentLibre{{{title}}}"]
     parts = [r"\NatureActe{memoire}"]
     if filing.kind == "autre":
         parts.append(r"\TitreDocumentLibre{Mémoire}")
@@ -204,9 +204,21 @@ def render_filing(
         body = [_literal(filing.body, paragraphs=True)]
     if filing.exhibit_ids:
         parts.extend(_inventory(dossier, filing))
-    parts.extend(
-        [r"\begin{document}", r"\EnteteDocument", *body, r"\SignatureActe"]
+    letter = isinstance(filing, Brief) and bool(
+        FilingKind(filing.kind).letter_title
     )
+    if letter and isinstance(filing, Brief):
+        recipient = (
+            "À la présidence de la formation de jugement"
+            if filing.kind == "note_delibere"
+            else "Au greffe"
+        )
+        parts.append(rf"\DestinataireCourrier{{{recipient}\\{court}}}")
+    parts.extend([r"\begin{document}", r"\EnteteDocument"])
+    if letter:
+        parts.append(r"\SalutationCourrier{}")
+    parts.extend(body)
+    parts.append(r"\FormuleCourrier" if letter else r"\SignatureActe")
     if filing.exhibit_ids:
         parts.append(r"\BordereauPieces")
     parts.append(r"\end{document}")

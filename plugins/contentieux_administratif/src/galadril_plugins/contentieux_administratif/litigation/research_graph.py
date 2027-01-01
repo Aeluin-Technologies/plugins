@@ -112,7 +112,7 @@ async def record_inquiry(
     if writer.saved or any(
         row.state != "active"
         or row.definition.ontology_id != "law.core"
-        or row.definition.module_version != "0.8.0"
+        or row.definition.module_version != "0.9.0"
         or row.definition.symbol != symbol
         for row, symbol in (
             (case, "Case"),

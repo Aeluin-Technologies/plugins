@@ -6,9 +6,9 @@ from enum import StrEnum
 from typing import Annotated, Literal
 
 from galadril_plugin_sdk.instances import InstanceId
-from pydantic import AwareDatetime, Field
+from pydantic import AwareDatetime, Field, model_validator
 
-from .conditions import Record
+from .conditions import Record, Statement
 
 
 class Kind(StrEnum):
@@ -21,6 +21,14 @@ class Kind(StrEnum):
     REMINDER = "reminder"
     REGULARIZE = "regularize"
     INQUIRY = "inquiry"
+    MOTION = "motion"
+    RESPONSE = "measure_response"
+    REFUSAL = "measure_refusal"
+    CANCEL_HEARING = "cancel_hearing"
+    HEARING_LIST = "hearing_list"
+    OPINION_NOTICE = "opinion_notice"
+    OPINION = "opinion"
+    OPINION_WAIVER = "opinion_waiver"
     OFFICIAL_GROUND = "official_ground"
     RECAP = "recap"
     CRYSTALLIZE = "crystallize"
@@ -37,6 +45,27 @@ class Kind(StrEnum):
     JUDGMENT = "judgment"
     NOTIFICATION = "notification"
     EXPIRY = "expiry"
+
+
+Measure = Literal[
+    "production",
+    "formal_notice",
+    "hearing_list",
+    "hearing_schedule",
+    "communication",
+    "response_period",
+    "reopening",
+    "inquiry_status",
+    "expertise",
+    "site_visit",
+    "witness_inquiry",
+    "technical_opinion",
+    "other",
+]
+
+
+def _absent(value: object) -> bool:
+    return value is None or value == ()
 
 
 class Notice(Record):
@@ -60,6 +89,87 @@ class Notice(Record):
     reproduced: bool = False
     ordinary_notice: bool = False
     satisfies: tuple[InstanceId, ...] = Field(default=(), max_length=16)
+
+    request: InstanceId | None = Field(default=None, exclude_if=_absent)
+    previous_hearing: AwareDatetime | None = Field(
+        default=None, exclude_if=_absent
+    )
+    measures: tuple[Measure, ...] = Field(
+        default=(), max_length=9, exclude_if=_absent
+    )
+    rapporteur_direction: Statement | None = Field(
+        default=None, exclude_if=_absent
+    )
+    rapporteur_summary: Statement | None = Field(
+        default=None, exclude_if=_absent
+    )
+    rapporteur_proposal: Statement | None = Field(
+        default=None, exclude_if=_absent
+    )
+    decision: InstanceId | None = Field(default=None, exclude_if=_absent)
+
+    @model_validator(mode="after")
+    def consistent(self) -> "Notice":
+        """Separate requests, judicial effects and each stage of the public opinion."""
+        if self.request and self.kind not in (
+            Kind.INQUIRY,
+            Kind.RESPONSE,
+            Kind.REFUSAL,
+            Kind.MOTION,
+            Kind.REMINDER,
+            Kind.ORDER,
+            Kind.LIMITED,
+        ):
+            raise ValueError("Unrelated procedural request")
+        if self.previous_hearing and self.kind not in (
+            Kind.POSTPONE,
+            Kind.CANCEL_HEARING,
+        ):
+            raise ValueError("Unrelated previous hearing")
+        if (
+            self.kind == Kind.HEARING
+            and self.hearing
+            and self.hearing != self.at
+        ):
+            raise ValueError("Use the effective hearing time")
+        if self.kind == Kind.CANCEL_HEARING and self.hearing:
+            raise ValueError("A cancellation cannot schedule a hearing")
+        if self.kind == Kind.MOTION and (self.due or not self.measures):
+            raise ValueError("A party request does not prescribe a deadline")
+        if len(set(self.measures)) != len(self.measures) or (
+            self.measures
+            and self.kind
+            not in (
+                Kind.MOTION,
+                Kind.INQUIRY,
+                Kind.RESPONSE,
+                Kind.REFUSAL,
+                Kind.REMINDER,
+                Kind.LIMITED,
+                Kind.ORDER,
+            )
+        ):
+            raise ValueError("Invalid measures")
+        if bool(self.rapporteur_direction) != (
+            self.kind == Kind.OPINION_NOTICE
+        ):
+            raise ValueError("Missing or misplaced advance notice")
+        if bool(self.rapporteur_summary or self.rapporteur_proposal) != (
+            self.kind == Kind.OPINION
+        ):
+            raise ValueError("Missing or misplaced oral conclusions")
+        if (
+            self.kind == Kind.OPINION
+            and self.hearing
+            and self.hearing > self.at
+        ):
+            raise ValueError("Premature oral conclusions")
+        if self.decision and self.kind not in (
+            Kind.JUDGMENT,
+            Kind.NOTIFICATION,
+        ):
+            raise ValueError("Misplaced decision")
+        return self
 
 
 class Act(Notice):
@@ -99,7 +209,7 @@ def _possible(notice: Act | None, at: datetime, *, forecast: bool) -> bool:
     )
 
 
-_DATED = {
+DATED_STEPS = {
     Kind.DEMAND,
     Kind.REMINDER,
     Kind.REGULARIZE,
@@ -133,8 +243,14 @@ class _Clock:
             del self.deadlines[key]
             if self.warning and self.warning.event == key:
                 self.warning = None
-        if kind in _DATED and act.due is not None:
+        if kind in DATED_STEPS and act.due is not None:
             self.deadlines[act.event] = act.due
+        if kind in (Kind.OPINION, Kind.OPINION_NOTICE, Kind.OPINION_WAIVER):
+            self.checks.add(
+                "review_rapporteur_notice"
+                if kind != Kind.OPINION
+                else "review_oral_conclusions"
+            )
         if kind == Kind.DEFENCE and self.scope == "open":
             self.defence = True
         if kind == Kind.REMINDER:
@@ -169,7 +285,7 @@ class _Clock:
         elif kind == Kind.ORDER:
             self.ordered = True
             self.candidate = act.due
-        elif kind == Kind.POSTPONE and not self.ordered:
+        elif kind in (Kind.POSTPONE, Kind.CANCEL_HEARING) and not self.ordered:
             self.candidate = None
         elif kind == Kind.SUMMONS and not self.ordered:
             self.candidate = None

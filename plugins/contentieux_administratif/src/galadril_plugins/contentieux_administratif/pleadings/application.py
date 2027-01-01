@@ -38,8 +38,9 @@ from galadril_plugins.contentieux_administratif.pleadings.prose import (
     project,
 )
 from galadril_plugins.law.writing import FilingText, Page
-from pydantic import BaseModel, ConfigDict, Field, JsonValue
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, TypeAdapter
 
+from ..litigation.calendar import Measure
 from .opening import Opening
 from .proof import ProofReview, ProofTarget, proof_issues, proof_targets
 
@@ -202,7 +203,26 @@ async def prepare_pleading(
             )
         )
     )
-    contested = challenged(acts, details["procedure"])
+    requested = filing.body.fields.get("requested_measures")
+    if kind.motion:
+        measures = TypeAdapter(list[Measure]).validate_python(
+            requested, strict=True
+        )
+        requests = [part for block in relief for part in block.split("\n\n")]
+        if (
+            len(positions) != 1
+            or len(set(requests)) != len(requests)
+            or not all(part.strip() for part in requests)
+            or not measures
+            or len(set(measures)) != len(measures)
+            or len(measures) != len(requests)
+        ):
+            raise ValueError("Inconsistent requested measures")
+    elif requested is not None:
+        raise ValueError("Unexpected requested measures")
+    contested = challenged(
+        acts, "" if kind.letter_title else details["procedure"]
+    )
     title = text(filing, "title")
     raw = text(filing, "body")
     prose = FilingText.decode(raw)
@@ -256,6 +276,7 @@ async def prepare_pleading(
             selection.exhibit_checks,
             pinpoints,
             issues,
+            letter=bool(kind.letter_title),
         )
         proofs = await proof_targets(
             evidence,
@@ -270,7 +291,7 @@ async def prepare_pleading(
         body = print_paragraphs(
             raw, labels, {text(item, "number") for item in exhibits}
         )
-        facts = chronology(events, exhibits)
+        facts = "" if kind.letter_title else chronology(events, exhibits)
         if events:
             issues.add("facts.require_public_narrative")
     issues.update(proof_issues(proofs, selection.proof_reviews))
@@ -292,6 +313,10 @@ async def prepare_pleading(
         "references": audit,
         "relief": "\n\n".join(relief),
     }
+    if kind.letter_title and any(
+        "|" in request or "[" in request for request in relief
+    ):
+        raise ValueError("Unexpected control in letter request")
     check_pleading_text(variables)
     if not prose and "||P|" in variables["body"]:
         issues.add("exhibits.check_locators_against_originals")

@@ -74,7 +74,7 @@ def main() -> None:
     )
     pleading = {
         "name": "Écritures contentieuses — dossier",
-        "description": "Requête, mémoire ou note en délibéré provenant des données vérifiées du dossier. Identité du signataire fournie par le coffre.",
+        "description": "Requête, mémoire, demande d’instruction ou note en délibéré provenant des données vérifiées du dossier. Identité du signataire fournie par le coffre.",
         "entrypoint": "main.tex",
         "assets": [
             {"path": path.name, "data": path.read_text(encoding="utf-8")}

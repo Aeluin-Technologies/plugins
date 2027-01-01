@@ -232,6 +232,8 @@ async def project(
     checks: tuple[ExhibitCheck, ...],
     pinpoints: set[tuple[str, str, str]],
     issues: set[str],
+    *,
+    letter: bool = False,
 ) -> tuple[str, str]:
     """Preserve authored order and fail on unbound facts or dropped authority pins."""
     pins = {check.exhibit: check for check in checks}
@@ -256,9 +258,13 @@ async def project(
         facts.append("0|" + _paragraph(fact, pages, labels, numbers, pinpoints))
     discussion: list[str] = []
     for ground in prose.grounds:
-        discussion.append(
-            ("[moyen-nouveau]" if ground.new else "[moyen]") + ground.heading
-        )
+        if letter and ground.new:
+            raise ValueError("New ground in correspondence")
+        if not letter:
+            discussion.append(
+                ("[moyen-nouveau]" if ground.new else "[moyen]")
+                + ground.heading
+            )
         discussion.extend(
             _paragraph(p, pages, labels, numbers, pinpoints)
             for p in ground.paragraphs

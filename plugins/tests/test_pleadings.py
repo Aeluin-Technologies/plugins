@@ -47,7 +47,7 @@ def record(
         state="active",
         definition=DefinitionPin(
             ontology_id="law.core",
-            module_version="0.8.0",
+            module_version="0.9.0",
             source_revision="commit",
             generation="a" * 32,
             sha256="b" * 64,
@@ -822,6 +822,107 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
             )
             later = await prepare_pleading(self.store, self.selection)
             self.assertNotIn("1 rue du Test", later.variables["opponents"])
+
+    async def test_ordered_instruction_requests_are_not_public_strategy(
+        self,
+    ) -> None:
+        from galadril_plugins.contentieux_administratif.litigation.incidents import (
+            InstructionPlan,
+        )
+        from galadril_plugins.contentieux_administratif.pleadings import (
+            Dossier,
+            Submission,
+            record_draft,
+        )
+        from galadril_plugins.law.strategy import Assessment, SelectionReview
+        from galadril_plugins.law.writing import Ground, Passage
+
+        plan = InstructionPlan(
+            measures=("formal_notice", "production"),
+            reason="Stratégie confidentielle",
+            checks="Revoir le dernier avis",
+        )
+        review = SelectionReview(
+            assessments=(
+                Assessment(
+                    key="retard",
+                    change="initial",
+                    use="support",
+                    reason="Contrôle interne",
+                    ground=Ground(
+                        heading="Analyse du retard",
+                        paragraphs=(
+                            Passage(text="Le délai imparti paraît expiré."),
+                            Passage(text="Une prorogation reste possible."),
+                        ),
+                    ),
+                ),
+            )
+        )
+        submission = Submission(
+            kind="demande_instruction",
+            subject="Communication du registre et calendrier",
+            review=review,
+        )
+        writer = MemoryWriter(self.store)
+        requests = (
+            "Je sollicite une mise en demeure.",
+            "Je sollicite également la production du registre.",
+        )
+        dossier = Dossier(
+            case=self.store.rows[uid(1)],
+            proceeding=self.store.rows[uid(2)],
+            author=self.store.rows[uid(5)],
+            requests=requests,
+            approved_support=frozenset({"retard"}),
+            instruction=plan,
+        )
+        for invalid in (
+            replace(dossier, requests=()),
+            replace(dossier, requests=requests[:1]),
+            replace(dossier, instruction=None),
+        ):
+            with self.assertRaises(ValueError):
+                await record_draft(writer, submission, invalid, served={})
+        self.assertEqual(writer.sequence, 100)
+        row = await record_draft(writer, submission, dossier, served={})
+        result = await prepare_pleading(
+            self.store,
+            self.selection.model_copy(update={"filing_id": row.instance_id}),
+        )
+        self.assertEqual(result.variables["nature"], "demande-instruction")
+        self.assertEqual(result.variables["relief"], "\n\n".join(requests))
+        self.assertEqual(
+            result.variables["body"],
+            "Le délai imparti paraît expiré.\n\nUne prorogation reste possible.",
+        )
+        self.assertNotIn(plan.reason, str(result.variables))
+        self.assertTrue(
+            any(
+                plan.reason in str(r.body.fields)
+                for r in self.store.rows.values()
+            )
+        )
+        self.assertNotIn("Analyse du retard", result.variables["body"])
+        self.assertEqual(
+            row.body.fields["requested_measures"], list(plan.measures)
+        )
+        for changed in (
+            [],
+            ["production"],
+            ["production", "production"],
+            ["production", "unknown"],
+        ):
+            self.store.rows[row.instance_id].body.fields[
+                "requested_measures"
+            ] = list(changed)
+            with self.assertRaises(ValueError):
+                await prepare_pleading(
+                    self.store,
+                    self.selection.model_copy(
+                        update={"filing_id": row.instance_id}
+                    ),
+                )
 
     async def test_unconsulted_page_refused_before_any_gol_write(self) -> None:
         from galadril_plugins.contentieux_administratif.pleadings import (
@@ -2115,6 +2216,226 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
 
 
 class MonitoringTest(unittest.IsolatedAsyncioTestCase):
+    def test_native_receipt_vocabulary(self) -> None:
+        from typing import get_args
+
+        from galadril_plugins.contentieux_administratif.litigation.calendar import (
+            Kind,
+            Measure,
+        )
+
+        schema = (
+            files("galadril_plugins.law")
+            .joinpath("ontologies/core.gol")
+            .read_text()
+        )
+
+        def codes(name: str) -> set[str]:
+            return set(
+                schema.split("enum " + name + " {", 1)[1]
+                .split("}", 1)[0]
+                .replace(",", " ")
+                .split()
+            )
+
+        self.assertEqual(codes("ProceduralStep"), {k.value for k in Kind})
+        self.assertEqual(codes("InstructionMeasure"), set(get_args(Measure)))
+        self.assertTrue(
+            {"expertise", "site_visit", "witness_inquiry", "technical_opinion"}
+            <= codes("InstructionMeasure")
+        )
+
+    async def test_native_procedural_receipts_and_decision_are_distinct(
+        self,
+    ) -> None:
+        from datetime import UTC, datetime, timedelta
+
+        from galadril_plugins.contentieux_administratif.litigation.calendar import (
+            Kind,
+            Notice,
+        )
+        from galadril_plugins.contentieux_administratif.litigation.monitor import (
+            CabinetScope,
+            Incoming,
+            admit,
+        )
+
+        store = Records()
+        writer = MemoryWriter(store)
+        scope = CabinetScope(
+            case=uid(1), proceeding=uid(2), party=uid(5), side="claimant"
+        )
+        base = datetime(2026, 1, 1, 10, tzinfo=UTC)
+        listed = base + timedelta(days=20)
+        held = listed + timedelta(days=7)
+        now = held + timedelta(days=9)
+        store.rows[uid(90)] = record(
+            90,
+            "JudicialDecision",
+            kind="judgment",
+            date="2026-02-05",
+            disposition="Article 1er. Rejet.",
+        )
+        store.rows[uid(91)] = edge(
+            91, "ProceedingDecisions", source=2, target=90
+        )
+        entries = (
+            Notice(
+                kind=Kind.MOTION,
+                at=base,
+                available=base,
+                measures=("production",),
+                items=("Registre",),
+            ),
+            Notice(
+                kind=Kind.INQUIRY,
+                at=base,
+                available=base,
+                due=listed,
+                measures=("production",),
+                items=("Registre",),
+            ),
+            Notice(kind=Kind.SUMMONS, at=base, available=base, hearing=listed),
+            Notice(
+                kind=Kind.POSTPONE,
+                at=base,
+                available=base,
+                previous_hearing=listed,
+                hearing=held,
+            ),
+            Notice(
+                kind=Kind.OPINION_NOTICE,
+                at=listed,
+                available=listed,
+                hearing=held,
+                rapporteur_direction="Annulation proposée",
+            ),
+            Notice(kind=Kind.HEARING, at=held, available=held),
+            Notice(
+                kind=Kind.OPINION,
+                at=held,
+                available=held,
+                rapporteur_summary="Motif de procédure",
+                rapporteur_proposal="Annulation et réexamen",
+            ),
+            Notice(kind=Kind.JUDGMENT, at=now, available=now, decision=uid(90)),
+        )
+        saved: list[dict[str, JsonValue]] = []
+        incoming = tuple(
+            Incoming(reference=str(i), notice=n, projection="Acte vérifié")
+            for i, n in enumerate(entries)
+        )
+        events: list[str] = []
+        for item in incoming:
+            received = await admit(store, writer, scope, item, now)
+            self.assertEqual(
+                await admit(store, writer, scope, item, now), received
+            )
+            events.append(received.act.event)
+            saved.append(dict(store.rows[received.act.event].body.fields))
+        self.assertEqual(saved[0]["step"], "motion")
+        self.assertEqual(saved[1]["measures"], ["production"])
+        self.assertEqual(saved[1]["items"], ["Registre"])
+        self.assertNotIn("deadline_at", saved[0])
+        self.assertEqual(saved[1]["deadline_at"], listed.isoformat())
+        self.assertEqual(saved[2]["hearing_at"], listed.isoformat())
+        self.assertEqual(saved[3]["previous_hearing_at"], listed.isoformat())
+        self.assertEqual(saved[3]["hearing_at"], held.isoformat())
+        self.assertEqual(saved[5]["hearing_state"], "held")
+        self.assertEqual(saved[5]["hearing_at"], held.isoformat())
+        self.assertEqual(
+            saved[4]["rapporteur_direction"], "Annulation proposée"
+        )
+        self.assertNotIn("rapporteur_summary", saved[4])
+        self.assertEqual(saved[6]["rapporteur_summary"], "Motif de procédure")
+        self.assertEqual(
+            saved[6]["rapporteur_proposal"], "Annulation et réexamen"
+        )
+        self.assertNotIn("disposition", saved[6])
+        self.assertTrue(
+            any(
+                r.body.roles.get("decision") == (uid(90),)
+                and r.body.roles.get("target") == (events[-1],)
+                for r in store.rows.values()
+            )
+        )
+        with self.assertRaises(ValueError):
+            await admit(
+                store,
+                writer,
+                scope,
+                Incoming(
+                    reference="2",
+                    notice=entries[2].model_copy(update={"hearing": held}),
+                    projection="Acte vérifié",
+                ),
+                now,
+            )
+        with self.assertRaises(ValueError):
+            Notice(
+                kind=Kind.MOTION,
+                at=base,
+                available=base,
+                due=held,
+                measures=("formal_notice",),
+            )
+        with self.assertRaises(ValueError):
+            Notice(
+                kind=Kind.OPINION_NOTICE,
+                at=base,
+                available=base,
+                rapporteur_summary="Prématuré",
+            )
+        with self.assertRaises(ValueError):
+            Notice(
+                kind=Kind.OPINION_WAIVER,
+                at=base,
+                available=base,
+                rapporteur_direction="Rejet",
+            )
+        reply = Notice(
+            kind=Kind.RESPONSE,
+            at=now,
+            available=now,
+            request=events[1],
+            measures=("production",),
+            items=("Registre",),
+        )
+        answer = Incoming(
+            reference="response", notice=reply, projection="Registre produit"
+        )
+        replied = await admit(store, writer, scope, answer, now)
+        self.assertEqual(
+            await admit(store, writer, scope, answer, now), replied
+        )
+        self.assertEqual(
+            (await admit(store, writer, scope, incoming[1], now)).act.event,
+            events[1],
+        )
+        self.assertTrue(
+            any(
+                r.body.roles.get("request") == (events[1],)
+                and r.body.roles.get("target") == (replied.act.event,)
+                for r in store.rows.values()
+            )
+        )
+        for invalid in (events[2], events[6], uid(90)):
+            with self.assertRaises(ValueError):
+                await admit(
+                    store,
+                    writer,
+                    scope,
+                    Incoming(
+                        reference="invalid",
+                        notice=reply.model_copy(update={"request": invalid}),
+                        projection="Réponse",
+                    ),
+                    now,
+                )
+        del store.rows[uid(91)]
+        with self.assertRaises(ValueError):
+            await admit(store, writer, scope, incoming[-1], now)
+
     async def test_receipt_not_drafting_triggers_private_review_and_reuse(
         self,
     ) -> None:
@@ -2168,7 +2489,28 @@ class MonitoringTest(unittest.IsolatedAsyncioTestCase):
         )
         receipt = Receipt(act=act, projection="Invitation")
         calls: list[TaskSpec] = []
+        from galadril_plugins.contentieux_administratif.litigation.incidents import (
+            InstructionPlan,
+        )
+
+        plan = InstructionPlan(
+            measures=("production", "hearing_schedule"),
+            reason="Analyse privée du suivi",
+            checks="Délai et pièces à confirmer",
+        )
+        alternative = InstructionPlan(
+            measures=("hearing_list",),
+            reason="Vérifier le rôle",
+            checks="Audience concernée",
+        )
+        with self.assertRaises(ValueError):
+            InstructionPlan(
+                measures=("formal_notice", "formal_notice"),
+                reason="Sans doublon",
+                checks="Compétence",
+            )
         finding = Finding(
+            initiative=plan,
             status="potential",
             rule="À vérifier",
             conditions="Notification",
@@ -2190,7 +2532,7 @@ class MonitoringTest(unittest.IsolatedAsyncioTestCase):
                 if spec.role == "suivi-instance"
                 else decision
                 if spec.role == "coordination"
-                else Acknowledgment(impact="Vérifier")
+                else Acknowledgment(impact="Vérifier", initiative=alternative)
             )
             return TaskResult(id=spec.id, content=value.model_dump_json())
 
@@ -2233,9 +2575,35 @@ class MonitoringTest(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ValueError):
             await follow(replace(receipt, projection="Analyse adverse"))
         self.assertFalse(calls)
+        filings = {
+            key
+            for key, row in store.rows.items()
+            if row.definition.symbol == "Filing"
+        }
         result = await follow()
         self.assertEqual(result.definition.symbol, "Position")
         self.assertEqual(await follow(), result)
+        options = await cabinet.instruction_options(
+            store, scope, result.instance_id, at
+        )
+        self.assertEqual(
+            options, {"suivi-instance": plan, "faits": alternative}
+        )
+        with self.assertRaises(ValueError):
+            await cabinet.instruction_options(
+                store,
+                scope.model_copy(update={"party": uid(6), "side": "defendant"}),
+                result.instance_id,
+                at,
+            )
+        self.assertEqual(
+            filings,
+            {
+                key
+                for key, row in store.rows.items()
+                if row.definition.symbol == "Filing"
+            },
+        )
         self.assertEqual(
             [s.role for s in calls], ["suivi-instance", "coordination", "faits"]
         )
@@ -2252,6 +2620,10 @@ class MonitoringTest(unittest.IsolatedAsyncioTestCase):
         )
         with self.assertRaises((ValueError, PermissionError)):
             await follow()
+        with self.assertRaises((ValueError, PermissionError)):
+            await cabinet.instruction_options(
+                store, scope, result.instance_id, at
+            )
         self.assertEqual(len(calls), 3)
         from galadril_plugins.contentieux_administratif.litigation.calendar import (
             Notice,

@@ -16,13 +16,27 @@ class FilingKind(StrEnum):
     SUPPLEMENT = "complementaire"
     RECAP = "recapitulatif"
     DELIBERATION = "note_delibere"
+    INSTRUCTION = "demande_instruction"
+    RENEWAL = "renouvellement_instruction"
     OTHER = "autre"
+
+    @property
+    def motion(self) -> bool:
+        return self in (FilingKind.INSTRUCTION, FilingKind.RENEWAL)
+
+    @property
+    def letter_title(self) -> str:
+        return {
+            FilingKind.DELIBERATION: "Note en délibéré",
+            FilingKind.INSTRUCTION: "Demande de mesures d’instruction",
+            FilingKind.RENEWAL: "Renouvellement de la demande de mesures d’instruction",
+        }.get(self, "")
 
     @property
     def nature(self) -> str:
         if self is FilingKind.APPLICATION:
             return "requete"
-        return "note-delibere" if self is FilingKind.DELIBERATION else "memoire"
+        return self.value.replace("_", "-") if self.letter_title else "memoire"
 
     @property
     def initial(self) -> bool:
@@ -61,6 +75,7 @@ def specific_purpose(
             "complementaire",
             "recapitulatif",
             _words(kind),
+            _words(kind.letter_title),
             *map(_words, requests),
         }
     ):

@@ -81,7 +81,7 @@ class Evidence:
         if (
             row.state != "active"
             or pin.ontology_id != "law.core"
-            or pin.module_version != "0.8.0"
+            or pin.module_version not in {"0.8.0", "0.9.0"}
             or pin.symbol != symbol
             or pin.kind != ("relation" if relation else "entity")
             or self._selected.get(row.instance_id, row) != row
@@ -91,6 +91,11 @@ class Evidence:
             if len(self._selected) >= _MAX_PREVIEW_SOURCES:
                 raise ValueError("Too many pleading preview sources")
             anchor = next(iter(self._selected.values()), None)
+            if (
+                anchor
+                and anchor.definition.module_version != pin.module_version
+            ):
+                raise ValueError("Mixed legal schema generations")
             InstanceContext(
                 version=1,
                 instances=(row,) if anchor is None else (anchor, row),
@@ -115,6 +120,17 @@ class Evidence:
         )
         if len(results) >= 64:
             raise ValueError("Too many pleading relations")
+        # A reply and its request are both TimelineEntry endpoints. A reverse
+        # edge is not a second release of the original request.
+        if symbol == "CaseTimeline" and roles.get("target") == endpoint:
+            results = tuple(
+                row
+                for row in results
+                if not (
+                    row.body.roles.get("request") == (endpoint,)
+                    and endpoint not in row.body.roles.get("target", ())
+                )
+            )
         for row in results:
             if any(
                 identifier not in row.body.roles.get(key, ())

@@ -19,6 +19,8 @@ from pydantic import (
     model_validator,
 )
 
+from .purpose import FilingKind
+
 type Identifier = Annotated[
     str, StringConstraints(pattern=r"^[a-zA-Z0-9_-]{1,64}$")
 ]
@@ -207,6 +209,8 @@ class Brief(Filing):
         "recapitulatif",
         "observations",
         "note_delibere",
+        "demande_instruction",
+        "renouvellement_instruction",
         "autre",
     ]
     body: Section
@@ -232,8 +236,8 @@ class Brief(Filing):
     def check_kind(self) -> Brief:
         """Reserve brief numbering for actual briefs."""
         check_side(self.kind, self.defendant)
-        if self.kind == "note_delibere" and self.brief_number is not None:
-            raise ValueError("A post-hearing note is not a numbered brief")
+        if FilingKind(self.kind).letter_title and self.brief_number is not None:
+            raise ValueError("A letter is not a numbered brief")
         return self
 
 

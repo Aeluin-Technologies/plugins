@@ -1,3 +1,13 @@
+\ifLettreInstance
+\SalutationCourrier{}
+\ifblank{<<galadril:facts>>}{}{\ChronologieGOL{<<galadril:facts>>}}
+\DiscussionGOL{<<galadril:body>>}
+\ifblank{<<galadril:relief>>}{%
+  \ifstrequal{<<galadril:nature>>}{note-delibere}{}{%
+    \ClassError{recoursadmin}{Missing request}{Check the GOL projection.}}%
+}{<<galadril:relief>>\par}
+\FormuleCourrier
+\else
 \NumeroterParagraphes
 \ifblank{<<galadril:facts>>}{}{%
   \Faits
@@ -14,5 +24,6 @@
   \ParCesMotifs*
   \ConclusionsGOL{<<galadril:relief>>}}
 \SignatureActe
+\fi
 
 \ifnum\DernierePiece>0\relax\BordereauPieces\fi

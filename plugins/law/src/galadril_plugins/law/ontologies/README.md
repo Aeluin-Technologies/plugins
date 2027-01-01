@@ -6,12 +6,12 @@ with their original installations. Deploy in dependency order.
 
 | Module | Version | Scope |
 | --- | --- | --- |
-| [law.core](core.gol) | 0.8.0 | Legal orders, matters, proceedings, parties, decisions, legal sources and operational records |
-| [law.filings](filings.gol) | 0.8.0 | Filings, revisions, claims and authors |
-| [law.arguments](arguments.gol) | 0.8.0 | Arguments and their supporting authorities |
-| [law.evidence](evidence.gol) | 0.8.0 | Allegations, assessments, documentary exhibits and judicial findings |
-| [law.litigation](litigation.gol) | 0.8.0 | Procedural events, notices and provisional deadlines |
-| [law.correspondence](correspondence.gol) | 1.2.0 | Optional integration with Utils 1.1.0 |
+| [law.core](core.gol) | 0.9.0 | Legal orders, matters, proceedings, parties, decisions, legal sources and operational records |
+| [law.filings](filings.gol) | 0.9.0 | Filings, revisions, claims and authors |
+| [law.arguments](arguments.gol) | 0.9.0 | Arguments and their supporting authorities |
+| [law.evidence](evidence.gol) | 0.9.0 | Allegations, assessments, documentary exhibits and judicial findings |
+| [law.litigation](litigation.gol) | 0.9.0 | Procedural events, notices and provisional deadlines |
+| [law.correspondence](correspondence.gol) | 1.3.0 | Optional integration with Utils 1.1.0 |
 
 ## Jurisdiction and authority
 
@@ -49,7 +49,16 @@ Keep private residential addresses in the signer's vault.
 
 ## Versions and migration
 
-Version 0.8.0 introduces canonical module names. A definition under another
+Version 0.9.0 adds typed procedural receipts to law.core. Keep each release
+as a separate TimelineEntry. CaseTimeline binds the recipient, earlier request
+or decision. A ProceduralEvent can reference its timeline entry. Event and
+availability timestamps carry a UTC offset. A postponement preserves the earlier
+date even when no replacement is known. A hearing list is not proof of attendance.
+Do not collapse an advance direction, an oral summary or proposed disposition
+into JudicialDecision.disposition. Keep private plans outside Filing. Its ordered
+requested_measures refer to the public requests only.
+
+Version 0.8.0 introduced canonical module names. A definition under another
 ontology ID requires separate installation and authorization. Never rewrite a
 previous pin. The optional `Filing.brief_number` is the number assigned to the
 brief in the proceedings. Document revisions still use `revision_number`.

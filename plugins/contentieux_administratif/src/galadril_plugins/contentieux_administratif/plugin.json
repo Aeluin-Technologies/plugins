@@ -1081,7 +1081,7 @@
     {
       "id": "law.administratif",
       "name": "Administrative litigation",
-      "version": "0.8.0",
+      "version": "0.9.0",
       "files": [
         "ontologies/administratif.gol"
       ],
@@ -1359,7 +1359,7 @@
   "ontology_dependencies": {
     "law.core": {
       "plugin_id": "law",
-      "version": "0.8.0"
+      "version": "0.9.0"
     }
   }
 }

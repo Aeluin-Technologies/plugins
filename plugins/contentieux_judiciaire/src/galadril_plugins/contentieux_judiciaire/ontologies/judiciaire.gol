@@ -1,8 +1,8 @@
 // Authored GOL contract; security identities remain external.
 
-ontology law.judiciaire version "0.8.0" {
-    import law.litigation version "0.8.0" as LawLitigation;
-    import law.core version "0.8.0" as LawCore;
+ontology law.judiciaire version "0.9.0" {
+    import law.litigation version "0.9.0" as LawLitigation;
+    import law.core version "0.9.0" as LawCore;
     security label LegalData {
         classification: Restricted;
         compartments: [Legal];

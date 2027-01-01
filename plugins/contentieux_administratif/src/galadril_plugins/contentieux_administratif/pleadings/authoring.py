@@ -4,6 +4,9 @@ from dataclasses import dataclass
 from typing import Literal, Protocol
 
 from galadril_plugin_sdk.instances import Instance, InstanceContext
+from galadril_plugins.contentieux_administratif.litigation.incidents import (
+    InstructionPlan,
+)
 from galadril_plugins.contentieux_administratif.litigation.purpose import (
     FilingKind,
     specific_purpose,
@@ -43,6 +46,8 @@ class Submission(Record):
         "complementaire",
         "recapitulatif",
         "note_delibere",
+        "demande_instruction",
+        "renouvellement_instruction",
     ]
     subject: str
     review: SelectionReview
@@ -68,6 +73,7 @@ class Dossier:
     exhibits: tuple[Instance, ...] = ()
     authorities: tuple[Instance, ...] = ()
     opening: Opening | None = None
+    instruction: InstructionPlan | None = None
     known_risks: frozenset[str] = frozenset()
     approved_duties: frozenset[str] = frozenset()
     approved_support: frozenset[str] = frozenset()
@@ -99,6 +105,21 @@ async def record_draft(
         approved_support=dossier.approved_support,
         confirmed_withdrawals=dossier.confirmed_withdrawals,
     )
+    kind = FilingKind(submission.kind)
+    plan = dossier.instruction
+    if kind.motion != (plan is not None) or (
+        plan
+        and (
+            len(plan.measures) != len(dossier.requests)
+            or any(
+                "\n" in request or "\r" in request
+                for request in dossier.requests
+            )
+        )
+    ):
+        raise ValueError("Missing or incomplete owner instruction")
+    if kind.letter_title and any(g.new for g in public.grounds):
+        raise ValueError("Cannot introduce a new ground through correspondence")
     if public.unconsulted(dossier.consulted_pages):
         raise ValueError("Unconsulted exhibit page in public draft")
     body = public.encode()
@@ -119,7 +140,7 @@ async def record_draft(
         row.definition.symbol != symbol
         or row.state != "active"
         or row.definition.ontology_id != "law.core"
-        or row.definition.module_version != "0.8.0"
+        or row.definition.module_version != "0.9.0"
         for symbol, records in resources
         for row in records
     ):
@@ -141,6 +162,12 @@ async def record_draft(
         raise ValueError("Missing distinct filing purpose")
     relief = "\n\n".join(literal(value) for value in dossier.requests)
     submission.review.check_confidentiality(submission.subject + "\n" + relief)
+    if plan and any(
+        secret.casefold()
+        in " ".join((submission.subject, relief, body)).casefold()
+        for secret in (plan.reason, plan.checks)
+    ):
+        raise ValueError("Private instruction in public text")
     keys = {
         k for g in public.grounds for p in g.paragraphs for k in p.authorities
     }
@@ -176,6 +203,16 @@ async def record_draft(
             counterargument=submission.review.confidential_note(),
         ),
     )
+    if plan:
+        private += (
+            await writer.entity(
+                "Position",
+                grounds="Mesures sollicitées",
+                relief="Analyse interne",
+                argument=submission.kind,
+                counterargument=plan.model_dump_json(),
+            ),
+        )
     if dossier.opening and submission.kind == "requete":
         private += (
             await writer.entity(
@@ -205,12 +242,17 @@ async def record_draft(
     await writer.link(
         "CasePositions", **common, party=dossier.author, target=private
     )
+    additions: dict[str, JsonValue] = {}
+    if plan:
+        additions["requested_measures"] = list(plan.measures)
     filing = await writer.entity(
         "Filing",
         title=submission.subject,
         kind=submission.kind,
         revision_number="1",
         body=body,
+        documents=(),
+        **additions,
     )
     scope = {**common, "filing": filing}
     for relation, targets in (

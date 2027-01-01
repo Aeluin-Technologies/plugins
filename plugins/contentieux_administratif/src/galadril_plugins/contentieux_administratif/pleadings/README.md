@@ -3,7 +3,7 @@
 Le client du titulaire prépare une requête, un mémoire ou une note en délibéré avec les méthodes
 `get` et `search` de `InstanceStore`. Ce parcours Python utilise le contexte
 de `contentieux_administratif.algorithm.propose_evidence` et une
-seule publication active de `law.core` en version `0.8.0`.
+seule publication active de `law.core` en version `0.9.0`.
 
 ## Préparer les données
 

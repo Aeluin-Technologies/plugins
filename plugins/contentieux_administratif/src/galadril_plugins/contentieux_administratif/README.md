@@ -11,8 +11,8 @@ administratif français. Les contextes judiciaire et pénal relèvent du plugin
    et activer `law.algorithm.open_case` 0.5.0 pour le tenant. Le module
    facultatif `law.correspondence` requiert aussi Utils 1.1.0.
 2. Installer le présent paquet 0.5.0. Son manifeste référence la définition
-   publique `law.core` 0.8.0, fournie par Law. Publier `law.administratif`
-   0.8.0 après ses dépendances et vérifier les empreintes des artefacts
+   publique `law.core` 0.9.0, fournie par Law. Publier `law.administratif`
+   0.9.0 après ses dépendances et vérifier les empreintes des artefacts
    approuvés. La dépendance Marketplace porte sur la version exacte du
    service d’ouverture de dossier.
 3. Activer les [algorithmes de revue](pipelines/README.md) et ouvrir

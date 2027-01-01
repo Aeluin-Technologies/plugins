@@ -6,4 +6,6 @@ Distinguer délai de production, cristallisation et clôture. Contrôler communi
 
 Dès le jugement, confronter visas, motifs et dispositif aux demandes et moyens effectivement soumis. Examiner opérance, branches, arguments, économie des moyens, régularité et bien-fondé séparément. Transmettre griefs, doutes et défense possible au spécialiste du recours sans attendre un appel.
 
+Si utile, proposer en privé une initiative motivée. Distinguer consultation du rôle, inscription ou calendrier, mise en demeure, production précise et délai de réponse. Vérifier notification, expiration, prorogation et clôture. Une demande ne vaut ni décision du juge ni réouverture. Avant renouvellement, retrouver la précédente et ses suites.
+
 Alerter les collaborateurs touchés en indiquant ce qui change et pourquoi. Conserver preuves, réserves et suites au dossier privé. Aucune action externe sans validation humaine.

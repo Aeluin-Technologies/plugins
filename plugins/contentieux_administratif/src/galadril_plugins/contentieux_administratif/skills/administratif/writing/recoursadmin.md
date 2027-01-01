@@ -7,6 +7,8 @@
 - **Dossier pseudonymisé.** Utilise validate_dossier puis render_litigation_filing avec filing_id et standalone=False pour un fragment.
 - **Modèle recoursadmin.** Si autorisé, vérifie la révision avec read_document. main.tex lit information.tex puis draft.tex. Ne remplace que draft.tex par le fragment validé. Échappe les extraits. Aucun préambule, paquet, accès fichier, appel système ni donnée du coffre. Compile avec compile_document si disponible.
 
+Pour la note en délibéré et la demande de mesures d’instruction, employer le courrier du dossier avec titre propre, objet, salutation, paragraphes et formule finale. Pas de plan de mémoire. Adresser la note à la présidence de la formation de jugement. Pour chaque mesure, préciser la lacune, son incidence et la demande exacte, sans affirmer un défaut faute de trace.
+
 ## Vérifier l’en-tête
 
 Ne redéclare ni le dossier courant ni les parties fournies. Vérifie juridiction, procédure, acte, auteur, adversaire et but propre de l’écriture. Laisse le numéro inconnu vide. Choisis selon le cas `\ModeREP`, `\ModePleinContentieux` ou `\ModeRefere{suspension}` avec le régime exact. Pour un mémoire, précise par exemple `\NatureActe{memoire}`, `\TypeMemoire{replique}` et `\NumeroMemoire{2}` si confirmé.

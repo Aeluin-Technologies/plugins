@@ -206,7 +206,20 @@ class FilingProjectionTest(unittest.TestCase):
             dossier("fond", kind="note_delibere", author_side="defendeur"),
             "brief",
         )
-        self.assertIn(r"\NatureActe{note-delibere}", note)
+        self.assertIn(r"\NatureActe{courrier}", note)
+        self.assertIn(r"\TitreDocumentLibre{Note en délibéré}", note)
+        for kind in ("demande_instruction", "renouvellement_instruction"):
+            letter = render_filing(
+                dossier("fond", kind=kind, subject="Production du registre"),
+                "brief",
+            )
+            self.assertIn(r"\NatureActe{courrier}", letter)
+            self.assertIn(r"\ObjetActe{Production du registre}", letter)
+            self.assertIn(r"\SalutationCourrier", letter)
+            self.assertIn(r"\FormuleCourrier", letter)
+            self.assertNotIn(r"\SignatureActe", letter)
+            with self.assertRaises(ValueError):
+                dossier("fond", kind=kind, brief_number=1)
         self.assertNotIn(r"\TypeMemoire", note)
         self.assertIn(r"\PositionAuteur{defendeur}", note)
         self.assertIn(r"\AjouterPartie{pour}", note)

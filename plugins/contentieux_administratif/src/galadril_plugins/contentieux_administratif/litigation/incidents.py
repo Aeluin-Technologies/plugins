@@ -3,9 +3,9 @@
 from typing import Literal
 
 from galadril_plugin_sdk.instances import InstanceId
-from pydantic import Field
+from pydantic import Field, field_validator
 
-from .calendar import Act, Calendar, Kind
+from .calendar import Act, Calendar, Kind, Measure
 from .conditions import Record, Source, Statement
 
 type Role = Literal[
@@ -33,6 +33,26 @@ class JudgmentReview(Record):
     response_to_appeal: Statement
 
 
+class InstructionPlan(Record):
+    """Private suggestions for the judge, never an order, public text or a deadline."""
+
+    measures: tuple[Measure, ...] = Field(min_length=1, max_length=9)
+    reason: Statement
+    checks: Statement
+
+    @field_validator("measures")
+    @classmethod
+    def distinct(cls, values: tuple[Measure, ...]) -> tuple[Measure, ...]:
+        """Maintain one explicit disposition per requested measure."""
+        if len(set(values)) != len(values):
+            raise ValueError("Repeated measure")
+        return values
+
+
+def _absent(value: object) -> bool:
+    return value is None
+
+
 class Finding(Record):
     """A specialist's advice. Unknown evidence can only support an open question."""
 
@@ -44,6 +64,7 @@ class Finding(Record):
     benefit: Statement
     risk: Statement
     action: Statement
+    initiative: InstructionPlan | None = Field(default=None, exclude_if=_absent)
     affected: tuple[Statement, ...] = Field(default=(), max_length=16)
     authorities: tuple[Source, ...] = Field(default=(), max_length=8)
     resolution: Statement | None = None
@@ -83,6 +104,7 @@ class Decision(Record):
     """Internal prioritization, always subject to human approval."""
 
     strategy: Statement
+    initiative: InstructionPlan | None = Field(default=None, exclude_if=_absent)
     alerts: tuple[Alert, ...] = Field(min_length=1, max_length=7)
 
     def verify(self, appeal: Role | None) -> None:
@@ -97,6 +119,7 @@ class Acknowledgment(Record):
     """The actual effect on a colleague's work, not an external communication."""
 
     impact: Statement
+    initiative: InstructionPlan | None = Field(default=None, exclude_if=_absent)
 
 
 class Revision(Record):

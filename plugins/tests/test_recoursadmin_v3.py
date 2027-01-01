@@ -80,10 +80,20 @@ class CatalogTest(unittest.TestCase):
             filing["memoire.tex"],
             _assets("pleadings.json")["draft.tex"],
         ):
-            self.assertLess(draft.index(r"\Faits"), draft.index(r"\Discussion"))
-            self.assertLess(
-                draft.index(r"\Discussion"), draft.index(r"\ParCesMotifs")
-            )
+            discussion = re.search(r"\\Discussion\b", draft)
+            if discussion is None:
+                self.fail("Missing discussion heading")
+            self.assertLess(draft.index(r"\Faits"), discussion.start())
+            self.assertLess(discussion.start(), draft.index(r"\ParCesMotifs"))
+        letter = _assets("pleadings.json")["draft.tex"].partition(r"\else")[0]
+        self.assertLess(
+            letter.index(r"\SalutationCourrier"),
+            letter.index(r"\DiscussionGOL"),
+        )
+        self.assertLess(
+            letter.index(r"\DiscussionGOL"), letter.index(r"\FormuleCourrier")
+        )
+        self.assertNotIn(r"\ParCesMotifs", letter)
         self.assertLess(
             filing["requete.tex"].index(r"\Discussion"),
             filing["requete.tex"].index(r"\Recevabilite"),

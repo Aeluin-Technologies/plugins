@@ -1,7 +1,7 @@
 // Authored GOL contract; security identities remain external.
 
-ontology law.filings version "0.8.0" {
-    import law.core version "0.8.0" as LawCore;
+ontology law.filings version "0.9.0" {
+    import law.core version "0.9.0" as LawCore;
     import type gal.time::Instant version "1.0.0";
     security label LegalData {
         classification: Restricted;

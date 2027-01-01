@@ -21,12 +21,20 @@ from pydantic_ai import RunContext
 
 from ..pleadings.authoring import Writer
 from ..pleadings.graph import PleadingRecords
-from .monitor import CabinetScope, Incoming, Receipt, admit, receive
+from .monitor import (
+    CabinetScope,
+    Incoming,
+    Receipt,
+    admit,
+    instruction_options,
+    receive,
+)
 
 
 class Cabinet(WorkflowToolset):
     """Offer the host a separate, explicitly selected, always provisional text path."""
 
+    instruction_options = staticmethod(instruction_options)
     defer_skill_references = True
     text_workflow_skill = "contentieux_administratif.skill.collaboration"
 

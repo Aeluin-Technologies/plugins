@@ -98,7 +98,7 @@ class Packages(unittest.TestCase):
             item for item in packages if item["id"] == "law.administratif"
         )
         self.assertEqual(socle["plugin_id"], "law")
-        self.assertEqual(socle["version"], "0.8.0")
+        self.assertEqual(socle["version"], "0.9.0")
         source = json_at(socle["files"], 0, "text", expected=str)
         self.assertIn(
             "enum PartyKind { natural_person, legal_person, other }", source
@@ -116,13 +116,13 @@ class Packages(unittest.TestCase):
             },
             {"law.judiciaire", "law.penal"},
         )
-        self.assertEqual(admin["version"], "0.8.0")
+        self.assertEqual(admin["version"], "0.9.0")
         self.assertIn(
             "@label(LegalData)",
             json_at(admin["files"], 0, "text", expected=str),
         )
         self.assertIn(
-            'import law.litigation version "0.8.0" as LawLitigation;',
+            'import law.litigation version "0.9.0" as LawLitigation;',
             json_at(admin["files"], 0, "text", expected=str),
         )
         self.assertNotIn(
