@@ -210,6 +210,9 @@ class Act(Notice):
     """Authenticated notice bound to the exact GOL timeline projection."""
 
     event: InstanceId
+    court_copy_revision: int | None = Field(
+        default=None, ge=1, exclude_if=_absent
+    )
     decision_revision: int | None = Field(
         default=None, ge=1, exclude_if=_absent
     )

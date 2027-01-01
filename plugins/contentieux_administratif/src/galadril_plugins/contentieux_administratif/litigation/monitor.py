@@ -231,10 +231,11 @@ async def _trigger(evidence: Evidence, scope: CabinetScope, act: Act) -> str:
         )
         copy = await evidence.entity(act.court_copy, "Filing")
         if (
-            len(copy.body.documents) != 1
+            act.court_copy_revision != copy.revision
+            or len(copy.body.documents) != 1
             or row.body.documents != copy.body.documents
         ):
-            raise ValueError("Missing linked court copy")
+            raise ValueError("Changed, unpinned or missing court copy")
     value = text(row, "description")
     if (
         _digest(value) != act.digest
@@ -504,6 +505,9 @@ async def admit(
         {
             **notice.model_dump(),
             "event": row.instance_id,
+            "court_copy_revision": roles["filing"].revision
+            if notice.court_copy
+            else None,
             "decision_revision": roles["decision"].revision
             if notice.decision
             else None,

@@ -3359,6 +3359,86 @@ class MonitoringTest(unittest.IsolatedAsyncioTestCase):
             await cabinet.restore_history(store, scope, keys, at)
         self.assertEqual(len(calls), 15)
 
+        class Clerk(MemoryWriter):
+            async def entity(
+                self,
+                symbol: str,
+                *,
+                documents: tuple[str, ...] = (),
+                **fields: JsonValue,
+            ) -> Instance:
+                if symbol != "TimelineEntry":
+                    return await super().entity(
+                        symbol, documents=documents, **fields
+                    )
+                return self.append(
+                    record(self.sequence, symbol).model_copy(
+                        update={
+                            "body": InstanceBody(
+                                fields=fields, documents=documents
+                            )
+                        }
+                    )
+                )
+
+        from galadril_plugins.contentieux_administratif.litigation.monitor import (
+            admit,
+        )
+
+        writer = Clerk(store)
+        writer.sequence = max(UUID(k).int for k in store.rows) + 1
+        filing = store.rows[uid(3)]
+        stored = filing.model_copy(
+            update={
+                "revision": 4,
+                "body": InstanceBody(
+                    fields=filing.body.fields, documents=("a" * 32,)
+                ),
+            }
+        )
+        store.rows[uid(3)] = stored
+        lodged = Incoming(
+            notice=Notice(
+                kind=Kind.COMMUNICATION, at=at, available=at, court_copy=uid(3)
+            ),
+            projection="Copie communiquée",
+            reference="ref-5",
+        )
+        issued_copy = await admit(store, writer, scope, lodged, at)
+        assessment = await deliver(lodged)
+        self.assertEqual(await follow(issued_copy), assessment)
+        selection = (assessment.instance_id,)
+        self.assertEqual(
+            await cabinet.restore_history(store, scope, selection, at),
+            (issued_copy.act,),
+        )
+        self.assertEqual(issued_copy.act.court_copy_revision, 4)
+        self.assertNotIn("court_copy_revision", act.model_dump())
+        invoked = len(calls)
+        unpinned = issued_copy.act.model_copy(
+            update={"court_copy_revision": None}
+        )
+        with self.assertRaises(ValueError):
+            await follow(replace(issued_copy, act=unpinned))
+        store.rows[uid(3)] = stored.model_copy(update={"revision": 5})
+        with self.assertRaises(ValueError):
+            await cabinet.restore_history(store, scope, selection, at)
+        with self.assertRaises(ValueError):
+            await follow(issued_copy)
+        with self.assertRaises(ValueError):
+            await cabinet.instruction_options(
+                store, scope, assessment.instance_id, at
+            )
+        self.assertEqual(len(calls), invoked)
+        fresh = await deliver(lodged)
+        self.assertNotEqual(fresh.instance_id, assessment.instance_id)
+        self.assertGreater(len(calls), invoked)
+        store.revoked.add("a" * 32)
+        with self.assertRaises(PermissionError):
+            await cabinet.restore_history(
+                store, scope, (fresh.instance_id,), at
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
