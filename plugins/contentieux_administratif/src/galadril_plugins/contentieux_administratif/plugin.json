@@ -557,7 +557,7 @@
         "scribe"
       ],
       "name": "Official French legal research",
-      "description": "Read Légifrance, Judilibre and LibreJustice through the authenticated Galadril MCP hub.",
+      "description": "Read Légifrance, Judilibre, LibreJustice and official French public directories through the authenticated Galadril MCP hub.",
       "parameters_schema": {
         "type": "object",
         "additionalProperties": false,

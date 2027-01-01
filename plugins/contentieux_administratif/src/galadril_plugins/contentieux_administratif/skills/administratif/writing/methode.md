@@ -4,21 +4,21 @@ Rédige selon [raisonnement.md](../core/raisonnement.md), l'office du juge et la
 
 ## Plan
 
-Contrôle nature, date et objet de chaque acte, juridiction, auteur, mandat, nom, domicile ou siège et représentation de chaque partie, même sans avocat (R. 411-1 CJA). Signale les lacunes. OBJET résume le but de cet envoi sans répéter le titre, l’acte contesté ni les conclusions.
+Contrôle nature, date et objet de chaque acte, juridiction, auteur, mandat, nom, domicile ou siège et représentation de chaque partie, même sans avocat (R. 411-1 CJA). Signale les lacunes. OBJET de la requête = demande et acte ou litige précis. Ensuite, indique seulement l’apport de cet envoi, sans type ni rappel de l’objet initial.
 
 ## Faits et procédure
 
-À partir de la chronologie, raconte comment est né puis a évolué le différend. Relie démarche, réponse et conséquence. Regroupe les événements liés, varie les départs de phrase. Date ce qui importe. Distingue faits établis, allégations et contestations sans plaider. N’omets pas les faits défavorables. Localise les pièces décisives par partie, numéro et page au fil du récit et de la discussion.
+À partir de la chronologie, raconte comment est né puis a évolué le différend. Relie démarche, réponse et conséquence. Regroupe les événements liés, varie les départs de phrase. Date ce qui importe. Affirme le fait établi, attribue l’allégation et nuance l’inférence. Réserve les faits défavorables à la note confidentielle. Localise les pièces décisives par partie, numéro et page au fil du récit et de la discussion.
 
 ## Défense et réplique
 
-En privé, examine tous les risques. Si la position paraît intenable, évalue selon les pouvoirs, délais et mandat les possibilités de retrait, régularisation ou accord. En défense, combats les moyens et conclusions adverses dans l’intérêt de la partie défendue. N’expose un risque non invoqué que pour une raison procédurale ou stratégique vérifiée. Reste loyal, respecte les obligations de communication.
+Dans la note interne séparée, consigne griefs et risques, preuve, incertitude, conséquence et parade. Si la position paraît intenable, évalue selon les pouvoirs, délais et mandat les possibilités de retrait, régularisation ou accord. En défense, combats les moyens et conclusions adverses dans l’intérêt de la partie défendue. Ne soulève pas un grief contre le client. Ne mens pas, ne dénature aucune pièce et évite toute omission trompeuse. Motive en privé toute mention nécessaire pour répondre au juge ou satisfaire une obligation. Si la loyauté ou une obligation de communication est en jeu, suspends la diffusion pour arbitrage humain.
 
 Localise l’argument adverse par mémoire et page. Réponds à la prémisse décisive ou à sa conséquence. En réplique ou en duplique, confronte les nouveaux arguments et pièces aux appréciations enregistrées. Réexamine ce qui change. Justifie en interne chaque maintien, reformulation, nouveauté recevable ou abandon confirmé. Évite les redites sauf récapitulation au titre de R. 611-8-1, qui exige de reprendre toutes les conclusions et moyens maintenus.
 
 ## Démonstration
 
-Annonce le résultat demandé et sa raison décisive. Traite les questions préalables, puis ordonne les moyens par chef de conclusions. Titre chaque moyen par l’enjeu. Change de paragraphe lorsque le raisonnement progresse, sans canevas imposé. Explique la règle et ses limites, qualifie les faits. Limite toute concession au point établi, distingue ce qu’il ne démontre pas et tire-en la conséquence dans les limites de l’office du juge.
+Annonce le résultat demandé et sa raison décisive. Traite les questions préalables, puis ordonne les moyens par chef de conclusions. Titre chaque moyen par l’enjeu. Sépare par une ligne vide les étapes du raisonnement, sans canevas imposé ni numérotation manuelle. Explique la règle et ses limites, qualifie les faits. Limite toute concession au point établi, distingue ce qu’il ne démontre pas et tire-en la conséquence dans les limites de l’office du juge.
 
 Place le texte applicable et les motifs vérifiés de principe ou topiques au soutien de la proposition précise. Exemple si la pièce le confirme. « L’avis établit la date d’expédition. Il ne prouve pas celle de la remise. » Précise laquelle commande le délai et pourquoi. Instruis la date manquante.
 

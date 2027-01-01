@@ -262,7 +262,9 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
         preview = await prepare_pleading(self.store, self.selection)
         self.assertIn("evidence.review_required", preview.review_issues)
         key = preview.proofs[0].key
-        covered = ProofReview(key=key, result="no_documentary_claim")
+        covered = ProofReview(
+            key=key, result="no_documentary_claim", publication="suitable"
+        )
         selected = self.selection.model_copy(
             update={"proof_reviews": (covered,)}
         )
@@ -392,6 +394,14 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
             result="supported",
             documents=target.documents,
         )
+        for issue in ("pending", "internal", "duty_unresolved", "overstated"):
+            withheld = await review(
+                verified.model_copy(update={"publication": issue})
+            )
+            self.assertIn("publication." + issue, withheld.review_issues)
+            with self.assertRaisesRegex(ValueError, "publication"):
+                await reviewed_pleading(self.store, withheld, self.bindings)
+        verified = verified.model_copy(update={"publication": "suitable"})
         checked = await review(verified)
         self.assertFalse(checked.review_issues)
         self.assertNotIn(
@@ -776,8 +786,16 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(
                 draft.variables["document_date"], "10 janvier 2026"
             )
-            with self.assertRaisesRegex(ValueError, "postal_address"):
-                await reviewed_pleading(self.store, draft, self.bindings)
+            self.assertNotIn("opponents.postal_address", draft.review_issues)
+            self.assertNotIn("coparties.postal_address", draft.review_issues)
+            self.store.rows[uid(6)] = record(
+                6,
+                "Party",
+                name="Commune fictive",
+                public_postal_address="1 rue du Test",
+            )
+            later = await prepare_pleading(self.store, self.selection)
+            self.assertNotIn("1 rue du Test", later.variables["opponents"])
 
     async def test_unconsulted_page_refused_before_any_gol_write(self) -> None:
         from galadril_plugins.contentieux_administratif.pleadings import (
@@ -866,6 +884,15 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
                 )
             ),
         )
+        with self.assertRaises(ValueError):
+            Submission(
+                kind="replique",
+                subject="Réplique – conclusions",
+                review=proposal.review,
+            )
+        note = proposal.review.confidential_note()
+        self.assertIn("Audit privé.", note)
+        self.assertIn("Étudier un accord.", note)
         writer = MemoryWriter(self.store)
         dossier = Dossier(
             case=self.store.rows[uid(1)],
@@ -896,7 +923,9 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
         )
         draft = await prepare_pleading(self.store, selected)
         self.assertIn("Audit privé", str(self.store.rows[uid(100)].body.fields))
+        self.assertIn(note, self.store.rows[uid(102)].body.fields.values())
         self.assertNotIn("Audit privé", str(draft.variables))
+        self.assertNotIn("CONFIDENTIEL", str(draft.variables))
         self.assertNotIn("Étudier", str(row.body.fields))
         self.assertEqual(draft.variables["subject"], proposal.subject)
         self.assertIn("remise.\n\nReste", draft.variables["body"])
@@ -908,6 +937,11 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
             "Réplique",
             "Mémoire en réplique",
             "Mémoire en réplique — Dossier",
+            "Duplique — travaux",
+            "REPLIQUE – Observations sur les travaux",
+            "Mémoire n° 2 : réponse",
+            "Annulation de l’arrêté fictif du 3 janvier 2026",
+            "Secret title",
         ):
             bad_title = row.model_copy(
                 update={
@@ -919,6 +953,7 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
             self.store.rows[row.instance_id] = bad_title
             preview = await prepare_pleading(self.store, selected)
             self.assertIn("filing.specific_purpose", preview.review_issues)
+            self.assertNotEqual(preview.variables["subject"], label)
 
     async def test_public_paragraphs_and_source_pins_survive_reload(
         self,
@@ -1499,14 +1534,159 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(ValueError):
                 print_paragraphs(bad, labels, {"2"})
 
+    async def test_unverified_domicile_and_venue_cannot_leave_the_owner(
+        self,
+    ) -> None:
+        self._complete_public_addresses()
+        initial = await prepare_pleading(self.store, self.selection)
+        self.assertFalse(initial.review_issues)
+        opening = self.selection.opening
+        assert opening is not None
+        for changes in (
+            {"identity": "fictional"},
+            {"identity": "ambiguous"},
+            {"address_kind": "correspondence"},
+            {"address_kind": "secondary"},
+            {"revision": 2},
+        ):
+            entries = list(opening.parties)
+            entries[1] = entries[1].model_copy(update=changes)
+            bad = self.selection.model_copy(
+                update={
+                    "opening": opening.model_copy(
+                        update={"parties": tuple(entries)}
+                    )
+                }
+            )
+            preview = await prepare_pleading(self.store, bad)
+            self.assertIn("opponents.identity", preview.review_issues)
+            self.assertNotIn("1 rue du Test", preview.variables["opponents"])
+            with self.assertRaisesRegex(ValueError, "identity"):
+                await reviewed_pleading(self.store, preview, self.bindings)
+        self.store.rows[uid(4)] = record(
+            4,
+            "Court",
+            name="Tribunal administratif de Nantes",
+            postal_address="Greffe",
+        )
+        preview = await prepare_pleading(self.store, self.selection)
+        self.assertIn("court.review_required", preview.review_issues)
+        self.assertNotIn("Nantes", preview.variables["court"])
+
+    async def test_seats_require_the_actual_legal_form_and_are_private_by_revision(
+        self,
+    ) -> None:
+        self._complete_public_addresses()
+        opening = self.selection.opening
+        assert opening is not None
+        self.store.rows[uid(6)] = record(
+            6,
+            "Party",
+            name="Partie",
+            party_kind="legal_person",
+            public_postal_address="1 rue du Test",
+        )
+        self.store.rows[uid(50)] = record(50, "Party", name="son représentant")
+        self.store.rows[uid(8)] = record(
+            8,
+            "Participation",
+            quality="défenderesse",
+            representation="statutory_representative",
+        )
+        self.store.rows[uid(26)] = edge(
+            26,
+            "Appearance",
+            proceeding=2,
+            participant=6,
+            capacity=8,
+            representative=50,
+        )
+        for nature in (
+            "private",
+            "municipality",
+            "public_body",
+            "administration",
+        ):
+            private = nature == "private"
+            items = list(opening.parties)
+            items[1] = items[1].model_copy(
+                update={
+                    "nature": nature,
+                    "address_kind": "registered"
+                    if private
+                    else "administrative",
+                }
+            )
+            control = opening.model_copy(update={"parties": tuple(items)})
+            selection = self.selection.model_copy(update={"opening": control})
+            draft = await prepare_pleading(self.store, selection)
+            self.assertFalse(draft.review_issues)
+            self.assertIn(
+                "siège social" if private else "siège administratif",
+                draft.variables["opponents"],
+            )
+            payload = await reviewed_pleading(self.store, draft, self.bindings)
+            self.assertNotIn("record:original", str(payload))
+            self.assertIn("record:original", control.audit())
+            self.assertNotIn(
+                "00000000-0000-4000-8000-000000000001", control.audit()
+            )
+            stale = self.bindings.model_copy(
+                update={"party_name": self.bindings.party_address}
+            )
+            with self.assertRaisesRegex(ValueError, "signatory"):
+                await reviewed_pleading(self.store, draft, stale)
+
     def _complete_public_addresses(self) -> None:
+        from galadril_plugins.contentieux_administratif.litigation.venue import (
+            Orientation,
+        )
+        from galadril_plugins.contentieux_administratif.pleadings.opening import (
+            Opening,
+            PartyCheck,
+        )
+
+        self.store.rows[uid(4)] = record(
+            4,
+            "Court",
+            name="Tribunal administratif de Toulouse",
+            postal_address="Greffe",
+        )
+        self.store.rows[uid(5)] = record(
+            5, "Party", name="Signer", party_kind="natural_person"
+        )
         for number in (6, 15):
             self.store.rows[uid(number)] = record(
                 number,
                 "Party",
                 name="Partie",
+                party_kind="natural_person",
                 public_postal_address="1 rue du Test",
             )
+        opening = Opening(
+            parties=tuple(
+                PartyCheck(
+                    party=uid(n),
+                    revision=1,
+                    identity="confirmed",
+                    nature="individual",
+                    address_kind="domicile",
+                    checked_on=self.selection.signed_on,
+                    source="record:original",
+                )
+                for n in (5, 6, 15)
+            ),
+            party_name=self.bindings.party_name,
+            party_address=self.bindings.party_address,
+            court=uid(4),
+            revision=1,
+            checked_on=self.selection.signed_on,
+            assessment=Orientation(
+                rule="seat", location="31555", exceptions_checked=True
+            ),
+            reason="Siège de l’autorité établi par l’acte, aucune exception applicable.",
+        )
+        self.selection = self.selection.model_copy(update={"opening": opening})
 
     async def test_legal_label_requires_the_current_case_link(self) -> None:
         self.store.rows[uid(14)] = record(

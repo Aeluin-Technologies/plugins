@@ -8,6 +8,8 @@ from galadril_plugins.contentieux_administratif.litigation.dossier import (
     Proceeding,
 )
 
+from .purpose import FilingKind, specific_purpose
+
 _LATEX = str.maketrans(
     {
         "\\": r"\textbackslash{}",
@@ -73,7 +75,7 @@ def _defendants(
         parties[identifier] for identifier in proceeding.defendant_ids
     )
     name = _literal(primary.name)
-    address = _literal(primary.location)
+    address = _literal(primary.location) if isinstance(filing, Petition) else ""
     parts = [rf"\DefinirDefendeur{{{name}}}{{}}{{{address}}}{{}}"]
     defense = isinstance(filing, Brief) and filing.defendant
     parts.append(
@@ -84,7 +86,9 @@ def _defendants(
     position = "pour" if defense else "contre"
     for other in others:
         name = _literal(other.name)
-        address = _literal(other.location)
+        address = (
+            _literal(other.location) if isinstance(filing, Petition) else ""
+        )
         parts.append(
             rf"\AjouterPartie{{{position}}}{{{name}}}{{partie défenderesse}}{{{address}}}{{}}"
         )
@@ -189,6 +193,12 @@ def render_filing(
         ]
     else:
         parts.extend(_brief_header(filing))
+        if filing.subject and not specific_purpose(
+            filing.subject,
+            FilingKind(filing.kind),
+            case=dossier.petition.subject,
+        ):
+            raise ValueError("Missing distinct filing purpose")
         if filing.subject:
             parts.append(rf"\ObjetActe{{{_literal(filing.subject)}}}")
         body = [_literal(filing.body, paragraphs=True)]

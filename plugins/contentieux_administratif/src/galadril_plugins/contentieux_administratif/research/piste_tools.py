@@ -7,6 +7,9 @@ from typing import Literal
 
 from galadril_plugin_clients.mcp import MCPUnavailable, delegated_call
 from galadril_plugin_sdk.scribe import Dependencies, MediatedToolset
+from galadril_plugins.contentieux_administratif.litigation.venue import (
+    Orientation,
+)
 from galadril_plugins.contentieux_administratif.research.legal import (
     DecisionSearch,
     NormRead,
@@ -16,6 +19,9 @@ from galadril_plugins.contentieux_administratif.research.piste_references import
     ArticleReference,
     lead_ids,
     official_version,
+)
+from galadril_plugins.contentieux_administratif.research.registry import (
+    RegistryQuery,
 )
 from pydantic import JsonValue
 from pydantic_ai import RunContext
@@ -226,6 +232,28 @@ def research_tools() -> FunctionToolset[Dependencies]:
                 if expected:
                     result["identity_status"] = "no_exact_match"
         return result
+
+    @result.tool
+    async def lookup_registered_office(
+        ctx: RunContext[Dependencies], request: RegistryQuery
+    ) -> dict[str, JsonValue]:
+        """For a missing legal or administrative seat, supply only a verified public SIREN and entity type. Never search for individuals or fictional parties. The result requires confirmation against the original."""
+        return await call(
+            ctx,
+            "lookup_registered_office",
+            {"request": request.model_dump(mode="json")},
+        )
+
+    @result.tool
+    async def orient_filing(
+        ctx: RunContext[Dependencies], request: Orientation
+    ) -> dict[str, JsonValue]:
+        """Check special jurisdiction before territorial venue. Public INSEE codes only. Supply municipality only for a missing real town hall address. Verify leads with dated law and the case record."""
+        return await call(
+            ctx,
+            "orient_filing",
+            {"request": request.model_dump(mode="json", exclude_none=True)},
+        )
 
     @result.tool
     async def search_decisions(

@@ -697,7 +697,7 @@
 % \ParCesMotifs* : titre seul (visas ou formule deja rediges).
 % \ParCesMotifs[Texte] : titre et formule personnalisee pour ce seul appel.
 \NewDocumentCommand{\ParCesMotifs}{s o}{%
-  \par\ifGaladrilSignatureFields\Needspace{14\baselineskip}\else\Needspace{10\baselineskip}\fi\addvspace{1.25\baselineskip}%
+  \par\ifGaladrilSignatureFields\Needspace{17\baselineskip}\else\Needspace{10\baselineskip}\fi\addvspace{1.25\baselineskip}%
   \phantomsection\addcontentsline{toc}{section}{Par ces motifs}%
   {\centering\large\bfseries\color{TitreTexte}PAR CES MOTIFS\par}%
   \nobreak\vspace{.28\baselineskip}{\color{Filet}\hrule height .45pt}%
@@ -893,8 +893,15 @@
      }
    }
  }
+\cs_new_protected:Npn \ra_prose:n #1
+ {
+  \ifParagraphesNumerotes
+    \regex_match:nnF {\A \|\|[BC]\|} {#1}{\ParagrapheNumerote}
+  \fi
+  \ra_print_inline:n{#1}\par
+ }
 \cs_new_protected:Npn \ra_load_fact:w #1|#2\q_stop
- {\needspace{4\baselineskip}\ra_print_inline:n{#2}\par\int_compare:nNnT {#1}>{0}{\CitationPiece{#1}}}
+ {\needspace{4\baselineskip}\ra_prose:n{#2}\int_compare:nNnT {#1}>{0}{\CitationPiece{#1}}}
 \NewDocumentCommand{\ChronologieGOL}{+m}
  {
   \seq_set_split:Nnn \l_ra_rows_seq {\par} {#1}
@@ -996,7 +1003,7 @@
        {
         \regex_match:nnTF {\A\[moyen-nouveau\]} {##1}
          {\ra_load_new_ground:w ##1\q_stop}
-         {\ra_print_inline:n{##1}\par}
+         {\ra_prose:n{##1}}
        }
      }
    }
@@ -1011,7 +1018,7 @@
   \fi
   \seq_set_split:Nnn \l_ra_rows_seq {\par} {#1}
   % Keep the last request with the closing block while allowing long lists to split.
-  \begin{conclusions}[endpenalty=10000,midpenalty=500]
+  \begin{conclusions}[beginpenalty=10000,endpenalty=10000,midpenalty=500]
     \interlinepenalty=5000\relax
     \seq_map_inline:Nn \l_ra_rows_seq
       {\ra@required{##1}\item {##1}}

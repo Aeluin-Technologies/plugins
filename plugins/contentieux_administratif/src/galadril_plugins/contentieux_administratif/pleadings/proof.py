@@ -23,6 +23,9 @@ class ProofReview(Record):
     """
 
     key: str = Field(pattern=r"^[a-f0-9]{64}$")
+    publication: Literal[
+        "pending", "suitable", "internal", "duty_unresolved", "overstated"
+    ] = "pending"
     result: Literal[
         "supported",
         "unsupported",
@@ -149,6 +152,8 @@ def proof_issues(
     issues: set[str] = set()
     for target in targets:
         review = supplied.pop(target.key, None)
+        if review is not None and review.publication != "suitable":
+            issues.add("publication." + review.publication)
         if review is None:
             issues.add("evidence.review_required")
         elif review.result in ("unsupported", "identity_unresolved"):

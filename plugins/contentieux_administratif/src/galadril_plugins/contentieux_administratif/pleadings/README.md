@@ -14,6 +14,7 @@ seule publication active de `law.core` en version `0.8.0`.
 | Signature | Confirmer la date et, si elle est connue, la commune de signature dans `Selection.signature_city`. Laisser le champ absent pour afficher uniquement la date. Ne pas transmettre l’adresse du coffre. Après migration, fournir une adresse brute au coffre et supprimer les anciennes formules préfixées pour éviter les doublons. |
 | Nature de la partie | Dans `Party.party_kind`, choisir `natural_person` (personne physique), `legal_person` (personne morale) ou `other`. Sans information, omettre le champ. Pour le signataire, le coffre fournit l’adresse seule, sans formule introductive. |
 | Représentation | Choisir `self_represented` uniquement si la partie agit elle-même. Pour `counsel`, `agent` ou `statutory_representative`, relier le représentant à cette comparution. L’absence de lien ne signifie pas que la partie agit sans avocat. |
+| Compétence | À l’ouverture, le spécialiste procédure qualifie la matière et le rattachement, contrôle les exceptions et utilise `orient_filing`. Les réponses restent des propositions. Confirmer le ressort, le nom, le siège et les sources à la date utile avant de renseigner `Court` et `Party`. L’annuaire municipal reçoit seulement le code INSEE public. Ne jamais rechercher une partie fictive ou privée. |
 | Parties | Relier les deux camps via `ProceedingClaimants` et `ProceedingDefendants`. Pour chaque partie, créer une `Appearance` avec sa qualité dans `Participation` et, le cas échéant, son représentant dans le rôle `representative`. Pour une personne morale, renseigner son siège public dans `Party.public_postal_address`, puis sa représentation statutaire dans `Participation.representation` avec `statutory_representative`. Vérifier le mandat et la qualité avant signature. |
 | Objet | Énoncer dans `Submission.subject` la finalité propre de l’écriture. Cette valeur devient `Filing.title`. La nature vient de `Filing.kind`, le litige de l’affaire et de `ContestedAct`. Éviter de recopier le titre, le dispositif ou le nom des parties. L’alerte `filing.specific_purpose` signale notamment un objet générique. |
 | Faits et procédure | Relier les événements utiles à cette écriture par `CaseTimeline`. Chaque `TimelineEntry` conserve sa date ISO et ses documents. Dans `Narrative`, le rédacteur agence les événements et les renvois aux pages. Le compilateur respecte cet ordre et n’ajoute aucune date. |
@@ -171,3 +172,25 @@ L’aperçu ne confère aucun droit d’accès aux pièces ni au coffre.
    n’est accepté par cette voie. Ne transmettre ni brouillon, ni requête,
    ni PDF à un modèle ou à la journalisation. Contrôler le PDF et les
    champs de signature avant tout usage. Aucun dépôt n’est effectué.
+
+
+### Contrôles d’ouverture et de diffusion
+
+Pour une requête, renseigner `Opening` en dehors de la sortie du rédacteur.
+Après contrôle des originaux, conserver les révisions de chaque `Party`, sa
+nature, le type d’adresse, l’URL ou la référence de la pièce, le SIREN si connu,
+la date et l’empreinte disponible. Une adresse d’envoi DILA ne devient pas un
+siège par défaut. Comparer les fiches par SIREN avant de retenir un siège.
+La sélection de la juridiction exige de qualifier le litige et le rattachement
+puis de contrôler les exceptions dans les versions applicables. Une réponse
+d’annuaire est une piste. Une identité incertaine, un siège manquant ou une
+juridiction non confirmée laissent le projet ouvert.
+
+Transmettre le même contrôle au dossier et à la sélection. La note des risques
+et la trace d’ouverture sont des positions internes du cabinet, hors relation
+avec le mémoire communicable. Le titulaire rapproche les risques attendus de
+ceux examinés et autorise séparément chaque obligation de production.
+Un contrôle probatoire favorable ne vaut pas autorisation de publier. Vérifier
+aussi la fidélité des nuances, la loyauté et les omissions avant de choisir
+`publication="suitable"` pour le paragraphe relu. Les contrôles automatiques
+ne garantissent ni l’exhaustivité de l’analyse ni la détection des paraphrases.

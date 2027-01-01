@@ -16,6 +16,119 @@ def ground(text: str) -> Ground:
 
 
 class ReviewTest(unittest.TestCase):
+    def test_risk_register_is_complete_and_stays_out_of_public_prose(
+        self,
+    ) -> None:
+        from galadril_plugins.law.strategy import Risk
+
+        adverse = Risk(
+            finding="La copie disponible est incomplète.",
+            evidence=("Original du registre, p. 6",),
+            impact="Le dépôt reste incertain.",
+            communication="Aucune demande du juge constatée.",
+        )
+        item = Assessment(
+            key="copy",
+            change="initial",
+            use="internal",
+            reason="Contrôler le registre.",
+            risk=adverse,
+        )
+        point = Assessment(
+            key="public",
+            change="initial",
+            use="support",
+            reason="Réponse ciblée.",
+            ground=ground("Le reçu identifie l’envoi."),
+        )
+        plan = SelectionReview(assessments=(item, point))
+        options = frozenset({"public"})
+        for value in (
+            adverse.finding,
+            *adverse.evidence,
+            adverse.impact,
+            adverse.communication,
+        ):
+            self.assertIn(value, plan.confidential_note())
+            self.assertNotIn(
+                value,
+                plan.select(
+                    (), {}, recapitulate=False, approved_support=options
+                ).encode(),
+            )
+        for requested in (frozenset({"other"}), frozenset({"copy", "other"})):
+            with self.assertRaises(ValueError):
+                plan.select(
+                    (),
+                    {},
+                    recapitulate=False,
+                    approved_support=options,
+                    known_risks=requested,
+                )
+        leak = point.model_copy(update={"ground": ground(adverse.finding)})
+        with self.assertRaises(ValueError):
+            SelectionReview(assessments=(item, leak)).select(
+                (), {}, recapitulate=False, approved_support=options
+            )
+        with self.assertRaises(ValueError):
+            Assessment(
+                key="risk",
+                change="initial",
+                use="support",
+                risk=adverse,
+                reason="Utile",
+                ground=ground("Texte."),
+            )
+        reply = Assessment(
+            key="copy",
+            change="initial",
+            use="duty",
+            risk=adverse,
+            reason="Répondre à la mesure demandée.",
+            procedure="Production ordonnée au dossier.",
+            ground=ground(adverse.finding),
+        )
+        required = SelectionReview(assessments=(reply,))
+        with self.assertRaises(ValueError):
+            required.select((), {}, recapitulate=False)
+        self.assertIn(
+            adverse.finding,
+            required.select(
+                (),
+                {},
+                recapitulate=False,
+                known_risks=frozenset({"copy"}),
+                approved_duties=frozenset({"copy"}),
+            ).encode(),
+        )
+
+    def test_writer_cannot_unilaterally_declare_a_duty(self) -> None:
+        plan = SelectionReview(
+            assessments=(
+                Assessment(
+                    key="order",
+                    change="initial",
+                    use="duty",
+                    procedure="Injonction à vérifier.",
+                    reason="Point à traiter.",
+                    ground=ground("Réponse."),
+                ),
+            )
+        )
+        with self.assertRaises(ValueError):
+            plan.select((), {}, recapitulate=False)
+        self.assertEqual(
+            len(
+                plan.select(
+                    (),
+                    {},
+                    recapitulate=False,
+                    approved_duties=frozenset({"order"}),
+                ).grounds
+            ),
+            1,
+        )
+
     def test_new_response_is_not_an_independent_ground(self) -> None:
         reply = ground("Réponse à la demande nouvellement formulée.")
 

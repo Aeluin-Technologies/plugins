@@ -18,6 +18,22 @@ _COORDINATES = TypeAdapter(list[float])
 
 
 class PackagedTemplatesTest(unittest.TestCase):
+    def test_continuous_numbering_of_court_paragraphs(self) -> None:
+        source = (
+            Path(galadril_plugins.contentieux_administratif.__file__).parent
+            / "latex"
+        )
+        self.assertIn(
+            r"\NumeroterParagraphes",
+            (source / "pleadings/draft.tex").read_text(),
+        )
+        self.assertIn(
+            r"\ParagrapheNumerote",
+            (source / "recoursadmin.cls")
+            .read_text()
+            .split(r"\ra_prose:n", 1)[1],
+        )
+
     @unittest.skipUnless(
         shutil.which("tectonic") and shutil.which("pdftotext"),
         "Requires Tectonic and pdftotext",
@@ -47,6 +63,9 @@ Autre extrait.
 \end{quote}
 \CitationPiece{17}
 \CitationPiece[p.~7]{17}
+\NumeroterParagraphes
+\ChronologieGOL{0|Premier fait.\par 0|Second fait.}
+\DiscussionGOL{[moyen]Sur la preuve\par Premier argument.\par Seconde proposition.}
 \end{document}
 """,
                 encoding="utf-8",
@@ -63,6 +82,10 @@ Autre extrait.
                 ["pdftotext", "-layout", root / "citation.pdf", "-"],
                 text=True,
                 timeout=30,
+            )
+            self.assertEqual(
+                re.findall(r"(?m)^\s*(\d+)\.\s+(?:Premier|Second)", pdf_text),
+                ["1", "2", "3", "4"],
             )
             for suffix in (" (p. 4)", " (pp. 5–6)", "", " (p. 7)"):
                 self.assertRegex(

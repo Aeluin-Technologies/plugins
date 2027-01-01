@@ -577,5 +577,165 @@ class ResearchScope(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(session.provider_delay, 60)
 
 
+class OrientationTests(unittest.IsolatedAsyncioTestCase):
+    async def test_venue_uses_the_delegated_tool_without_minting_authority(
+        self,
+    ) -> None:
+        async with httpx.AsyncClient() as client:
+            ctx = RunContext[Dependencies](
+                deps=Session(client, None), model=TestModel(), usage=RunUsage()
+            )
+            tools = piste_tools.research_tools()
+            available = await tools.get_tools(ctx)
+            name = "orient_filing"
+            expected = {"request": {"rule": "seat", "location": "31555"}}
+            with patch.object(
+                piste_tools,
+                "delegated_call",
+                return_value={"status": "review", "official_version": "fake"},
+            ) as call:
+                from galadril_plugins.contentieux_administratif.litigation.venue import (
+                    Orientation,
+                )
+
+                answer = TypeAdapter(dict[str, JsonValue]).validate_python(
+                    await tools.call_tool(
+                        name,
+                        {"request": Orientation(rule="seat", location="31555")},
+                        ctx,
+                        available[name],
+                    )
+                )
+                self.assertEqual(answer, {"status": "review"})
+                self.assertEqual(call.call_args.kwargs["arguments"], expected)
+                self.assertEqual(call.call_args.kwargs["tool"], name)
+                from galadril_plugins.contentieux_administratif.research.registry import (
+                    RegistryQuery,
+                )
+
+                office = "lookup_registered_office"
+                query = RegistryQuery(siren="356000000", kind="private")
+                await tools.call_tool(
+                    office, {"request": query}, ctx, available[office]
+                )
+                self.assertEqual(
+                    call.call_args.kwargs["arguments"],
+                    {"request": {"siren": "356000000", "kind": "private"}},
+                )
+                self.assertEqual(call.call_args.kwargs["tool"], office)
+
+    async def test_directory_checks_identity_and_separates_geography(
+        self,
+    ) -> None:
+        from galadril_plugins.contentieux_administratif.research.orientation import (
+            Orientation,
+            orient,
+        )
+
+        for bad in ("client", "31555&x", "31555//", "3155", "31555 "):
+            with self.assertRaises(ValueError):
+                Orientation(rule="seat", municipality=bad)
+        with self.assertRaises(ValueError):
+            Orientation(rule="property", municipality="31555")
+        identifier = "12345678-4321-4123-a123-123456789012"
+        invalid = False
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            self.assertEqual(
+                request.url.host, "api-lannuaire.service-public.gouv.fr"
+            )
+            self.assertNotIn("13055", str(request.url))
+            self.assertNotIn("authorization", request.headers)
+            if "competence-geographique" in request.url.path:
+                row = {
+                    "id_service_local": json.dumps([identifier]),
+                    "code_insee_commune": "31555",
+                    "code_type_service_local": "mairie",
+                    "nom_commune": "Toulouse",
+                }
+            else:
+                row = {
+                    "id": identifier,
+                    "nom": "Mairie - Toulouse",
+                    "code_insee_commune": "31555",
+                    "url_service_public": "https://lannuaire.service-public.gouv.fr/region/departement/"
+                    + identifier,
+                    "adresse": json.dumps(
+                        [
+                            {
+                                "type_adresse": "Adresse",
+                                "numero_voie": "1 place Exemple",
+                                "code_postal": "31000",
+                                "nom_commune": "Toulouse",
+                            },
+                            {
+                                "type_adresse": "Adresse postale",
+                                "service_distribution": "BP 10",
+                                "nom_commune": "Toulouse Cedex",
+                                "code_postal": "31001",
+                            },
+                        ]
+                    ),
+                }
+                if invalid:
+                    row["url_service_public"] = (
+                        "https://example.org/" + identifier
+                    )
+            return httpx.Response(
+                200, json={"total_count": 1, "results": [row]}
+            )
+
+        async with httpx.AsyncClient(
+            transport=httpx.MockTransport(handler)
+        ) as client:
+            selection = Orientation(
+                rule="property", municipality="31555", location="13055"
+            )
+            result = await orient(client, selection)
+            self.assertEqual(
+                result["court"], "Tribunal administratif de Marseille"
+            )
+            self.assertEqual(
+                result["postal_address"], "BP 10, 31001 Toulouse Cedex"
+            )
+            self.assertEqual(result["status"], "review")
+            invalid = True
+            self.assertNotIn("postal_address", await orient(client, selection))
+
+    async def test_exceptions_precede_geographic_default(self) -> None:
+        from galadril_plugins.contentieux_administratif.research.orientation import (
+            Orientation,
+            orient,
+        )
+
+        def reject(request: httpx.Request) -> httpx.Response:
+            self.fail("Unexpected external request")
+
+        async with httpx.AsyncClient(
+            transport=httpx.MockTransport(reject)
+        ) as client:
+            for rule, expected in (
+                ("naturalisation_art45", "Tribunal administratif de Nantes"),
+                ("fps", "Tribunal du stationnement payant"),
+                ("seat", "Tribunal administratif de Toulouse"),
+                ("parking_fine", None),
+                ("nationality_status", None),
+                ("unknown", None),
+            ):
+                answer = await orient(
+                    client,
+                    Orientation.model_validate(
+                        {"rule": rule, "location": "31555"}
+                    ),
+                )
+                self.assertEqual(answer.get("court"), expected)
+            self.assertNotIn(
+                "court",
+                await orient(
+                    client, Orientation(rule="property", location="99999")
+                ),
+            )
+
+
 if __name__ == "__main__":
     unittest.main()

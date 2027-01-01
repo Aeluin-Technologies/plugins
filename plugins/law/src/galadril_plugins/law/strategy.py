@@ -23,6 +23,33 @@ class Objection(Record):
     page: int = Field(ge=1)
 
 
+class Risk(Record):
+    """One adverse circumstance. Keep contrary evidence and duties with its impact."""
+
+    finding: str
+    evidence: tuple[str, ...]
+    impact: str
+    communication: str
+
+    @model_validator(mode="after")
+    def documented(self) -> "Risk":
+        if not all(
+            v.strip()
+            for v in (
+                self.finding,
+                self.impact,
+                self.communication,
+                *self.evidence,
+            )
+        ):
+            raise ValueError("Incomplete confidential assessment")
+        return self
+
+
+def _plain(value: str) -> str:
+    return " ".join(value.casefold().split())
+
+
 class Assessment(Record):
     """One reasoned choice. A risk without public purpose stays in the audit."""
 
@@ -35,9 +62,14 @@ class Assessment(Record):
     objection: Objection | None = None
     procedure: str = ""
     alternative: str = ""
+    risk: Risk | None = Field(default=None, repr=False)
 
     @model_validator(mode="after")
     def consistent(self) -> "Assessment":
+        if self.risk and self.use not in ("internal", "duty"):
+            raise ValueError(
+                "A risk needs a private assessment or a reviewed procedural basis"
+            )
         carry = self.change in ("maintain", "reformulate", "withdraw")
         if not self.reason.strip() or carry != (self.revision is not None):
             raise ValueError("Missing reason or prior revision")
@@ -82,6 +114,8 @@ class SelectionReview(Record):
         *,
         recapitulate: bool,
         confirmed_withdrawals: frozenset[str] = frozenset(),
+        known_risks: frozenset[str] = frozenset(),
+        approved_duties: frozenset[str] = frozenset(),
         approved_support: frozenset[str] = frozenset(),
     ) -> FilingText:
         """Use fresh owner pins and previously authorized objection page limits.
@@ -96,6 +130,9 @@ class SelectionReview(Record):
             or len(choices) != len(self.assessments)
             or old.keys()
             != {p.key for p in self.assessments if p.revision is not None}
+            or not known_risks <= {p.key for p in self.assessments if p.risk}
+            or set(approved_duties)
+            != {p.key for p in self.assessments if p.use == "duty"}
             or set(approved_support)
             != {
                 p.key
@@ -124,7 +161,46 @@ class SelectionReview(Record):
                 )
             elif point.ground is not None:
                 public.append(point.ground)
-        return FilingText(narrative=self.narrative, grounds=tuple(public))
+        filing = FilingText(narrative=self.narrative, grounds=tuple(public))
+        self.check_confidentiality(filing.encode())
+        return filing
+
+    def check_confidentiality(self, public: str) -> None:
+        """Catch verbatim leaks. Paraphrases and misleading omissions need human review."""
+        view = _plain(public)
+        if "note interne — confidentiel" in view:
+            raise ValueError("Private note in public writing")
+        for point in self.assessments:
+            if point.use != "internal":
+                continue
+            private = [point.reason, point.alternative, point.procedure]
+            if risk := point.risk:
+                private.extend((risk.finding, risk.impact, risk.communication))
+            if any(_plain(value) in view for value in private if value.strip()):
+                raise ValueError("Private assessment in public writing")
+
+    def confidential_note(self) -> str:
+        """Render a plain-text owner copy, never a court exhibit or author input."""
+        lines = ["NOTE INTERNE — CONFIDENTIEL — NE PAS COMMUNIQUER"]
+        for item in self.assessments:
+            lines.extend(
+                ("", f"{item.key} · {item.change} · {item.use}", item.reason)
+            )
+            if risk := item.risk:
+                lines.extend(
+                    (
+                        "Circonstance — " + risk.finding,
+                        "Preuves contraires — "
+                        + (" · ".join(risk.evidence) or "Aucune identifiée"),
+                        "Incidence — " + risk.impact,
+                        "Communication — " + risk.communication,
+                    )
+                )
+            if item.procedure:
+                lines.append("Procédure — " + item.procedure)
+            if item.alternative:
+                lines.append("Option — " + item.alternative)
+        return "\n".join(lines)
 
     def private_positions(self) -> tuple[dict[str, str], ...]:
         """Fields of private law.core Positions, linked without the public filing role."""

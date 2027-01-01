@@ -1332,6 +1332,8 @@ class LawMCPTest(unittest.IsolatedAsyncioTestCase):
                         "search_decisions",
                         "get_decision",
                         "search_norms",
+                        "orient_filing",
+                        "lookup_registered_office",
                         "get_norm",
                     },
                 )
@@ -1345,6 +1347,8 @@ class LawMCPTest(unittest.IsolatedAsyncioTestCase):
                     "search_decisions",
                     "get_decision",
                     "search_norms",
+                    "orient_filing",
+                    "lookup_registered_office",
                     "get_norm",
                 },
             )

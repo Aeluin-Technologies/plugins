@@ -21,6 +21,10 @@ from galadril_plugins.contentieux_administratif.research.librejustice import (
     search_params,
     shortlist,
 )
+from galadril_plugins.contentieux_administratif.research.orientation import (
+    Orientation,
+    orient,
+)
 from galadril_plugins.contentieux_administratif.research.piste_api import (
     Fund,
     PisteClient,
@@ -31,6 +35,10 @@ from galadril_plugins.contentieux_administratif.research.piste_api import (
 from galadril_plugins.contentieux_administratif.research.piste_references import (
     Citation,
     verify_reference,
+)
+from galadril_plugins.contentieux_administratif.research.registry import (
+    RegistryQuery,
+    registered_office,
 )
 from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.mcpserver import MCPServer
@@ -129,6 +137,22 @@ def register(
             raise ToolError("Legal research scope required")
         if "legal:read" not in identity.scopes:
             raise ToolScopeRequired("legal:read")
+
+    @server.tool(annotations=annotations, meta=metadata)
+    async def orient_filing(request: Orientation) -> dict[str, JsonValue]:
+        """Propose a French venue and optionally retrieve the municipal address from DILA. Public INSEE codes only. Verify identity, rule and current jurisdiction before use."""
+        require_legal_read()
+        async with concurrency:
+            return await orient(http, request)
+
+    @server.tool(annotations=annotations, meta=metadata)
+    async def lookup_registered_office(
+        request: RegistryQuery,
+    ) -> dict[str, JsonValue]:
+        """Check the official French directory for the active head office by public SIREN, excluding private individuals and confidential data."""
+        require_legal_read()
+        async with concurrency:
+            return await registered_office(http, request)
 
     async def official_search(
         provider: Provider,

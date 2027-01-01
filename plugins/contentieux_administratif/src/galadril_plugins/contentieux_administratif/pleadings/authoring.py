@@ -4,11 +4,16 @@ from dataclasses import dataclass
 from typing import Literal, Protocol
 
 from galadril_plugin_sdk.instances import Instance, InstanceContext
+from galadril_plugins.contentieux_administratif.litigation.purpose import (
+    FilingKind,
+    specific_purpose,
+)
 from galadril_plugins.law.strategy import Prior, SelectionReview
 from galadril_plugins.law.writing import Page, Record, literal
-from pydantic import JsonValue, field_validator
+from pydantic import JsonValue, model_validator
 
 from .consultations import Omission, ResearchReview
+from .opening import Opening
 
 
 class Writer(Protocol):
@@ -43,10 +48,11 @@ class Submission(Record):
     review: SelectionReview
     omitted_authorities: tuple[Omission, ...] = ()
 
-    @field_validator("subject")
-    @classmethod
-    def purpose(cls, value: str) -> str:
-        return literal(value)
+    @model_validator(mode="after")
+    def purpose(self) -> "Submission":
+        if not specific_purpose(literal(self.subject), FilingKind(self.kind)):
+            raise ValueError("Missing distinct filing purpose")
+        return self
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -61,6 +67,9 @@ class Dossier:
     events: tuple[Instance, ...] = ()
     exhibits: tuple[Instance, ...] = ()
     authorities: tuple[Instance, ...] = ()
+    opening: Opening | None = None
+    known_risks: frozenset[str] = frozenset()
+    approved_duties: frozenset[str] = frozenset()
     approved_support: frozenset[str] = frozenset()
     confirmed_withdrawals: frozenset[str] = frozenset()
     recapitulate: bool = False
@@ -85,6 +94,8 @@ async def record_draft(
         dossier.prior,
         served,
         recapitulate=dossier.recapitulate or submission.kind == "recapitulatif",
+        approved_duties=dossier.approved_duties,
+        known_risks=dossier.known_risks,
         approved_support=dossier.approved_support,
         confirmed_withdrawals=dossier.confirmed_withdrawals,
     )
@@ -117,7 +128,19 @@ async def record_draft(
         not dossier.requests and submission.kind != "note_delibere"
     ):
         raise ValueError("Missing or repeated mandated request")
+    if not specific_purpose(
+        submission.subject,
+        FilingKind(submission.kind),
+        case=str(dossier.case.body.fields.get("title", "")),
+        procedure="rep"
+        if dossier.proceeding.body.fields.get("procedure")
+        in ("exces_pouvoir", "exces_de_pouvoir")
+        else "",
+        requests=dossier.requests,
+    ):
+        raise ValueError("Missing distinct filing purpose")
     relief = "\n\n".join(literal(value) for value in dossier.requests)
+    submission.review.check_confidentiality(submission.subject + "\n" + relief)
     keys = {
         k for g in public.grounds for p in g.paragraphs for k in p.authorities
     }
@@ -144,6 +167,25 @@ async def record_draft(
             for fields in submission.review.private_positions()
         ]
     )
+    private += (
+        await writer.entity(
+            "Position",
+            grounds="Note confidentielle",
+            relief="Analyse interne",
+            argument=submission.kind,
+            counterargument=submission.review.confidential_note(),
+        ),
+    )
+    if dossier.opening and submission.kind == "requete":
+        private += (
+            await writer.entity(
+                "Position",
+                grounds="Identités et compétence",
+                relief="Analyse interne",
+                argument=submission.kind,
+                counterargument=dossier.opening.audit(),
+            ),
+        )
     if dossier.research is not None:
         for omitted in submission.omitted_authorities:
             version = next(

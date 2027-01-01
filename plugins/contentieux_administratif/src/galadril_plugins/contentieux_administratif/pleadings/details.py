@@ -8,6 +8,9 @@ from galadril_plugins.contentieux_administratif.litigation.dossier import (
     PartyKind,
     check_side,
 )
+from galadril_plugins.contentieux_administratif.litigation.purpose import (
+    FilingKind,
+)
 from galadril_plugins.contentieux_administratif.litigation.writings import (
     procedure_mode,
 )
@@ -18,14 +21,7 @@ from galadril_plugins.contentieux_administratif.pleadings.graph import (
     text,
 )
 
-_BRIEFS = {
-    "defense",
-    "duplique",
-    "replique",
-    "recapitulatif",
-    "observations",
-    "complementaire",
-}
+from .opening import Opening
 
 
 def document_type(
@@ -33,19 +29,19 @@ def document_type(
 ) -> dict[str, str]:
     """Restrict values interpreted by the class to its finite vocabulary."""
     procedure = procedure_mode(text(proceeding, "procedure"))
-    kind = text(filing, "kind")
-    if kind not in _BRIEFS | {"requete", "note_delibere"}:
+    kind = FilingKind(text(filing, "kind"))
+    if kind is FilingKind.OTHER:
         raise ValueError("Unsupported filing")
     check_side(kind, defendant)
     number = text(filing, "brief_number", optional=True)
     if number and (
-        kind not in _BRIEFS or not re.fullmatch(r"[1-9][0-9]{0,3}", number)
+        kind.nature != "memoire" or not re.fullmatch(r"[1-9][0-9]{0,3}", number)
     ):
         raise ValueError("Invalid brief number")
     return {
         "procedure": procedure,
-        "nature": "memoire" if kind in _BRIEFS else kind.replace("_", "-"),
-        "brief": kind if kind in _BRIEFS else "",
+        "nature": kind.nature,
+        "brief": kind.value if kind.nature == "memoire" else "",
         "brief_number": number,
         "position": "defendeur" if defendant else "requerant",
     }
@@ -91,6 +87,7 @@ async def _capacity(
     *,
     opponent: bool,
     address: str,
+    intro: str,
     kind: PartyKind | None,
 ) -> str:
     capacity = await evidence.entity(
@@ -105,7 +102,6 @@ async def _capacity(
         quality = ""
     mode = text(capacity, "representation", optional=True)
     representation = await _representation(evidence, appearance, mode, kind)
-    intro = kind.address_intro if kind else ""
     location = " ".join(filter(None, (intro, address))) if address else ""
     return ", ".join(filter(None, (quality, location, representation)))
 
@@ -116,6 +112,8 @@ async def parties(
     author: str,
     filing: Instance,
     issues: set[str],
+    opening: Opening | None,
+    day: date,
 ) -> dict[str, str]:
     """Resolve the signing side and keep the signatory's identity out of plain variables."""
     claimants = await evidence.targets(
@@ -138,6 +136,18 @@ async def parties(
     details = document_type(
         await evidence.entity(proceeding, "Proceeding"), filing, defendant
     )
+    initial = details["nature"] == "requete"
+    checked = (
+        {item.party: item for item in opening.parties}
+        if opening and initial
+        else {}
+    )
+    if initial and (
+        not opening
+        or len(checked) != len(opening.parties)
+        or set(checked) != claimant_ids | defendant_ids
+    ):
+        issues.add("parties.review_required")
     for side, members in (
         ("coparties", defendants if defendant else claimants),
         ("opponents", claimants if defendant else defendants),
@@ -157,10 +167,26 @@ async def parties(
             kind = PartyKind(value) if value else None
             address = (
                 ""
-                if party.instance_id == author
+                if party.instance_id == author or details["nature"] != "requete"
                 else text(party, "public_postal_address", optional=True)
             )
-            if party.instance_id != author and not address:
+            identity = checked.get(party.instance_id)
+            intro = kind.address_intro if kind and initial else ""
+            if initial:
+                if not kind or kind is PartyKind.OTHER:
+                    issues.add(f"{side}.nature")
+                if not text(party, "name", optional=True):
+                    issues.add(f"{side}.name")
+                if identity and identity.valid(party, kind, day):
+                    intro = identity.introduction
+                elif opening:
+                    issues.add(f"{side}.identity")
+                    address = ""
+            if (
+                details["nature"] == "requete"
+                and party.instance_id != author
+                and not address
+            ):
                 issues.add(f"{side}.postal_address")
             if kind is PartyKind.LEGAL and not appearance.body.roles.get(
                 "representative"
@@ -172,13 +198,23 @@ async def parties(
                 opponent=side == "opponents",
                 kind=kind,
                 address=address,
+                intro=intro,
             )
             if party.instance_id == author:
                 details["quality"] = quality
-                details["address_intro"] = kind.address_intro if kind else ""
+                details["address_intro"] = intro
             else:
                 descriptions.append(
-                    ", ".join(filter(None, (text(party, "name"), quality)))
+                    ", ".join(
+                        filter(
+                            None,
+                            (
+                                text(party, "name", optional=True)
+                                or "Identité à confirmer",
+                                quality,
+                            ),
+                        )
+                    )
                 )
         details[side] = ". ".join(descriptions)
     return details

@@ -448,6 +448,7 @@ class DossierTest(unittest.IsolatedAsyncioTestCase):
             self.assertIn(
                 f"{prefix} 1 rue du Test", render_filing(dossier, "petition")
             )
+            self.assertNotIn("1 rue du Test", render_filing(dossier, "brief"))
             self.assertEqual(Dossier.model_validate(dossier.wire()), dossier)
 
     def test_rep_and_duplique_select_the_correct_procedure_and_signature(
