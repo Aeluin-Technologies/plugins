@@ -469,9 +469,15 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
             record_inquiry,
         )
 
+        ids = iter(range(100, 300))
+        active = peak = 0
+
         class Writer:
             def __init__(self) -> None:
                 self.saved: list[Instance] = []
+
+            def branch(self) -> "Writer":
+                return Writer()
 
             async def entity(
                 self,
@@ -480,7 +486,16 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
                 documents: tuple[str, ...] = (),
                 **fields: JsonValue,
             ) -> Instance:
-                row = record(100 + len(self.saved), symbol)
+                nonlocal active, peak
+                active += 1
+                peak = max(active, peak)
+                try:
+                    await asyncio.sleep(
+                        0.005 if fields.get("grounds") == "venue" else 0
+                    )
+                finally:
+                    active -= 1
+                row = record(next(ids), symbol)
                 row = row.model_copy(
                     update={
                         "body": InstanceBody(fields=fields, documents=documents)
@@ -494,7 +509,7 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
             ) -> None:
                 self.saved.append(
                     record(
-                        100 + len(self.saved),
+                        next(ids),
                         symbol,
                         {
                             key: tuple(
@@ -552,8 +567,9 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
                     day=date(2025, 1, 2),
                 )
             self.assertEqual(tuple(writer.saved), before)
+        writer = Writer()
         graph = await record_inquiry(
-            Writer(),
+            writer,
             case=case,
             proceeding=await self.store.get(uid(2)),
             claimant=await self.store.get(uid(5)),
@@ -564,6 +580,20 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
             day=date(2025, 1, 2),
         )
         self.store.rows.update({row.instance_id: row for row in graph.records})
+        self.assertEqual(peak, 4)
+        self.assertEqual(active, 0)
+        self.assertEqual(graph.records, tuple(writer.saved))
+        self.assertEqual(
+            [q.topic for q in graph.questions],
+            [issue.topic for issue in inquiry.issues],
+        )
+        for question in graph.questions:
+            own = [
+                r.body.fields["grounds"]
+                for r in question.participants
+                if r.definition.symbol == "Position"
+            ]
+            self.assertEqual(own, [question.topic])
         self.assertFalse(graph.labels)
         assessments = [
             row
@@ -591,6 +621,30 @@ class PleadingsTest(unittest.IsolatedAsyncioTestCase):
         self.store.rows[uid(1)] = case.model_copy(update={"revision": 2})
         with self.assertRaises(ValueError):
             await graph.recheck(self.store)
+
+    async def test_ordered_operations_join_siblings_after_denial(self) -> None:
+        from galadril_plugins.contentieux_administratif.litigation.reads import (
+            ordered_map,
+        )
+
+        started: list[int] = []
+        ended: list[int] = []
+
+        async def submit(n: int) -> int:
+            started.append(n)
+            try:
+                await asyncio.sleep(0)
+                if n == 2:
+                    raise PermissionError
+                await asyncio.Event().wait()
+                return n
+            finally:
+                ended.append(n)
+
+        with self.assertRaises(PermissionError):
+            await ordered_map(tuple(range(12)), submit)
+        self.assertEqual(started, list(range(4)))
+        self.assertCountEqual(ended, started)
 
     async def test_knowledge_graph_rechecks_every_evidence_endpoint(
         self,

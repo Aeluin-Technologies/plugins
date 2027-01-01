@@ -14,6 +14,7 @@ from galadril_plugins.contentieux_administratif.litigation.reads import (
     ReadingPort as ReadingPort,
 )
 from galadril_plugins.contentieux_administratif.litigation.reads import (
+    ordered_map,
     revisions_match,
 )
 from pydantic import JsonValue
@@ -23,6 +24,10 @@ class ResearchWriter(Protocol):
     """The host binds the authenticated installation, workspace and actor."""
 
     saved: list[Instance]
+
+    def branch(self) -> "ResearchWriter":
+        """Return a fresh receipt list under the identical authenticated writer."""
+        ...
 
     async def entity(
         self,
@@ -126,12 +131,57 @@ async def record_inquiry(
     notes: dict[str, Instance] = {}
     labels: dict[str, str] = {}
     source_sets: dict[str, set[str]] = {}
-    questions: list[QuestionSnapshot] = []
-    for number, issue in enumerate(inquiry.issues, 1):
-        offset = len(writer.saved)
+    # A version shared by several questions keeps its first authorized context.
+    owners: dict[str, Issue] = {}
+    for issue in inquiry.issues:
+        for key in issue.authorities:
+            owners.setdefault(key, issue)
+            source_sets.setdefault(key, set()).update(
+                aliases[name]
+                for name in (*issue.support, *issue.against, *issue.both)
+            )
+
+    async def persist_version(key: str) -> Instance:
+        issue = owners[key]
+        version = versions[key]
+        return await writer.entity(
+            "ResearchNote",
+            question=issue.conditions,
+            analysis=issue.rule,
+            hypothesis="sha256=" + consulted[version.fingerprint()],
+            source_kind="legislation"
+            if key.startswith("LEGIARTI")
+            else "case_law",
+            source_id=key,
+            source_version=f"{version.start.isoformat()} | {version.label}",
+            applicable_on=issue.on.isoformat(),
+            verified_on=day.isoformat(),
+        )
+
+    branches = tuple(writer.branch() for _ in inquiry.issues)
+    if (
+        any(branch.saved for branch in branches)
+        or len({id(branch.saved) for branch in (*branches, writer)})
+        != len(branches) + 1
+    ):
+        raise PreparationRejected("stale_scope")
+    keys = tuple(owners)
+    ordered_notes = await ordered_map(keys, persist_version)
+    if len(writer.saved) != len(ordered_notes) or {
+        row.instance_id: row for row in writer.saved
+    } != {row.instance_id: row for row in ordered_notes}:
+        raise PreparationRejected("stale_scope")
+    writer.saved[:] = ordered_notes
+    for key, note in zip(keys, ordered_notes, strict=True):
+        notes[key] = note
+        labels[key] = versions[key].label
+
+    async def persist_issue(number: int) -> QuestionSnapshot:
+        issue = inquiry.issues[number]
+        branch = branches[number]
         positive = tuple(aliases[key] for key in (*issue.support, *issue.both))
         contrary = tuple(aliases[key] for key in (*issue.against, *issue.both))
-        position = await writer.entity(
+        position = await branch.entity(
             "Position",
             relief="Analyse préparatoire",
             grounds=issue.topic,
@@ -139,11 +189,11 @@ async def record_inquiry(
             counterargument=issue.objection,
             documents=tuple(dict.fromkeys(positive + contrary)),
         )
-        await writer.link(
+        await branch.link(
             "CasePositions", **scope, party=claimant, target=position
         )
         predicates = [
-            await writer.entity(
+            await branch.entity(
                 "FactAssessment",
                 statement=issue.conditions,
                 status="alleged",
@@ -153,7 +203,7 @@ async def record_inquiry(
         ]
         if contrary:
             predicates.append(
-                await writer.entity(
+                await branch.entity(
                     "FactAssessment",
                     statement=issue.objection,
                     status="contested",
@@ -163,51 +213,36 @@ async def record_inquiry(
             )
         if issue.gap:
             predicates.append(
-                await writer.entity(
+                await branch.entity(
                     "FactAssessment",
                     statement=issue.gap,
                     status="alleged",
                     rationale="Question ouverte",
                 )
             )
-        await writer.link(
+        await branch.link(
             "CaseFacts", **scope, position=position, target=tuple(predicates)
         )
-        linked: list[Instance] = []
-        for key in issue.authorities:
-            version = versions[key]
-            if key not in notes:
-                notes[key] = await writer.entity(
-                    "ResearchNote",
-                    question=issue.conditions,
-                    analysis=issue.rule,
-                    hypothesis="sha256=" + consulted[version.fingerprint()],
-                    source_kind="legislation"
-                    if key.startswith("LEGIARTI")
-                    else "case_law",
-                    source_id=key,
-                    source_version=f"{version.start.isoformat()} | {version.label}",
-                    applicable_on=issue.on.isoformat(),
-                    verified_on=day.isoformat(),
-                )
-                labels[key] = version.label
-            source_sets.setdefault(key, set()).update(positive + contrary)
-            linked.append(notes[key])
+        linked = tuple(notes[key] for key in issue.authorities)
         if linked:
-            await writer.link(
-                "CaseResearch", **scope, position=position, target=tuple(linked)
+            await branch.link(
+                "CaseResearch", **scope, position=position, target=linked
             )
-        participants = {
-            row.instance_id: row for row in (*writer.saved[offset:], *linked)
-        }
-        questions.append(
-            QuestionSnapshot(
-                f"q{number}",
-                issue.topic,
-                issue.model_dump_json(),
-                tuple(participants.values()),
-            )
+        return QuestionSnapshot(
+            f"q{number + 1}",
+            issue.topic,
+            issue.model_dump_json(),
+            (*branch.saved, *linked),
         )
+
+    try:
+        questions = await ordered_map(
+            tuple(range(len(branches))), persist_issue
+        )
+    finally:
+        # Keep receipts for already committed rows even when another branch fails.
+        for branch in branches:
+            writer.saved.extend(branch.saved)
     for start in range(0, len(writer.saved), 63):
         InstanceContext(
             version=1, instances=(case, *writer.saved[start : start + 63])
