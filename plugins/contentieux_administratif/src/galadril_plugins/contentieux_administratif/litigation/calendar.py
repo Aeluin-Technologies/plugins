@@ -319,6 +319,8 @@ class _Clock:
         self.renew = False
         self.candidate: datetime | None = None
         self.ordered = False
+        self.summons: Act | None = None
+        self.disputed_targets: set[str] = set()
         self.checks: set[str] = set()
         self.deadlines: dict[str, datetime] = {}
 
@@ -350,6 +352,8 @@ class _Clock:
             self.scope = "open"
             self.forecast = self.warning = self.candidate = None
             self.ordered = False
+            self.summons = None
+            self.disputed_targets.clear()
             self.items = ()
         elif kind == Kind.LIMITED:
             if self.scope == "open" or not act.items:
@@ -372,9 +376,13 @@ class _Clock:
         elif kind == Kind.ORDER:
             self.ordered = True
             self.candidate = act.due
-        elif kind in (Kind.POSTPONE, Kind.CANCEL_HEARING) and not self.ordered:
-            self.candidate = None
-        elif kind == Kind.SUMMONS and not self.ordered:
+        elif kind in (Kind.POSTPONE, Kind.CANCEL_HEARING):
+            self.change_hearing(act)
+        elif kind == Kind.SUMMONS:
+            self.summons = act
+            self.disputed_targets.clear()
+            if self.ordered:
+                return
             self.candidate = None
             if (
                 act.ordinary_notice
@@ -384,6 +392,21 @@ class _Clock:
                 self.candidate = (act.hearing - timedelta(days=3)).replace(
                     hour=0, minute=0, second=0, microsecond=0
                 )
+
+    def change_hearing(self, act: Act) -> None:
+        """A notice for a different sitting cannot discharge the current reminder."""
+        if (
+            self.summons is not None
+            and self.summons.hearing is not None
+            and act.previous_hearing is not None
+            and self.summons.hearing != act.previous_hearing
+        ):
+            self.disputed_targets.update((act.event, self.summons.event))
+            return
+        self.summons = None
+        self.disputed_targets.clear()
+        if not self.ordered:
+            self.candidate = None
 
     def close(self, act: Act) -> None:
         if act.kind == Kind.IMMEDIATE:
@@ -417,6 +440,9 @@ def detect(events: tuple[Act, ...], now: datetime) -> Calendar:
         clock.advance(event)
         if event == events[-1]:
             signals.update(clock.checks)
+    # The summons itself may have reached the cabinet after the change.
+    if events and events[-1].event in clock.disputed_targets:
+        signals.add("verify_hearing_target")
     clock.checks = signals
     if any(due < now for due in clock.deadlines.values()):
         clock.checks.add("verify_unanswered_deadlines")

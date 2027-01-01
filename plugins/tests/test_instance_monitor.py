@@ -90,6 +90,33 @@ class ProceduralTests(unittest.TestCase):
         self.assertIsNone(result.candidate_closure)
         self.assertEqual(result.scope, "open")
 
+    def test_report_for_another_hearing_preserves_the_active_notice(
+        self,
+    ) -> None:
+        first = BASE + timedelta(days=12)
+        second = BASE + timedelta(days=23)
+        summons = act(Kind.SUMMONS, 1).model_copy(
+            update={"ordinary_notice": True, "hearing": second}
+        )
+        expected = detect((summons,), summons.at).candidate_closure
+        self.assertIsNotNone(expected)
+        for kind in (Kind.POSTPONE, Kind.CANCEL_HEARING):
+            other = act(kind, 3).model_copy(update={"previous_hearing": first})
+            for events in ((summons, other), (other, summons)):
+                result = detect(events, other.at)
+                self.assertEqual(result.candidate_closure, expected)
+                self.assertIn("verify_hearing_target", result.checks)
+                self.assertEqual(result.scope, "open")
+            correction = act(kind, 4).model_copy(
+                update={"previous_hearing": second}
+            )
+            result = detect((summons, other, correction), correction.at)
+            self.assertIsNone(result.candidate_closure)
+            self.assertNotIn("verify_hearing_target", result.checks)
+            order = act(Kind.ORDER, 2, due=15)
+            result = detect((summons, order, other), other.at)
+            self.assertEqual(result.candidate_closure, order.due)
+
     def test_expiry_report_and_recapitulation_are_not_orders(self) -> None:
         chronology = (act(Kind.DEMAND, 1, due=3), act(Kind.REMINDER, 4, due=6))
         self.assertEqual(
