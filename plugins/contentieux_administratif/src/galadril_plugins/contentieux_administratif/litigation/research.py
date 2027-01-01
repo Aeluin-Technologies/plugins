@@ -6,7 +6,12 @@ from dataclasses import dataclass
 from galadril_plugin_sdk.scribe import TaskGraph, TaskResult, TaskSpec
 from pydantic import Field, ValidationError
 
-from .conditions import REPORT_GUIDANCE, Record, route_checks
+from .conditions import (
+    AUTHORITY_PRIORITY,
+    REPORT_GUIDANCE,
+    Record,
+    route_checks,
+)
 from .exchange import (
     Assessment,
     Delivery,
@@ -162,6 +167,7 @@ class Inquiry:
                 "Utilise consult pour un spécialiste transversal, investigate pour une question nouvelle liée à un moyen. "
                 "Traite chaque message de inbox par un reçu receipts avec son message_id et l'effet concret. Ne rediffuse pas sans élément nouveau. "
                 "N’attribue jamais à une vérification personnelle le travail reçu. Signale les sources indisponibles. JSON strict selon le schéma suivant.\n"
+                + (AUTHORITY_PRIORITY if role == "normes" else "")
                 + REPORT_GUIDANCE
                 + "\n"
                 + json.dumps(

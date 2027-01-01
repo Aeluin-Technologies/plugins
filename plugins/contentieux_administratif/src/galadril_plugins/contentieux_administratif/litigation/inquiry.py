@@ -245,6 +245,23 @@ class Issue(AnalysisRecord):
                 raise PreparationRejected("inapplicable_version")
 
 
+type AuthorityGap = Literal[
+    "not_proposed", "not_in_catalog", "outside_interval"
+]
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class ConsultationReview:
+    """Keep distinct questions separate even when they share a topic or an authority.
+
+    Only the filtered inquiry can reach persistence after receipt validation.
+    The follow-up directory carries no text, document aliases or rejected keys.
+    """
+
+    inquiry: "Inquiry"
+    follow_up: dict[str, tuple[AuthorityGap, ...]]
+
+
 class Inquiry(AnalysisRecord):
     """Research can retain open questions. Filing cannot silently promote them."""
 
@@ -281,19 +298,35 @@ class Inquiry(AnalysisRecord):
 
     def bind_consultations(self, sources: list[OfficialVersion]) -> "Inquiry":
         """Resolve suggestions against official records. Unconfirmed leads stay open."""
+        return self.review_consultations(sources).inquiry
+
+    def review_consultations(
+        self, sources: list[OfficialVersion]
+    ) -> ConsultationReview:
+        """Separate an omitted proposal from an absent or out-of-period version."""
+        follow_up: dict[str, tuple[AuthorityGap, ...]] = {}
         available: dict[str, OfficialVersion] = {}
         for source in sources:
             if source != available.setdefault(source.identifier, source):
                 raise PreparationRejected("duplicate_version")
         used: dict[str, OfficialVersion] = {}
         issues: list[Issue] = []
-        for issue in self.issues:
+        for number, issue in enumerate(self.issues, 1):
             keys: list[str] = []
+            reasons: set[AuthorityGap] = set()
+            if not issue.authorities:
+                reasons.add("not_proposed")
             for key in issue.authorities:
                 source = available.get(key)
-                if source is not None and source.applies(issue.on):
+                if source is None:
+                    reasons.add("not_in_catalog")
+                elif not source.applies(issue.on):
+                    reasons.add("outside_interval")
+                else:
                     keys.append(key)
                     used[key] = source
+            if reasons:
+                follow_up[f"q{number}"] = tuple(sorted(reasons))
             gap = issue.gap
             if len(keys) != len(issue.authorities) and not gap:
                 gap = "Fondement à vérifier dans une version officielle applicable."
@@ -318,10 +351,13 @@ class Inquiry(AnalysisRecord):
                     }
                 )
             )
-        return Inquiry(
-            issues=issues,
-            versions=list(used.values()),
-            questions=self.questions,
+        return ConsultationReview(
+            inquiry=Inquiry(
+                issues=issues,
+                versions=list(used.values()),
+                questions=self.questions,
+            ),
+            follow_up=follow_up,
         )
 
     def defer_unseen(self, delivered: set[str]) -> "Inquiry":

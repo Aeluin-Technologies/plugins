@@ -145,6 +145,68 @@ class InstructionTest(unittest.TestCase):
                     json.dumps({**data, "issues": [issue]})
                 ).validate_record({"D01", "M01"}, hashes, date(2024, 2, 1))
 
+    def test_research_followup_is_per_question_and_never_licenses_a_lead(
+        self,
+    ) -> None:
+        import json
+
+        from galadril_plugins.contentieux_administratif.litigation.inquiry import (
+            Inquiry,
+        )
+        from galadril_plugins.contentieux_administratif.research.piste_references import (
+            OfficialVersion,
+        )
+
+        official = OfficialVersion(
+            identifier="LEGIARTI000000000001",
+            label="Article de test",
+            start=date(2025, 1, 1),
+            end=date(2026, 1, 1),
+        )
+        unknown = "LEGIARTI000000000002"
+        issues = [
+            dict(
+                topic="procedure",
+                rule="Private rule",
+                conditions="Private condition",
+                on=day,
+                support=["D01"],
+                against=[],
+                objection="Private objection",
+                gap="Private gap",
+                authorities=ids,
+            )
+            for day, ids in (
+                ("2025-01-01", [official.identifier]),
+                ("2025-01-01", []),
+                ("2026-01-01", [official.identifier]),
+                ("2025-01-01", [unknown]),
+                ("2025-01-01", [official.identifier, unknown]),
+                ("2026-01-01", [unknown, official.identifier]),
+            )
+        ]
+        raw = Inquiry.parse_response(json.dumps({"issues": issues}))
+        result = raw.review_consultations([official])
+        self.assertEqual(result.inquiry, raw.bind_consultations([official]))
+        self.assertEqual(
+            result.follow_up,
+            {
+                "q2": ("not_proposed",),
+                "q3": ("outside_interval",),
+                "q4": ("not_in_catalog",),
+                "q5": ("not_in_catalog",),
+                "q6": ("not_in_catalog", "outside_interval"),
+            },
+        )
+        self.assertEqual(
+            result.inquiry.issues[4].authorities, [official.identifier]
+        )
+        self.assertEqual(result.inquiry.issues[2].authorities, [])
+        self.assertNotIn("Private", repr(result))
+        self.assertEqual(
+            raw.issues[4].authorities, [official.identifier, unknown]
+        )
+
     def test_verified_sources_span_all_propositions(self) -> None:
         import json
 

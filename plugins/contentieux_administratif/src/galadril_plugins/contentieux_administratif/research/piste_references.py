@@ -158,6 +158,7 @@ class ArticleReference:
     identifier: str
     number: str
     day: date | None
+    code: str | None
 
     @classmethod
     def parse(
@@ -187,21 +188,37 @@ class ArticleReference:
         key = _article_key(number)
         if request.article and key != _article_key(request.article):
             return None
-        if (
-            request.text_id
-            and not request.article
-            and re.fullmatch(r"LEGIARTI[0-9]{12}", request.text_id)
-            and request.text_id != match[1]
-        ):
-            return None
-        return cls(match[1], key, day)
+        code = request.code
+        if request.url:
+            path = re.fullmatch(
+                r"(?:https://librejustice\.fr)?/norm/fr/([\w-]+)/([\w.-]+)/?",
+                request.url,
+            )
+            if path is None:
+                return None
+            if path[1] == "legifrance":
+                if path[2] != match[1]:
+                    return None
+            else:
+                code = path[1]
+                if _article_key(path[2]) != key:
+                    return None
+        if request.text_id:
+            target = request.text_id.rstrip("/").rsplit("/", 1)[-1]
+            if target != match[1]:
+                if not re.fullmatch("LEGITEXT[0-9]{12}", target):
+                    return None
+                code = target
+        return cls(match[1], key, day, code)
 
     def supports(self, version: OfficialVersion, data: JsonValue) -> bool:
         """Require a matching, digest-checked official version before issuing a receipt."""
         article = data.get("article") if isinstance(data, dict) else None
         number = article.get("num") if isinstance(article, dict) else None
         return (
-            isinstance(number, str)
+            isinstance(article, dict)
+            and isinstance(number, str)
+            and (self.code is None or _same_code(self.code, article))
             and _article_key(number) == self.number
             and self.identifier == version.identifier
             and (self.day is None or version.applies(self.day))
@@ -271,7 +288,7 @@ _MONTHS = (
 ).split()
 
 
-def _code_identity(article: dict[str, JsonValue]) -> str:
+def _parent_text(article: dict[str, JsonValue]) -> tuple[str, str]:
     """Reconcile the parent text only, excluding citations and amending laws."""
     context = article.get("context")
     parents: list[dict[str, JsonValue]] = []
@@ -308,13 +325,39 @@ def _code_identity(article: dict[str, JsonValue]) -> str:
     if name and cid and listed != short:
         raise ValueError("Inconsistent official code")
     if abbreviation := short or listed:
-        return abbreviation
-    return names[name] if name.startswith("code ") else ""
+        return cid, abbreviation
+    return cid, names[name] if name.startswith("code ") else ""
+
+
+def _code_slug(title: str) -> str:
+    """Compare provider slugs to official parent titles, including accented names."""
+    plain = "".join(
+        char
+        for char in unicodedata.normalize("NFD", title.casefold())
+        if not unicodedata.combining(char)
+    )
+    return re.sub("[^a-z0-9]+", "-", plain).strip("-")
+
+
+def _same_code(requested: str, article: dict[str, JsonValue]) -> bool:
+    """Accept an official code title or its registered abbreviation only."""
+    cid, identity = _parent_text(article)
+    if requested.startswith("LEGITEXT"):
+        return cid == requested
+    if not identity:
+        return False
+    key = requested.casefold()
+    if key == _code_slug(identity):
+        return True
+    return any(
+        short == identity and key == _code_slug(title)
+        for title, short in _TITLES.items()
+    )
 
 
 def _statute_label(article: dict[str, JsonValue], number: str) -> str:
     """Resolve the code from official metadata only, never from an article number."""
-    short = _code_identity(article)
+    _, short = _parent_text(article)
     article_number = re.sub(r"^([LRDA])\.?\s*(?=\d)", r"\1. ", number.strip())
     suffix = f" du {short}" if short else ""
     return f"art. {article_number}{suffix}"

@@ -291,9 +291,9 @@ def research_tools() -> FunctionToolset[Dependencies]:
                 "search_decisions",
             }
             and arguments.get("provider", "legifrance") == "legifrance"
-            and status != "rate_limited"
+            and status not in ("unavailable", "rate_limited")
         ):
-            if norm and result.get("source_url") is not None:
+            if norm:
                 expected = ArticleReference.parse(result, norm)
                 if expected is None:
                     result["identity_status"] = "unconfirmed"

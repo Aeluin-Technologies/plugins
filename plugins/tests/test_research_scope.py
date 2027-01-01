@@ -154,6 +154,10 @@ class ResearchScope(unittest.IsolatedAsyncioTestCase):
         authorized = Workflow()
         result = await instruct(authorized, "Original", (0,), ())
         self.assertEqual(result["status"], "human_validation_required")
+        norms = [s for s in authorized.specs if s.role == "normes"]
+        self.assertTrue(norms)
+        for spec in norms:
+            self.assertIn("fondements décisifs", spec.prompt)
         reviewers = [s for s in authorized.specs if s.sealed]
         self.assertEqual([s.evidence for s in reviewers], [()] * 3)
         self.assertEqual(len({s.input_ids for s in reviewers}), 1)
@@ -165,6 +169,121 @@ class ResearchScope(unittest.IsolatedAsyncioTestCase):
         self.assertCountEqual(
             [s.evidence for s in research], [()] * 4 + [(0,)] * 4
         )
+
+    def test_explicit_norm_paths_pin_the_parent_or_exact_article(self) -> None:
+        from galadril_plugins.contentieux_administratif.research.legal import (
+            NormRead,
+        )
+        from galadril_plugins.contentieux_administratif.research.piste_references import (
+            ArticleReference,
+        )
+
+        key = "LEGIARTI000000000123"
+        parent = "LEGITEXT000000000670"
+        slug = "/norm/fr/code-exemple/r101"
+        lead: dict[str, JsonValue] = {
+            "source_url": "https://www.legifrance.gouv.fr/codes/article_lc/"
+            + key,
+            "number": "R101",
+        }
+        exact = consultation(
+            key,
+            {
+                "num": "R101",
+                "texte": "Test",
+                "dateDebut": "2021-01-01",
+                "etat": "VIGUEUR",
+                "textTitles": [{"cid": parent, "titre": "Code exemple"}],
+            },
+        )
+        version = official_version(exact)
+        assert version is not None
+        for request, expected in (
+            (NormRead(text_id=parent, article="r101"), True),
+            (NormRead(text_id="LEGITEXT000000000671", article="r101"), False),
+            (NormRead(text_id=key), True),
+            (NormRead(text_id="LEGIARTI000000000125", article="r101"), False),
+            (NormRead(url="https://librejustice.fr" + slug), True),
+            (NormRead(url=slug.replace("r101", "r102")), False),
+            (NormRead(url=slug.replace("exemple", "civil")), False),
+            (NormRead(url="/norm/fr/legifrance/" + key), True),
+        ):
+            with self.subTest(request=request):
+                ref = ArticleReference.parse(lead, request)
+                self.assertEqual(
+                    ref is not None and ref.supports(version, exact["data"]),
+                    expected,
+                )
+
+    async def test_same_number_cannot_cross_official_codes(self) -> None:
+        from galadril_plugins.contentieux_administratif.research.legal import (
+            NormRead,
+        )
+
+        key = "LEGIARTI000000000123"
+        link = "https://www.legifrance.gouv.fr/codes/article_lc/" + key
+        day = date(2024, 2, 29)
+        source = {"source_url": link, "number": "R. 101"}
+        fields: dict[str, JsonValue] = {
+            "num": "R101",
+            "texte": "Texte synthétique",
+            "etat": "VIGUEUR",
+            "dateDebut": "2024-01-01",
+        }
+        code = "code-de-justice-administrative"
+        async with httpx.AsyncClient() as client:
+            ctx = RunContext[Dependencies](
+                deps=Session(client, None), model=TestModel(), usage=RunUsage()
+            )
+            tools = piste_tools.research_tools()
+            available = await tools.get_tools(ctx)
+            for requested, parent, matched in (
+                (code, "Code général des collectivités territoriales", False),
+                (code, "", False),
+                (code, "Code de justice administrative", True),
+                ("cja", "Code de justice administrative", True),
+                ("code-civil", "Code de justice administrative", False),
+                ("code-civil", "Code civil", True),
+                ("code-test", "Code test distinct", False),
+                ("code-test", "Code test", True),
+                (
+                    "crpa",
+                    "Code des relations entre le public et l’administration",
+                    True,
+                ),
+            ):
+                target = consultation(key, fields | {"texteTitre": parent})
+                with (
+                    self.subTest(requested=requested, parent=parent),
+                    patch.dict(os.environ, GALADRIL_E2E_QUALIFICATION="draft"),
+                    patch.object(
+                        piste_tools, "_retain_public_version"
+                    ) as retain,
+                    patch.object(
+                        piste_tools,
+                        "delegated_call",
+                        side_effect=[source, target],
+                    ),
+                ):
+                    result = TypeAdapter(dict[str, JsonValue]).validate_python(
+                        await tools.call_tool(
+                            "get_norm",
+                            {
+                                "request": NormRead(
+                                    code=requested, article="r101", as_of=day
+                                )
+                            },
+                            ctx,
+                            available["get_norm"],
+                        )
+                    )
+                    self.assertEqual("official_version" in result, matched)
+                    self.assertEqual(retain.call_count, int(matched))
+                    if not matched:
+                        self.assertNotIn("official_excerpt", result)
+                        self.assertEqual(
+                            result["identity_status"], "no_exact_match"
+                        )
 
     async def test_dated_norm_source_requires_same_article_and_version(
         self,
@@ -179,6 +298,7 @@ class ResearchScope(unittest.IsolatedAsyncioTestCase):
         fields: dict[str, JsonValue] = {
             "num": "R101",
             "texte": "Texte original",
+            "texteTitre": "Code test",
             "etat": "VIGUEUR",
             "dateDebut": "2024-01-01",
         }
