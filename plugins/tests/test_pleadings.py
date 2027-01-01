@@ -2299,6 +2299,45 @@ class MonitoringTest(unittest.IsolatedAsyncioTestCase):
             <= codes("InstructionMeasure")
         )
 
+    def test_follow_up_questions_have_distinct_slots_without_implied_reads(
+        self,
+    ) -> None:
+        from galadril_plugins.contentieux_administratif.litigation.inquiry import (
+            complementary_passages,
+            passage_key,
+        )
+
+        first = ("a", "initial")
+        other = ("a", "appendix")
+        same = ("b", "initial")
+        shared = ("c", "both")
+        ledgers = frozenset({passage_key(*first)})
+        queues = (
+            (first, shared, ("x", "less relevant")),
+            (first, shared, shared, other),
+            (first, same),
+        )
+        result = complementary_passages(queues, ledgers, limit=3)
+        self.assertEqual(list(result), ["c", "a", "b"])
+        self.assertEqual(result["a"], ["appendix"])
+        self.assertEqual(result["b"], ["initial"])
+        self.assertEqual(complementary_passages(((first,),), ledgers), {})
+        self.assertEqual(
+            complementary_passages(((first,),), frozenset()), {"a": ["initial"]}
+        )
+        self.assertEqual(ledgers, {passage_key(*first)})
+        self.assertEqual(
+            complementary_passages(
+                ((first, other, ("a", "third"), same),), frozenset(), limit=1
+            ),
+            {"a": ["initial", "appendix"]},
+        )
+        for limit in (0, 25):
+            with self.assertRaises(ValueError):
+                complementary_passages(queues, ledgers, limit=limit)
+        with self.assertRaises(ValueError):
+            complementary_passages(queues * 5, ledgers)
+
     def test_attachment_leads_are_not_transmission_or_support(self) -> None:
         from galadril_plugins.contentieux_administratif.litigation.inquiry import (
             AttachmentDirectory,

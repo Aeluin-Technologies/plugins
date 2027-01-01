@@ -1,9 +1,10 @@
 """Validate legal propositions independently from the prose of a pleading."""
 
 import re
-from collections.abc import Mapping, Set
+from collections.abc import Iterable, Iterator, Mapping, Sequence, Set
 from dataclasses import dataclass
 from datetime import date
+from hashlib import sha256
 from typing import Annotated, Literal
 
 from galadril_plugins.contentieux_administratif.research.piste_references import (
@@ -110,6 +111,51 @@ class AttachmentDirectory:
             }
             for parent in sorted(used & messages)
         }
+
+
+type PassageKey = tuple[str, bytes]
+
+
+def passage_key(document: str, text: str) -> PassageKey:
+    """Identify a projected span inside one already authorized document revision."""
+    if not document or not text.strip():
+        raise ValueError("Missing document or passage")
+    return document, sha256(text.encode()).digest()
+
+
+def complementary_passages(
+    rankings: Sequence[Iterable[tuple[str, str]]],
+    projected: frozenset[PassageKey],
+    *,
+    limit: int = 24,
+) -> dict[str, list[str]]:
+    """Give each question a turn at a new passage within the disclosure budget.
+
+    The caller reauthorizes the same case, revisions and searchable batches
+    before supplying prior keys. They prevent duplicate indexing only. They
+    never attest model delivery or authorize reading a document. Keep distinct
+    sources even when their wording coincides.
+    """
+    if not 1 <= limit <= 24 or len(rankings) > 12:
+        raise ValueError("Invalid supplemental research budget")
+    selected: dict[str, list[str]] = {}
+    pending = [iter(queue) for queue in rankings]
+    while pending:
+        following: list[Iterator[tuple[str, str]]] = []
+        for queue in pending:
+            for document, span in queue:
+                if document not in selected and len(selected) >= limit:
+                    continue
+                spans = selected.get(document, [])
+                if len(spans) == 2 or span in spans:
+                    continue
+                if passage_key(document, span) in projected:
+                    continue
+                selected.setdefault(document, []).append(span)
+                following.append(queue)
+                break
+        pending = following
+    return selected
 
 
 class AnalysisRecord(BaseModel):
