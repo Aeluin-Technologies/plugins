@@ -12,7 +12,7 @@ from typing import Literal
 from galadril_plugin_clients.mcp import MCPUnavailable
 from pydantic import JsonValue
 
-from ..research.diagnostics import delegated_failure
+from ..research.diagnostics import Failure, delegated_failure
 from ..research.legal import DecisionSearch, NormSearch
 from ..research.piste_references import lead_ids
 
@@ -33,6 +33,9 @@ class SearchTrace:
     page: int
     status: str
     admitted: tuple[str, ...]
+    stage: str | None = None
+    reason: str | None = None
+    http_status: int | None = None
 
 
 async def collect(
@@ -56,13 +59,13 @@ async def collect(
         send: Callable[[], Awaitable[dict[str, JsonValue]]],
     ) -> str | None:
         await refresh()
+        stage = reason = None
+        http_status = None
         try:
             result = await send()
         except MCPUnavailable as error:
-            result = {
-                "status": "unavailable",
-                "reason": delegated_failure(error)[1],
-            }
+            stage, reason, http_status = delegated_failure(error)
+            result = {"status": "unavailable"}
         await refresh()
         hits = result.get("hits")
         cursor = result.get("next_cursor")
@@ -76,6 +79,13 @@ async def collect(
             "not_found",
         ):
             status = str(result["status"])
+            if stage is None:
+                stage = "provider_result"
+                cause = result.get("reason", status)
+                reason = next(
+                    (f.value for f in Failure if f.value == cause),
+                    "unconfirmed",
+                )
         elif isinstance(hits, list) and all(
             isinstance(hit, dict) for hit in hits
         ):
@@ -92,7 +102,18 @@ async def collect(
                         status = "partial"
                 else:
                     status = "invalid_cursor"
-        records.append(SearchTrace(question, label, page, status, selected))
+        records.append(
+            SearchTrace(
+                question,
+                label,
+                page,
+                status,
+                selected,
+                stage,
+                reason,
+                http_status,
+            )
+        )
         return next_page
 
     for index, term in enumerate(terms):

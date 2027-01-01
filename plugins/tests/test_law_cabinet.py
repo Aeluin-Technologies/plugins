@@ -44,6 +44,30 @@ class Registration(unittest.TestCase):
         self.assertIn("question", cabinet.library_tasks)
         self.assertNotIn("partie-adverse", cabinet.library_tasks)
 
+    def test_foundations_are_shared_without_conferring_library_access(
+        self,
+    ) -> None:
+        from galadril_plugins.contentieux_administratif.litigation.tools import (
+            tools,
+        )
+
+        cabinet = tools()
+        for mission in (
+            "suivi-instance",
+            "coordination",
+            "synthese",
+            "redaction",
+            "relecture",
+            "partie-adverse",
+        ):
+            self.assertNotIn(mission, cabinet.library_tasks)
+            for route in ROUTES:
+                ids = skills(route, mission, latex=True)
+                self.assertLessEqual(len(ids), 8)
+                self.assertEqual(len(set(ids)), len(ids))
+                for name in ("normes", "jurisprudence", "faits"):
+                    self.assertIn(PREFIX + name, ids)
+
     def test_incident_research_uses_an_issue_owner_but_history_is_readable(
         self,
     ) -> None:
@@ -259,6 +283,51 @@ class SyntheticGraph:
 
 
 class Cabinet(unittest.IsolatedAsyncioTestCase):
+    async def test_issue_discovery_keeps_safe_failure_causes(self) -> None:
+        from datetime import date
+
+        from galadril_plugin_clients.mcp import MCPUnavailable
+        from galadril_plugins.contentieux_administratif.litigation.precedents import (
+            collect,
+        )
+        from galadril_plugins.contentieux_administratif.research.legal import (
+            DecisionSearch,
+            NormSearch,
+        )
+        from pydantic import JsonValue
+
+        async def permit() -> None:
+            return None
+
+        async def decisions(query: DecisionSearch) -> dict[str, JsonValue]:
+            if query.jurisdiction_type == ("TA",):
+                raise MCPUnavailable("secret detail")
+            if query.jurisdiction_type == ("CAA",):
+                return {"status": "unavailable", "reason": "secret detail"}
+            return {"status": "unavailable", "reason": "read_timeout"}
+
+        async def norms(query: NormSearch) -> dict[str, JsonValue]:
+            return {"status": "rate_limited", "reason": "rate_limited"}
+
+        day = date(2025, 1, 1)
+        traces = await collect(
+            "condition",
+            ("public",),
+            day,
+            (day,),
+            1,
+            frozenset(),
+            permit,
+            decisions,
+            norms,
+        )
+        self.assertEqual(len(traces), 10)
+        self.assertEqual(traces[0].reason, "rate_limited")
+        self.assertEqual(traces[1].stage, "unconfirmed")
+        self.assertEqual(traces[4].reason, "unconfirmed")
+        self.assertEqual(traces[-1].reason, "read_timeout")
+        self.assertNotIn("secret", repr(traces))
+
     async def test_initiating_application_requires_each_specialist(
         self,
     ) -> None:

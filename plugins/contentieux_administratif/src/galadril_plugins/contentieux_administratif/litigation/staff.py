@@ -76,8 +76,7 @@ def skills(
     names = ["raisonnement", ROUTES[route], mission]
     if mission not in ("partie-adverse", "relecture"):
         names.append("collaboration")
-    if mission in {*MISSIONS.values(), *FOUNDATIONS}:
-        names.extend(FOUNDATIONS)
+    names.extend(FOUNDATIONS)
     if latex and mission in ("redaction", "relecture"):
         names.append("recoursadmin")
     return tuple(PREFIX + name for name in dict.fromkeys(names))
