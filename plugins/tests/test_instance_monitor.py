@@ -25,6 +25,46 @@ def act(kind: Kind, day: int, *, due: int | None = None) -> Act:
 
 
 class ProceduralTests(unittest.TestCase):
+    def test_judgment_history_separates_requests_responses_and_copies(
+        self,
+    ) -> None:
+        from galadril_plugins.contentieux_administratif.litigation.monitor import (
+            judgment_history,
+        )
+
+        order = act(Kind.INQUIRY, 1, due=5).model_copy(
+            update={"items": ("PV",), "measures": ("production",)}
+        )
+        answer = act(Kind.RESPONSE, 2).model_copy(
+            update={
+                "request": order.event,
+                "satisfies": (order.event,),
+                "items": ("PV",),
+                "measures": ("production",),
+            }
+        )
+        copy = act(Kind.FILING, 3).model_copy(
+            update={"court_copy": str(UUID(int=20))}
+        )
+        order2 = act(Kind.ORDER, 4, due=9)
+        history = (order, answer, copy, order2)
+        visible = judgment_history(history, {copy.event: "Document"})
+        self.assertEqual(visible[0]["items"], ["PV"])
+        self.assertEqual(visible[1]["request_number"], 1)
+        self.assertEqual(visible[1]["satisfies_numbers"], [1])
+        self.assertEqual(visible[2]["submission_number"], 1)
+        self.assertEqual(
+            visible[3]["ordered_closure_at"],
+            (BASE + timedelta(days=9)).isoformat(),
+        )
+        self.assertNotIn("deadline_at", visible[3])
+        for item in history:
+            self.assertNotIn(item.event, str(visible))
+            self.assertNotIn(item.digest, str(visible))
+        self.assertNotIn("Document", str(visible))
+        self.assertNotIn(str(UUID(int=20)), str(visible))
+        self.assertIsNone(judgment_history((answer,), {})[0]["request_number"])
+
     def test_scoped_submission_is_not_automatically_late(self) -> None:
         scope = act(Kind.LIMITED, 3).model_copy(update={"items": ("statuts",)})
         for requested in (True, False):

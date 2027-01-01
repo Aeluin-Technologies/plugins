@@ -263,14 +263,50 @@ async def _private(
     return Revision.model_validate_json(text(row, "argument"))
 
 
+def judgment_history(
+    history: tuple[Act, ...], submissions: dict[str, str]
+) -> list[dict[str, JsonValue]]:
+    """Link the authorized receipt sequence to the lodged texts by local ordinal.
+
+    An unavailable request remains unknown. Only positive confirmations travel
+    with the event. Never replay a private assessment or the underlying UUIDs.
+    """
+    numbers = {act.event: n for n, act in enumerate(history, 1)}
+    copies = {key: n for n, key in enumerate(submissions, 1)}
+    result: list[dict[str, JsonValue]] = []
+    for act in history:
+        row = timeline_fields(act)
+        row["number"] = numbers[act.event]
+        if act.event in copies:
+            row["submission_number"] = copies[act.event]
+        if act.request:
+            row["request_number"] = numbers.get(act.request)
+        if act.satisfies:
+            row["satisfies_numbers"] = [
+                numbers.get(key) for key in act.satisfies
+            ]
+        if act.due and act.kind == Kind.ORDER:
+            row["ordered_closure_at"] = act.due.isoformat()
+        if act.due and act.kind == Kind.FORECAST:
+            row["earliest_closure_at"] = act.due.isoformat()
+        if act.kind == Kind.FORECAST and act.informed:
+            row["informed"] = True
+        if act.kind == Kind.REMINDER and act.reproduced:
+            row["reproduced"] = True
+        if act.kind == Kind.SUMMONS and act.ordinary_notice:
+            row["ordinary_notice"] = True
+        result.append(row)
+    return result
+
+
 async def _prior(
     evidence: Evidence,
     scope: CabinetScope,
     receipt: Receipt,
     projections: dict[str, str],
-) -> tuple[list[str], list[str]]:
+) -> tuple[list[str], dict[str, str]]:
     prior: list[str] = []
-    lodged: list[str] = []
+    lodged: dict[str, str] = {}
     if bool(receipt.submitted) != (receipt.act.kind == Kind.JUDGMENT):
         raise ValueError("Judgment requires a submitted record")
     submitted: set[str] = set()
@@ -288,7 +324,7 @@ async def _prior(
             ):
                 raise ValueError("Missing or repeated court copy")
             submitted.add(review.trigger.court_copy)
-            lodged.append(original)
+            lodged[review.trigger.event] = original
     if receipt.act.kind == Kind.JUDGMENT and submitted != {
         a.court_copy for a in receipt.history if a.court_copy
     }:
@@ -600,7 +636,14 @@ async def receive(
         review_data = {
             "production_déclarée_non_vérifiée": progress.model_dump(mode="json")
         }
+    visible_calendar = calendar.model_dump(mode="json")
     if act.kind == Kind.JUDGMENT:
+        review_data["actes_reçus"] = judgment_history(receipt.history, lodged)
+        visible_calendar["deadlines"] = {
+            str(n): calendar.deadlines[event.event].isoformat()
+            for n, event in enumerate(receipt.history, 1)
+            if event.event in calendar.deadlines
+        }
         review_data["passages_du_jugement"] = (
             act.judgment_sections.model_dump(mode="json")
             if act.judgment_sections
@@ -621,9 +664,9 @@ async def receive(
             "décision_liée": act.decision is not None,
             "demande_liée": act.request is not None,
             **review_data,
-            "calendrier": calendar.model_dump(mode="json"),
+            "calendrier": visible_calendar,
             "antécédents": prior,
-            "déposé": lodged,
+            "déposé": list(lodged.values()),
             "sources": versions,
         },
         ensure_ascii=False,
