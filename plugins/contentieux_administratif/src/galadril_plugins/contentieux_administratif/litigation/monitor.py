@@ -877,6 +877,7 @@ async def receive(
         prompt,
     )
     if cached := await _existing(store, evidence, scope, token):
+        await evidence.refresh()
         return cached
     prefix = "i" + token[:30]
 
@@ -931,6 +932,7 @@ async def receive(
         task(
             "coordination", Decision, instructions + finding.model_dump_json()
         ),
+        before_send=evidence.refresh,
     )
     decision.verify(appeal)
     tasks = [report.id, arbitration.id]
@@ -977,6 +979,7 @@ async def receive(
                     "Indique l’effet sur ta mission et, si utile, une initiative à soumettre au juge. Aucun envoi.\n"
                     + alert.message,
                 ),
+                before_send=evidence.refresh,
             )
             effects.append(effect)
         tasks.append(result.id)

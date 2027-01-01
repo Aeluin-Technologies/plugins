@@ -3914,7 +3914,23 @@ class MonitoringTest(unittest.IsolatedAsyncioTestCase):
             Receipt,
         )
 
-        store = Records()
+        class Revocable(Records):
+            revoke_cached = False
+
+            def revoke_trigger(self) -> None:
+                self.rows[uid(71)] = self.rows[uid(71)].model_copy(
+                    update={"state": "revoked"}
+                )
+
+            async def search(
+                self, query: InstanceSearch
+            ) -> tuple[Instance, ...]:
+                rows = await super().search(query)
+                if self.revoke_cached and query.symbol == "Position" and rows:
+                    self.revoke_trigger()
+                return rows
+
+        store = Revocable()
         writer = MemoryWriter(store)
         at = datetime(2026, 1, 1, tzinfo=UTC)
         scope = CabinetScope(
@@ -3976,8 +3992,15 @@ class MonitoringTest(unittest.IsolatedAsyncioTestCase):
             alerts=(Alert(role="faits", message="Localiser le mandat"),),
         )
 
+        revoke_after = ""
+        malformed = False
+
         async def run(spec: TaskSpec) -> TaskResult:
             calls.append(spec)
+            if spec.role == revoke_after:
+                store.revoke_trigger()
+                if malformed:
+                    return TaskResult(id=spec.id, content="invalid")
             value = (
                 finding
                 if spec.role == "suivi-instance"
@@ -4031,9 +4054,29 @@ class MonitoringTest(unittest.IsolatedAsyncioTestCase):
             for key, row in store.rows.items()
             if row.definition.symbol == "Filing"
         }
+        trigger = store.rows[uid(71)]
+        dispatch = ("suivi-instance", "coordination", "faits")
+        for index, revoke_after in enumerate(dispatch):
+            for malformed in (False, True):
+                with self.subTest(stage=revoke_after, retry=malformed):
+                    with self.assertRaisesRegex(ValueError, "Source changed"):
+                        await follow()
+                    self.assertEqual(
+                        tuple(call.role for call in calls),
+                        dispatch[: index + 1],
+                    )
+                    self.assertEqual(writer.sequence, 100)
+                store.rows[uid(71)] = trigger
+                calls.clear()
+        revoke_after = ""
         result = await follow()
         self.assertEqual(result.definition.symbol, "Position")
         self.assertEqual(await follow(), result)
+        store.revoke_cached = True
+        with self.assertRaisesRegex(ValueError, "Source changed"):
+            await follow()
+        store.rows[uid(71)] = trigger
+        store.revoke_cached = False
         # Replaying a receipt must not suppress a filing role, even on a cache hit.
         original = store.rows[uid(72)]
         store.rows[uid(72)] = edge(
