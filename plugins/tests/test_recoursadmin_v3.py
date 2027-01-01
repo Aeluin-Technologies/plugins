@@ -193,6 +193,8 @@ class RenderTest(unittest.TestCase):
                 pages = _read(root, "pdftotext", "main.pdf", "-").split("\f")
                 page = next(p for p in pages if "COFFRE342" in p)
                 self.assertIn("FINALE579", page)
+                if count == 1:
+                    self.assertIn("PAR CES MOTIFS", page)
                 self.assertEqual("".join(pages).count("Prescrire"), count * 9)
                 self.assertNotIn("Overfull \\vbox", result.stderr)
 

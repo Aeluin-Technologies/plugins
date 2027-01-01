@@ -697,7 +697,7 @@
 % \ParCesMotifs* : titre seul (visas ou formule deja rediges).
 % \ParCesMotifs[Texte] : titre et formule personnalisee pour ce seul appel.
 \NewDocumentCommand{\ParCesMotifs}{s o}{%
-  \par\ifGaladrilSignatureFields\Needspace{17\baselineskip}\else\Needspace{10\baselineskip}\fi\addvspace{1.25\baselineskip}%
+  \par\Needspace{19\baselineskip}\addvspace{1.25\baselineskip}%
   \phantomsection\addcontentsline{toc}{section}{Par ces motifs}%
   {\centering\large\bfseries\color{TitreTexte}PAR CES MOTIFS\par}%
   \nobreak\vspace{.28\baselineskip}{\color{Filet}\hrule height .45pt}%

@@ -408,6 +408,31 @@ class ResearchScope(unittest.IsolatedAsyncioTestCase):
                     ["101", "101"],
                 )
 
+    def test_council_formation_aliases_preserve_supplied_metadata(self) -> None:
+        for formation, label in (
+            ("ASSEMBLEE", "Ass."),
+            ("ASSEMBLEE DU CONTENTIEUX", "Ass."),
+            ("Assemblée", "Ass."),
+            ("Chambre réunie", "Chambre réunie"),
+        ):
+            with self.subTest(formation=formation):
+                version = official_version(
+                    consultation(
+                        "CETATEXT000000000321",
+                        {
+                            "juridiction": "Conseil d’Etat",
+                            "dateTexte": "2021-01-01",
+                            "num": "987654",
+                            "texte": "Décision de contrôle.",
+                            "formation": formation,
+                        },
+                    )
+                )
+                assert version is not None
+                self.assertEqual(
+                    version.label, f"CE, {label}, 1er janvier 2021, n° 987654"
+                )
+
     def test_official_parent_titles_survive_citation_but_not_conflicts(
         self,
     ) -> None:

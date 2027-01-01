@@ -346,6 +346,8 @@ def _case_label(
     if court == "CE":
         formation = {
             "assemblée": "Ass.",
+            "assemblee": "Ass.",
+            "assemblee du contentieux": "Ass.",
             "assemblée du contentieux": "Ass.",
             "section": "Sect.",
             "section du contentieux": "Sect.",
