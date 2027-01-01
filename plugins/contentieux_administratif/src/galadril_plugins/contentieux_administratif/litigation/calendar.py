@@ -68,6 +68,33 @@ def _absent(value: object) -> bool:
     return value is None or value == ()
 
 
+class JudgmentSections(Record):
+    """Verbatim anchors chosen by the host inside an approved, pseudonymized decision."""
+
+    visas: Statement | None = None
+    reasons: Statement | None = None
+    disposition: Statement | None = None
+
+    @property
+    def complete(self) -> bool:
+        """Coverage of the three sections does not certify their legal sufficiency."""
+        return bool(self.visas and self.reasons and self.disposition)
+
+    def verify(self, projection: str, disposition: str) -> None:
+        """Reject missing, overlapping or ambiguous passages before model access."""
+        if self.disposition and self.disposition != disposition:
+            raise ValueError("Unbound judicial disposition")
+        cursor = 0
+        for anchor in (self.visas, self.reasons, self.disposition):
+            if anchor:
+                start = projection.find(anchor)
+                if start < cursor or projection.rfind(anchor) != start:
+                    raise ValueError("Unbound judgment passage")
+                cursor = start + len(anchor)
+        if not cursor:
+            raise ValueError("Empty judgment sections")
+
+
 class Notice(Record):
     """Facts attested by the receiving cabinet, never inferred from generated text.
 
@@ -107,6 +134,9 @@ class Notice(Record):
         default=None, exclude_if=_absent
     )
     decision: InstanceId | None = Field(default=None, exclude_if=_absent)
+    judgment_sections: JudgmentSections | None = Field(
+        default=None, exclude_if=_absent
+    )
 
     @model_validator(mode="after")
     def consistent(self) -> "Notice":
@@ -164,6 +194,10 @@ class Notice(Record):
             and self.hearing > self.at
         ):
             raise ValueError("Premature oral conclusions")
+        if self.judgment_sections and (
+            not self.decision or self.kind != Kind.JUDGMENT
+        ):
+            raise ValueError("Misplaced judgment passages")
         if self.decision and self.kind not in (
             Kind.JUDGMENT,
             Kind.NOTIFICATION,
@@ -176,6 +210,9 @@ class Act(Notice):
     """Authenticated notice bound to the exact GOL timeline projection."""
 
     event: InstanceId
+    decision_revision: int | None = Field(
+        default=None, ge=1, exclude_if=_absent
+    )
     digest: str = Field(pattern=r"^[a-f0-9]{64}$")
 
 

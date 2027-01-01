@@ -186,7 +186,14 @@ async def _trigger(evidence: Evidence, scope: CabinetScope, act: Act) -> str:
             raise ValueError("Circular request")
         await _request(evidence, scope, act)
     if act.decision:
-        await _decision(evidence, scope, act)
+        decision = await _decision(evidence, scope, act)
+        if act.decision_revision != decision.revision:
+            raise ValueError("Review updated or unpinned judicial decision")
+        if act.judgment_sections:
+            act.judgment_sections.verify(
+                text(row, "description"),
+                text(decision, "disposition", optional=True),
+            )
     if row.body.fields.get("step") is not None or (
         row.definition.module_version == "0.9.0"
         and str(row.body.fields.get("channel", "")).startswith("receipt/")
@@ -373,6 +380,11 @@ async def admit(
         roles["request"] = await _request(evidence, scope, notice)
     if notice.decision:
         roles["decision"] = await _decision(evidence, scope, notice)
+        if notice.judgment_sections:
+            notice.judgment_sections.verify(
+                item.projection,
+                text(roles["decision"], "disposition", optional=True),
+            )
     documents = item.documents
     if notice.court_copy:
         if notice.kind not in (
@@ -456,6 +468,9 @@ async def admit(
         {
             **notice.model_dump(),
             "event": row.instance_id,
+            "decision_revision": roles["decision"].revision
+            if notice.decision
+            else None,
             "digest": _digest(item.projection),
         }
     )
@@ -576,15 +591,28 @@ async def receive(
         raise ValueError("Projection mismatch")
     prior, lodged = await _prior(evidence, scope, receipt, projections)
     versions = sorted(item.model_dump_json() for item in receipt.verified)
-    production: dict[str, object] = {}
+    review_data: dict[str, object] = {}
     if act.request and any(
         prior_act.event == act.request and "production" in prior_act.measures
         for prior_act in receipt.history
     ):
         progress = production_progress((*receipt.history, act), act.request)
-        production = {
+        review_data = {
             "production_déclarée_non_vérifiée": progress.model_dump(mode="json")
         }
+    if act.kind == Kind.JUDGMENT:
+        review_data["passages_du_jugement"] = (
+            act.judgment_sections.model_dump(mode="json")
+            if act.judgment_sections
+            else None
+        )
+        review_data["revue_provisoire_obligatoire"] = not (
+            act.judgment_sections and act.judgment_sections.complete
+        )
+        if review_data["revue_provisoire_obligatoire"]:
+            review_data["limite"] = (
+                "Répondre potential. Une section non transmise ne prouve aucune omission du juge."
+            )
     prompt = json.dumps(
         {
             "client": scope.side,
@@ -592,7 +620,7 @@ async def receive(
             "instruction": timeline_fields(act),
             "décision_liée": act.decision is not None,
             "demande_liée": act.request is not None,
-            **production,
+            **review_data,
             "calendrier": calendar.model_dump(mode="json"),
             "antécédents": prior,
             "déposé": lodged,

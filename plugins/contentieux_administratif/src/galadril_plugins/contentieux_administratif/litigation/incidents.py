@@ -76,6 +76,18 @@ class Finding(Record):
         """Require independent source and date checks before relying on an assessment."""
         if (act.kind == Kind.JUDGMENT) != (self.judgment is not None):
             raise ValueError("Missing or misplaced judgment review")
+        if (
+            self.judgment
+            and self.status != "potential"
+            and not (
+                act.decision_revision
+                and act.judgment_sections
+                and act.judgment_sections.complete
+            )
+        ):
+            raise ValueError(
+                "Incomplete judicial decision requires a provisional assessment"
+            )
         if self.status == "grievance" and self.judgment is None:
             raise ValueError("Premature appellate grievance")
         if self.status == "cured" and (not self.resolution or not has_previous):

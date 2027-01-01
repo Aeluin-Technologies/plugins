@@ -2415,6 +2415,174 @@ class MonitoringTest(unittest.IsolatedAsyncioTestCase):
             (),
         )
 
+    async def test_judgment_review_pins_the_decision_and_released_passages(
+        self,
+    ) -> None:
+        from dataclasses import replace
+        from datetime import UTC, datetime
+
+        from galadril_plugins.contentieux_administratif.litigation.calendar import (
+            JudgmentSections,
+            Kind,
+            Notice,
+            detect,
+        )
+        from galadril_plugins.contentieux_administratif.litigation.conditions import (
+            Source,
+        )
+        from galadril_plugins.contentieux_administratif.litigation.exchange import (
+            identifier,
+        )
+        from galadril_plugins.contentieux_administratif.litigation.incidents import (
+            Acknowledgment,
+            Alert,
+            Decision,
+            Finding,
+            JudgmentReview,
+            Revision,
+        )
+        from galadril_plugins.contentieux_administratif.litigation.monitor import (
+            CabinetScope,
+            Incoming,
+            admit,
+            restore_history,
+        )
+
+        at = datetime(2026, 5, 1, tzinfo=UTC)
+        scope = CabinetScope(
+            case=uid(1), proceeding=uid(2), party=uid(5), side="claimant"
+        )
+        store = Records()
+        writer = MemoryWriter(store)
+        store.rows[uid(90)] = record(
+            90,
+            "JudicialDecision",
+            kind="judgment",
+            date="2026-04-29",
+            disposition="Article 1er. Rejet.",
+        )
+        store.rows[uid(91)] = edge(
+            91, "ProceedingDecisions", source=2, target=90
+        )
+        sections = JudgmentSections(
+            visas="Vu la requête.",
+            reasons="Le refus est fondé.",
+            disposition="Article 1er. Rejet.",
+        )
+        notice = Notice(
+            kind=Kind.JUDGMENT,
+            at=at,
+            available=at,
+            decision=uid(90),
+            judgment_sections=sections,
+        )
+        item = Incoming(
+            reference="r1",
+            notice=notice,
+            projection="Vu la requête. Le refus est fondé. Article 1er. Rejet.",
+        )
+        for bad in (
+            "Le refus est fondé. Article 1er. Rejet.",
+            "Le refus est fondé. Vu la requête. Article 1er. Rejet.",
+        ):
+            with self.assertRaises(ValueError):
+                await admit(
+                    store, writer, scope, replace(item, projection=bad), at
+                )
+        with self.assertRaises(ValueError):
+            alt = sections.model_copy(update={"disposition": "Annulation."})
+            await admit(
+                store,
+                writer,
+                scope,
+                replace(
+                    item,
+                    notice=notice.model_copy(update={"judgment_sections": alt}),
+                    projection="Vu la requête. Le refus est fondé. Annulation.",
+                ),
+                at,
+            )
+        self.assertEqual(writer.sequence, 100)
+        receipt = await admit(store, writer, scope, item, at)
+        self.assertEqual(receipt.act.decision_revision, 1)
+        law = Source(
+            identifier="TEST-001",
+            version="2025-01-02",
+            passage="pt 2",
+            kind="judgment",
+            verification="checked",
+            scope="relevant",
+            position="supports",
+        )
+        finding = Finding(
+            status="regular",
+            rule="Règle",
+            conditions="Conditions",
+            facts="Actes",
+            uncertainty="Limites",
+            benefit="Réponse",
+            risk="Contrôle",
+            action="Examiner",
+            authorities=(law,),
+            judgment=JudgmentReview(
+                visas="Vus",
+                reasons="Réponse",
+                operative_part="Rejet",
+                relief="Rejet",
+                operative_grounds="Réponse",
+                branches_and_arguments="Motif",
+                procedural_objections="Aucune",
+                merits="Vérifier",
+                response_to_appeal="Soutenir",
+            ),
+        )
+        finding.verify(receipt.act, frozenset((law,)), has_previous=True)
+        short = receipt.act.model_copy(
+            update={
+                "judgment_sections": JudgmentSections(
+                    disposition="Article 1er. Rejet."
+                )
+            }
+        )
+        with self.assertRaises(ValueError):
+            finding.verify(short, frozenset((law,)), has_previous=True)
+        finding.model_copy(update={"status": "potential"}).verify(
+            short, frozenset((law,)), has_previous=True
+        )
+        revision = Revision(
+            trigger=receipt.act,
+            prior=(),
+            submitted=(),
+            finding=finding,
+            history_digest=identifier(
+                "instance/history/1", "", receipt.act.model_dump(mode="json")
+            ),
+            calendar=detect((receipt.act,), at),
+            decision=Decision(
+                strategy="Relecture",
+                alerts=(Alert(role="appel", message="Examiner"),),
+            ),
+            acknowledgments=(Acknowledgment(impact="Contrôle"),),
+            tasks=("audit",),
+        )
+        store.rows[uid(93)] = record(
+            93,
+            "Position",
+            relief="Suivi privé",
+            argument=revision.model_dump_json(),
+        )
+        store.rows[uid(94)] = edge(
+            94, "CasePositions", source=1, target=93, party=5, proceeding=2
+        )
+        self.assertEqual(
+            await restore_history(store, scope, (uid(93),), at), (receipt.act,)
+        )
+        store.rows[uid(90)] = store.rows[uid(90)].model_copy(
+            update={"revision": 2}
+        )
+        with self.assertRaises(ValueError):
+            await restore_history(store, scope, (uid(93),), at)
+
     async def test_native_procedural_receipts_and_decision_are_distinct(
         self,
     ) -> None:
