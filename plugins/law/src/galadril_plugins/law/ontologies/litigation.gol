@@ -1,10 +1,10 @@
 // Authored GOL contract; security identities remain external.
 
-ontology law.litigation version "0.8.0" {
-    import law.filings version "0.8.0" as LawFilings;
-    import law.arguments version "0.8.0" as LawArguments;
-    import law.evidence version "0.8.0" as LawEvidence;
-    import law.core version "0.8.0" as LawCore;
+ontology law.litigation version "0.10.0" {
+    import law.filings version "0.10.0" as LawFilings;
+    import law.arguments version "0.10.0" as LawArguments;
+    import law.evidence version "0.10.0" as LawEvidence;
+    import law.core version "0.10.0" as LawCore;
     import type gal.time::Instant version "1.0.0";
     security label LegalData {
         classification: Restricted;
@@ -16,6 +16,7 @@ ontology law.litigation version "0.8.0" {
         field kind: ProceduralEventKind @label(LegalData);
         field source_document: Ref<law.evidence.Document> @label(LegalData);
         field filing_revision: Option<Ref<law.filings.FilingRevision>> @label(LegalData);
+        field timeline_entry: Option<Ref<law.core.TimelineEntry>> @label(LegalData);
         field occurred_at: Option<gal.time.Instant> @label(LegalData);
         field recorded_at: gal.time.Instant @label(LegalData);
     }

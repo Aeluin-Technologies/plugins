@@ -145,6 +145,129 @@ class InstructionTest(unittest.TestCase):
                     json.dumps({**data, "issues": [issue]})
                 ).validate_record({"D01", "M01"}, hashes, date(2024, 2, 1))
 
+    def test_research_followup_is_per_question_and_never_licenses_a_lead(
+        self,
+    ) -> None:
+        import json
+
+        from galadril_plugins.contentieux_administratif.litigation.inquiry import (
+            Inquiry,
+        )
+        from galadril_plugins.contentieux_administratif.research.piste_references import (
+            OfficialVersion,
+        )
+
+        official = OfficialVersion(
+            identifier="LEGIARTI000000000001",
+            label="Article de test",
+            start=date(2025, 1, 1),
+            end=date(2026, 1, 1),
+        )
+        unknown = "LEGIARTI000000000002"
+        issues = [
+            dict(
+                topic="procedure",
+                rule="Private rule",
+                conditions="Private condition",
+                on=day,
+                support=["D01"],
+                against=[],
+                objection="Private objection",
+                gap="Private gap",
+                authorities=ids,
+            )
+            for day, ids in (
+                ("2025-01-01", [official.identifier]),
+                ("2025-01-01", []),
+                ("2026-01-01", [official.identifier]),
+                ("2025-01-01", [unknown]),
+                ("2025-01-01", [official.identifier, unknown]),
+                ("2026-01-01", [unknown, official.identifier]),
+            )
+        ]
+        raw = Inquiry.parse_response(json.dumps({"issues": issues}))
+        result = raw.review_consultations([official])
+        self.assertEqual(result.inquiry, raw.bind_consultations([official]))
+        self.assertEqual(
+            result.follow_up,
+            {
+                "q2": ("not_proposed",),
+                "q3": ("outside_interval",),
+                "q4": ("not_in_catalog",),
+                "q5": ("not_in_catalog",),
+                "q6": ("not_in_catalog", "outside_interval"),
+            },
+        )
+        self.assertEqual(
+            result.inquiry.issues[4].authorities, [official.identifier]
+        )
+        self.assertEqual(result.inquiry.issues[2].authorities, [])
+        self.assertNotIn("Private", repr(result))
+        self.assertEqual(
+            raw.issues[4].authorities, [official.identifier, unknown]
+        )
+
+    def test_verified_sources_span_all_propositions(self) -> None:
+        import json
+
+        from galadril_plugins.contentieux_administratif.litigation.inquiry import (
+            Inquiry,
+        )
+        from galadril_plugins.contentieux_administratif.research.piste_references import (
+            OfficialVersion,
+        )
+
+        day = date(2026, 1, 2)
+        versions = [
+            OfficialVersion(
+                identifier=f"LEGIARTI{i:012d}",
+                label=f"Article {i}",
+                start=day,
+                end=None,
+            )
+            for i in range(1, 61)
+        ]
+        topics = ["venue", "admissibility", "power", "merits", "relief"] * 2
+        issues = [
+            {
+                "topic": topic,
+                "rule": "Condition à vérifier",
+                "conditions": "État du dossier",
+                "on": day.isoformat(),
+                "support": ["D01"],
+                "against": [],
+                "objection": "Autre lecture",
+                "gap": "",
+                "authorities": [
+                    v.identifier for v in versions[6 * index : 6 * (index + 1)]
+                ],
+            }
+            for index, topic in enumerate(topics)
+        ]
+        raw = Inquiry.parse_response(json.dumps({"issues": issues}))
+        bound = raw.bind_consultations(versions)
+        receipts = {v.fingerprint(): "b" * 64 for v in versions}
+        bound.validate_record({"D01"}, receipts, day)
+        self.assertEqual(bound.versions, versions)
+        self.assertEqual(
+            Inquiry.model_validate_json(bound.model_dump_json()), bound
+        )
+        receipts.pop(versions[-1].fingerprint())
+        with self.assertRaisesRegex(ValueError, "missing_consultation"):
+            bound.validate_record({"D01"}, receipts, day)
+        for excess in (
+            issues + issues[:1],
+            [
+                {
+                    **issues[0],
+                    "authorities": [v.identifier for v in versions[:7]],
+                },
+                *issues[1:],
+            ],
+        ):
+            with self.assertRaises(ValueError):
+                Inquiry.parse_response(json.dumps({"issues": excess}))
+
     def test_official_version_receipt_excludes_search_results_and_wrong_ids(
         self,
     ) -> None:
@@ -387,6 +510,7 @@ class DossierTest(unittest.IsolatedAsyncioTestCase):
             self.assertIn(
                 f"{prefix} 1 rue du Test", render_filing(dossier, "petition")
             )
+            self.assertNotIn("1 rue du Test", render_filing(dossier, "brief"))
             self.assertEqual(Dossier.model_validate(dossier.wire()), dossier)
 
     def test_rep_and_duplique_select_the_correct_procedure_and_signature(

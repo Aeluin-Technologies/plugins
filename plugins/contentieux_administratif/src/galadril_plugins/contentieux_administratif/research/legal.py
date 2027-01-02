@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import date
 from typing import Annotated, Literal, Self
 
@@ -15,6 +16,12 @@ from pydantic import (
 )
 
 Solution = Literal[
+    "GRANTED",
+    "PARTLY_GRANTED",
+    "DISMISSED",
+    "INADMISSIBLE",
+    "CLOSED",
+    "OTHER",
     "REJET",
     "IRRECEVABILITE",
     "DESISTEMENT",
@@ -46,6 +53,12 @@ class DecisionSearch(BaseModel):
     query: Annotated[
         str, StringConstraints(max_length=512), AfterValidator(str.strip)
     ] = ""
+    jurisdiction_type: tuple[
+        Literal["CE", "CAA", "TA", "CC", "CA", "TJ", "TCOM"], ...
+    ] = ()
+    cursor: str | None = Field(
+        default=None, min_length=1, max_length=4096, repr=False
+    )
     solution: tuple[Solution, ...] = Field(default=(), max_length=17)
     seat: tuple[Filter, ...] = Field(default=(), max_length=20)
     formation: tuple[Filter, ...] = Field(default=(), max_length=20)
@@ -75,6 +88,7 @@ class DecisionSearch(BaseModel):
         if not self.query and not any(
             (
                 self.solution,
+                self.jurisdiction_type,
                 self.seat,
                 self.formation,
                 self.publication,
@@ -105,6 +119,18 @@ class NormSearch(BaseModel):
     limit: int = Field(default=10, ge=1, le=20)
 
 
+def provider_identifier(value: str) -> str:
+    """Validate a single provider path segment without guessing a public key."""
+    if value in {".", ".."} or not re.fullmatch(r"[\w.~:-]{1,256}", value):
+        raise ValueError(
+            "Expected one provider identifier without spaces or slashes"
+        )
+    return value
+
+
+NormKey = Annotated[Filter, AfterValidator(provider_identifier)]
+
+
 class NormRead(BaseModel):
     """Addresses one public norm or article at an optional reference date."""
 
@@ -112,8 +138,14 @@ class NormRead(BaseModel):
 
     url: str | None = Field(default=None, min_length=1, max_length=2048)
     text_id: Filter | None = None
-    code: Filter | None = None
-    article: Filter | None = None
+    code: NormKey | None = Field(
+        default=None,
+        description="Lowercase provider code slug, without spaces. Use the canonical norm URL if unknown.",
+    )
+    article: NormKey | None = Field(
+        default=None,
+        description="Lowercase article key without spaces, slashes or prefix punctuation.",
+    )
     as_of: date | None = None
 
     @model_validator(mode="after")

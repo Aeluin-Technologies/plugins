@@ -1,25 +1,37 @@
 """Use the central MCP with attenuated user authority, never PISTE credentials."""
 
 import asyncio
+import json
 import os
+import re
 from datetime import date
 from typing import Literal
 
 from galadril_plugin_clients.mcp import MCPUnavailable, delegated_call
 from galadril_plugin_sdk.scribe import Dependencies, MediatedToolset
+from galadril_plugins.contentieux_administratif.litigation.venue import (
+    Orientation,
+)
 from galadril_plugins.contentieux_administratif.research.legal import (
     DecisionSearch,
     NormRead,
     NormSearch,
 )
 from galadril_plugins.contentieux_administratif.research.piste_references import (
+    ArticleReference,
+    ReadingProvider,
     lead_ids,
     official_version,
+)
+from galadril_plugins.contentieux_administratif.research.registry import (
+    RegistryQuery,
 )
 from pydantic import JsonValue
 from pydantic_ai import RunContext
 from pydantic_ai.toolsets import FunctionToolset
 from structlog.stdlib import get_logger
+
+from .diagnostics import delegated_failure
 
 Provider = Literal["legifrance", "judilibre"]
 Fund = Literal["CETAT", "JURI", "CODE_DATE", "LODA_DATE", "JORF"]
@@ -41,6 +53,170 @@ def _retain_public_version(payload: str) -> None:
             raise OSError("Incomplete public version")
 
 
+def _preview_hits(
+    hits: list[JsonValue], *, extracts: bool = False, depth: int = 0
+) -> list[JsonValue]:
+    """Shorten only search snippets, retaining identifiers, order and qualifications."""
+    if depth > 7:
+        raise ValueError("Unexpected search depth")
+    rows: list[JsonValue] = []
+    for hit in hits:
+        if not isinstance(hit, dict):
+            raise ValueError("Unexpected search row")
+        row = hit.copy()
+        for key, value in hit.items():
+            if key in {"sections", "extracts", "titles"} and isinstance(
+                value, list
+            ):
+                row[key] = _preview_hits(
+                    value, extracts=key == "extracts", depth=depth + 1
+                )
+            elif (
+                (key == "snippet" or (extracts and key == "value"))
+                and isinstance(value, str)
+                and len(value) > 384
+            ):
+                row[key] = value[:384] + "…"
+        rows.append(row)
+    return rows
+
+
+def discovery(record: dict[str, JsonValue]) -> dict[str, JsonValue]:
+    """Leave direct consultations and provider failures intact.
+
+    Keep the version, original receipt, full consultation excerpt and its
+    truncation status separate from all abbreviated discovery snippets.
+    """
+    data = record.get("data")
+    if (
+        record.get("provider") != "legifrance"
+        or record.get("operation") != "search"
+        or record.get("citation_verified") is not False
+        or record.get("status") not in (None, "ok")
+        or record.get("legifrance_status") not in (None, "ok")
+        or not isinstance(data, dict)
+        or not isinstance(results := data.get("results"), list)
+    ):
+        return record
+    try:
+        extra = record.get("librejustice")
+        size = len(json.dumps([data, extra], ensure_ascii=False))
+        if size < 4096:
+            return record
+        page = {
+            k: v for k, v in data.items() if k not in ("facets", "facettes")
+        }
+        page["results"] = _preview_hits(results)
+        view = record.copy()
+        view["data"] = page
+        if (
+            isinstance(extra, dict)
+            and extra.get("status") == "ok"
+            and isinstance(hits := extra.get("hits"), list)
+        ):
+            view["librejustice"] = {**extra, "hits": _preview_hits(hits)}
+        if (
+            view == record
+            or len(
+                json.dumps([page, view.get("librejustice")], ensure_ascii=False)
+            )
+            + 64
+            >= size
+        ):
+            return record
+        view["search_results_abbreviated"] = True
+        return view
+    except (ValueError, RecursionError):
+        return record
+
+
+def reading(record: dict[str, JsonValue]) -> dict[str, JsonValue]:
+    """Present a locally verified source once, without alternate renderings.
+
+    Keep the unabridged text, qualifications and version. The original digest
+    identifies the source, never this projection. Callers can request the
+    complete response, including navigation and related versions.
+    """
+    if not isinstance(record.get("official_version"), dict):
+        return record
+    version = official_version(record)
+    if version is None or version.model_dump(mode="json") != record.get(
+        "official_version"
+    ):
+        return record
+    data = record.get("data")
+    if not isinstance(data, dict):
+        return record
+    kind = "article" if version.identifier.startswith("LEGIARTI") else "text"
+    raw = data.get(kind)
+    if not isinstance(raw, dict):
+        return record
+    navigation = {
+        "texteHtml",
+        "textHtml",
+        "versions",
+        "liens",
+        "liensRelatifs",
+        "liensEntrants",
+        "liensSortants",
+        "articlesChrono",
+        "arborescence",
+    }
+    if kind == "article":
+        navigation.update(
+            {"articleVersions", "lienCitations", "lienConcordes", "lienAutres"}
+        )
+    present = sorted(navigation.intersection(raw))
+    if not present:
+        return record
+    body: dict[str, JsonValue] = {
+        key: value for key, value in raw.items() if key not in navigation
+    }
+    return {
+        **{key: value for key, value in record.items() if key != "sha256"},
+        "operation": "reading",
+        "data": {**data, kind: body},
+        "source_sha256": record["sha256"],
+        "omitted_metadata": list[JsonValue](present),
+    }
+
+
+def _search_reading(record: dict[str, JsonValue]) -> dict[str, JsonValue]:
+    """Bind the preview to the same body as the official version receipt.
+
+    Return short judgments intact so the reasons following the procedural
+    history can be read on the last tool round. Keep large results bounded
+    and explicitly incomplete. Supplying text does not verify its meaning.
+    """
+    version = record.get("official_version")
+    data = record.get("data")
+    if not isinstance(version, dict) or not isinstance(data, dict):
+        return {}
+    identifier = version.get("identifier")
+    if not isinstance(identifier, str) or identifier != record.get("id"):
+        return {}
+    article = identifier.startswith("LEGIARTI")
+    raw = data.get("article" if article else "text")
+    if not isinstance(raw, dict) or not isinstance(
+        body := raw.get("texte"), str
+    ):
+        return {}
+    limit = 2200 if article else 16000
+    truncated = len(body) > limit
+    if os.environ.get("GALADRIL_E2E_QUALIFICATION") == "draft":
+        get_logger("galadril_scribe.plugin.research").info(
+            "scribe.context.preview",
+            kind="article" if article else "judgment",
+            truncated=int(truncated),
+        )
+    return {
+        "official_version": version,
+        "official_excerpt": body[:limit],
+        "excerpt_truncated": truncated,
+        "source_sha256": record["sha256"],
+    }
+
+
 def research_tools() -> FunctionToolset[Dependencies]:
     result = MediatedToolset()
     result.replayable_names = (
@@ -57,6 +233,9 @@ def research_tools() -> FunctionToolset[Dependencies]:
         ctx: RunContext[Dependencies],
         tool: str,
         arguments: dict[str, JsonValue],
+        expected: tuple[date, str] | ArticleReference | None = None,
+        *,
+        norm: NormRead | None = None,
     ) -> dict[str, JsonValue]:
         if ctx.deps.progress is not None:
             await ctx.deps.progress("mcp")
@@ -73,14 +252,62 @@ def research_tools() -> FunctionToolset[Dependencies]:
                 tool=tool,
                 arguments=arguments,
             )
-        except MCPUnavailable:
+        except MCPUnavailable as error:
+            stage, reason, status_code = delegated_failure(error)
+            get_logger("galadril_scribe.plugin.research").warning(
+                "scribe.mcp.delegation_failed",
+                operation=tool,
+                stage=stage,
+                reason=reason,
+                http_status=status_code,
+            )
             result = {
+                "stage": stage,
+                "reason": reason,
+                "http_status": status_code,
                 "status": "unavailable",
                 "fallback": "Use authorized public web research. No source or citation has been verified by this failed call.",
             }
 
+        # A quotation check returns a correlation digest, never an admission receipt.
+        digest = result.get("source_sha256")
+        checked = (
+            tool == "verify_citation"
+            and result.get("identity_verified") is True
+            and result.get("passage_verified") is True
+            and result.get("applicability_verified") is False
+            and isinstance(digest, str)
+            and re.fullmatch(r"[a-f0-9]{64}", digest)
+        )
+        # Only a digest-matched local consultation can mint a receipt or excerpt.
+        result = {
+            k: v
+            for k, v in result.items()
+            if k
+            not in {
+                "official_version",
+                "official_excerpt",
+                "excerpt_truncated",
+                "source_sha256",
+                "identity_status",
+            }
+        }
+        if checked:
+            result["source_sha256"] = digest
         status = result.get("legifrance_status", result.get("status"))
-        if status in ("rate_limited", "unavailable"):
+        reason_code = result.get("legifrance_reason", result.get("reason"))
+        if status in ("rate_limited", "unavailable") and reason_code not in (
+            "authentication",
+            "access_denied",
+            "invalid_credentials",
+            "missing_credentials",
+            "authority_expired",
+            "catalogue_mismatch",
+            "response_too_large",
+            "invalid_response",
+            "redirect",
+            "invalid_filters",
+        ):
             delay = result.get("retry_after")
             ctx.deps.provider_delay = max(
                 ctx.deps.provider_delay or 0,
@@ -103,22 +330,76 @@ def research_tools() -> FunctionToolset[Dependencies]:
                 "search_decisions",
             }
             and arguments.get("provider", "legifrance") == "legifrance"
-            and status != "rate_limited"
+            and status not in ("unavailable", "rate_limited")
         ):
-            leads = lead_ids(result)
-            if leads:
-                first = await consult(ctx, "legifrance", leads[0])
-                if "official_version" in first:
-                    result["official_version"] = first["official_version"]
-                    data = first.get("data")
-                    if isinstance(data, dict):
-                        raw = data.get("article") or data.get("text")
-                        if isinstance(raw, dict) and isinstance(
-                            body := raw.get("texte"), str
-                        ):
-                            result["official_excerpt"] = body[:2200]
-                            result["excerpt_truncated"] = len(body) > 2200
+            if norm:
+                expected = ArticleReference.parse(result, norm)
+                if expected is None:
+                    result["identity_status"] = "unconfirmed"
+                    return result
+                leads = (expected.identifier,)
+            else:
+                leads = lead_ids(result)
+            for lead in leads if expected else leads[:1]:
+                source: ReadingProvider = "legifrance"
+                if lead.startswith("TA"):
+                    # Broad discovery must not download a monthly index per hit.
+                    if tool != "get_decision":
+                        continue
+                    from .tribunal import TribunalKey
+
+                    ref = TribunalKey.parse(lead)
+                    dockets = result.get("docket_numbers")
+                    if (
+                        result.get("official_url")
+                        not in (ref.url, ref.url + ".xml")
+                        or result.get("date") != ref.day.isoformat()
+                        or not isinstance(dockets, list)
+                        or ref.number not in dockets
+                    ):
+                        result["identity_status"] = "mismatch"
+                        return result
+                    source = "justice_administrative"
+                first = await consult(ctx, source, lead, expected)
+                if first.get("status") in ("unavailable", "rate_limited"):
+                    if source == "justice_administrative":
+                        result["official_lookup"] = {
+                            k: first.get(k)
+                            for k in ("status", "stage", "reason")
+                        }
+                        result["identity_status"] = "interrupted"
+                    if expected:
+                        result["identity_status"] = "interrupted"
+                    break
+                if preview := _search_reading(first):
+                    result.update(preview)
+                    break
+            else:
+                if expected:
+                    result["identity_status"] = "no_exact_match"
         return result
+
+    @result.tool
+    async def lookup_registered_office(
+        ctx: RunContext[Dependencies], request: RegistryQuery
+    ) -> dict[str, JsonValue]:
+        """For a missing legal or administrative seat, supply only a verified public SIREN and entity type. Never search for individuals or fictional parties. The result requires confirmation against the original."""
+        return await call(
+            ctx,
+            "lookup_registered_office",
+            {"request": request.model_dump(mode="json")},
+        )
+
+    @result.tool
+    async def orient_filing(
+        ctx: RunContext[Dependencies], request: Orientation
+    ) -> dict[str, JsonValue]:
+        """Check special jurisdiction before territorial venue. Public INSEE codes only. Supply municipality only for a missing real town hall address. Verify leads with dated law and the case record."""
+        return await call(
+            ctx,
+            "orient_filing",
+            {"request": request.model_dump(mode="json", exclude_none=True)},
+        )
 
     @result.tool
     async def search_decisions(
@@ -135,7 +416,7 @@ def research_tools() -> FunctionToolset[Dependencies]:
     async def get_decision(
         ctx: RunContext[Dependencies], url: str
     ) -> dict[str, JsonValue]:
-        """Read the full public decision and appeal chronology. Verify French citations separately against Légifrance."""
+        """Read the public decision. Check official_version and official_excerpt before citing. Use justice_administrative for TA archive IDs. Availability and relevance require separate review."""
         return await call(ctx, "get_decision", {"url": url})
 
     @result.tool
@@ -153,7 +434,10 @@ def research_tools() -> FunctionToolset[Dependencies]:
     ) -> dict[str, JsonValue]:
         """Read a public norm using the applicable legal date and compare it with the official publisher."""
         return await call(
-            ctx, "get_norm", {"request": request.model_dump(mode="json")}
+            ctx,
+            "get_norm",
+            {"request": request.model_dump(mode="json")},
+            norm=request,
         )
 
     @result.tool
@@ -164,9 +448,36 @@ def research_tools() -> FunctionToolset[Dependencies]:
         fund: Fund = "CETAT",
         at_date: date | None = None,
         page: int = 1,
+        decision_date: date | None = None,
+        decision_number: str | None = None,
+        full_metadata: bool = False,
     ) -> dict[str, JsonValue]:
-        """Search Légifrance and LibreJustice together by default. Use a short public legal question or keywords in French. Normative dated funds require at_date. Keep private case details out of the query. Verify each citation against Légifrance."""
-        return await call(
+        """Search Légifrance and LibreJustice together by default. Use a short public legal question or keywords in French. Normative dated funds require at_date. Keep private case details out of the query. For a known judgment supply decision_date and decision_number together. An exact numeric CETAT lookup uses the docket instead of keywords. Ranked snippets may be shortened. Request full_metadata for complete leads. Read official_excerpt for the grounds. If excerpt_truncated is true, use consult_official_law before relying on omitted passages. Verify applicability separately."""
+        expected = None
+        if decision_date is not None or decision_number is not None:
+            if (
+                not decision_date
+                or not decision_number
+                or not decision_number.strip()
+                or provider != "legifrance"
+                or fund not in {"CETAT", "JURI"}
+            ):
+                raise ValueError(
+                    "Specify a date and docket for an official decision"
+                )
+            number = decision_number.strip()
+            if fund == "CETAT":
+                # All words must match a single indexed field. Commentary and
+                # informal case names can therefore exclude the requested act.
+                digits = number.removeprefix("n°").strip()
+                if (
+                    digits.isascii()
+                    and digits.isdecimal()
+                    and len(digits) <= 12
+                ):
+                    query = number = digits
+            expected = (decision_date, number)
+        response = await call(
             ctx,
             "search",
             {
@@ -176,26 +487,52 @@ def research_tools() -> FunctionToolset[Dependencies]:
                 "at_date": at_date.isoformat() if at_date else None,
                 "page": page,
             },
+            expected,
         )
+        return response if full_metadata else discovery(response)
 
     @result.tool
     async def consult_official_law(
-        ctx: RunContext[Dependencies], provider: Provider, identifier: str
+        ctx: RunContext[Dependencies],
+        provider: ReadingProvider,
+        identifier: str,
+        full_metadata: bool = False,
     ) -> dict[str, JsonValue]:
-        """Read the exact official decision or article. Verify identity, grounds, factual scope and temporal applicability separately."""
-        return await consult(ctx, provider, identifier)
+        """Read the exact official text. Request full_metadata for navigation, related versions or links. Check identity, grounds, facts and applicability separately."""
+        result = await consult(ctx, provider, identifier)
+        return result if full_metadata else reading(result)
 
     async def consult(
-        ctx: RunContext[Dependencies], provider: Provider, identifier: str
+        ctx: RunContext[Dependencies],
+        provider: ReadingProvider,
+        identifier: str,
+        expected: tuple[date, str] | ArticleReference | None = None,
     ) -> dict[str, JsonValue]:
         result = await call(
             ctx, "fetch", {"provider": provider, "identifier": identifier}
         )
+        if result.get("status") in ("unavailable", "rate_limited"):
+            return result
         version = official_version(result)
+        if isinstance(expected, ArticleReference):
+            if version is None or not expected.supports(
+                version, result.get("data")
+            ):
+                return {"identity_status": "mismatch"}
+        elif expected and version:
+            data = result.get("data")
+            decision = data.get("text") if isinstance(data, dict) else None
+            if (
+                version.start != expected[0]
+                or not isinstance(decision, dict)
+                or decision.get("num") != expected[1]
+            ):
+                return {"identity_status": "mismatch"}
         if (
             version is not None
             and version.identifier == identifier
-            and provider == "legifrance"
+            and provider in ("legifrance", "justice_administrative")
+            and provider == result.get("provider")
         ):
             if os.environ.get("GALADRIL_E2E_QUALIFICATION") == "draft":
                 await asyncio.to_thread(
@@ -215,14 +552,14 @@ def research_tools() -> FunctionToolset[Dependencies]:
     @result.tool
     async def verify_official_citation(
         ctx: RunContext[Dependencies],
-        provider: Provider,
+        provider: ReadingProvider,
         identifier: str,
         number: str,
         court: str,
         decision_date: date,
         passage: str,
     ) -> dict[str, JsonValue]:
-        """Check source identity and an exact passage in Légifrance. Use provider=legifrance and its official identifier; discovery results never verify a citation."""
+        """Check source identity and an exact passage. Use justice_administrative for archive keys beginning TA and legifrance for Légifrance IDs; discovery results never verify a citation."""
         return await call(
             ctx,
             "verify_citation",

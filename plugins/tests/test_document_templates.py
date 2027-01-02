@@ -18,6 +18,22 @@ _COORDINATES = TypeAdapter(list[float])
 
 
 class PackagedTemplatesTest(unittest.TestCase):
+    def test_continuous_numbering_of_court_paragraphs(self) -> None:
+        source = (
+            Path(galadril_plugins.contentieux_administratif.__file__).parent
+            / "latex"
+        )
+        self.assertIn(
+            r"\ifstrequal{<<galadril:vault_number_paragraphs>>}{true}{\NumeroterParagraphes}",
+            (source / "pleadings/draft.tex").read_text(),
+        )
+        self.assertIn(
+            r"\ParagrapheNumerote",
+            (source / "recoursadmin.cls")
+            .read_text()
+            .split(r"\ra_prose:n", 1)[1],
+        )
+
     @unittest.skipUnless(
         shutil.which("tectonic") and shutil.which("pdftotext"),
         "Requires Tectonic and pdftotext",
@@ -47,6 +63,9 @@ Autre extrait.
 \end{quote}
 \CitationPiece{17}
 \CitationPiece[p.~7]{17}
+\NumeroterParagraphes
+\ChronologieGOL{0|Premier fait.\par 0|Second fait.}
+\DiscussionGOL{[moyen]Sur la preuve\par Premier argument (||I|17|8||) puis la suite.\par Seconde proposition.||D|17|9||}
 \end{document}
 """,
                 encoding="utf-8",
@@ -64,7 +83,15 @@ Autre extrait.
                 text=True,
                 timeout=30,
             )
-            for suffix in (" (p. 4)", " (pp. 5–6)", "", " (p. 7)"):
+            self.assertEqual(
+                re.findall(r"(?m)^\s*(\d+)\.\s+(?:Premier|Second)", pdf_text),
+                ["1", "2", "3", "4"],
+            )
+            self.assertRegex(
+                " ".join(pdf_text.split()),
+                r"Premier argument \(Pièce n[ᵒº°o] 17 : Lettre du maire \(p\. 8\)\) puis la suite\.",
+            )
+            for suffix in (" (p. 4)", " (pp. 5–6)", "", " (p. 7)", " (p. 9)"):
                 self.assertRegex(
                     pdf_text,
                     r"(?m)^\s*Pièce\s+n[ᵒº°o]\s*17\s*:\s*Lettre du maire"
@@ -168,6 +195,13 @@ Autre extrait.
         writing = skills["contentieux_administratif.skill.redaction"]
         for marker in (
             "nature, date et objet",
+            "partie défendue",
+            "En défense",
+            "En réplique ou en duplique",
+            "prémisse décisive",
+            "concession",
+            "faits défavorables",
+            "conclusions et moyens maintenus",
             "sans avocat",
             "identifiants de travail",
             r"\ModeREP",
@@ -229,7 +263,16 @@ Autre extrait.
             if skill.capability.plugin_id == "contentieux_administratif"
             and skill.capability.execution_profile.role == "specialist"
         ]
-        self.assertEqual(len(workers), 17)
+        self.assertCountEqual(
+            [worker.capability.id.rsplit(".", 1)[-1] for worker in workers],
+            (
+                "appel cassation collaboration faits fond jurisprudence normes "
+                "objections partie-adverse plein-contentieux procedure suivi-instance recoursadmin "
+                "redaction refere-constat refere-expertise refere-liberte "
+                "refere-mesures-utiles refere-provision refere-suspension "
+                "referes-probatoires relecture synthese veille"
+            ).split(),
+        )
         templates = [
             entry
             for entry in registry.document_templates()
@@ -237,7 +280,13 @@ Autre extrait.
         ]
         self.assertCountEqual(
             [entry["key"] for entry in templates],
-            ["recoursadmin.json", "dossier.json", "pleadings.json"],
+            [
+                "recoursadmin.json",
+                "dossier.json",
+                "pleadings.json",
+                "pleadings_copy.json",
+                "consultation.json",
+            ],
         )
         letter = next(
             entry["template"]
@@ -325,6 +374,7 @@ Autre extrait.
                 "contentieux_administratif.skill.raisonnement",
                 "contentieux_administratif.skill.faits",
                 "contentieux_administratif.skill.procedure",
+                "contentieux_administratif.skill.suivi-instance",
                 "contentieux_administratif.skill.jurisprudence",
                 "contentieux_administratif.skill.veille",
                 "contentieux_administratif.skill.partie-adverse",
@@ -335,6 +385,12 @@ Autre extrait.
                 "contentieux_administratif.skill.collaboration",
                 "contentieux_administratif.skill.recoursadmin",
                 "contentieux_administratif.skill.fond",
+                "contentieux_administratif.skill.refere-provision",
+                "contentieux_administratif.skill.refere-expertise",
+                "contentieux_administratif.skill.refere-constat",
+                "contentieux_administratif.skill.cassation",
+                "contentieux_administratif.skill.appel",
+                "contentieux_administratif.skill.plein-contentieux",
                 "contentieux_administratif.skill.refere-suspension",
                 "contentieux_administratif.skill.refere-liberte",
                 "contentieux_administratif.skill.refere-mesures-utiles",

@@ -3,16 +3,47 @@
 \DefinirJuridiction{<<galadril:court>>}{<<galadril:court>>}{}
 \DeclarerDossier{courant}{<<galadril:number>>}{<<galadril:procedure>>}
 \ChoisirDossier{courant}
+\newif\ifLettreInstance
+\newcommand{\LettreDuDossier}[2]{%
+  \LettreInstancetrue
+  \NatureActe{courrier}%
+  \TitreDocumentLibre{#1}%
+  \DestinataireCourrier{#2\\<<galadril:court>>}}
+\ifstrequal{<<galadril:nature>>}{note-delibere}{%
+  \LettreDuDossier{Note en délibéré}{À la présidence de la formation de jugement}}{}
+\ifstrequal{<<galadril:nature>>}{reponse-mediation}{%
+  \LettreDuDossier{Réponse à la proposition de médiation}{À la présidence de la formation de jugement}}{}
+\ifstrequal{<<galadril:nature>>}{demande-instruction}{%
+  \LettreDuDossier{Demande de mesures d’instruction}{Au greffe}}{}
+\ifstrequal{<<galadril:nature>>}{renouvellement-instruction}{%
+  \LettreDuDossier{Renouvellement de la demande de mesures d’instruction}{Au greffe}}{}
+\ifLettreInstance
+  \newcommand{\PartieSignataire}{<<galadril:vault_party_name>>\ifblank{<<galadril:coparties>>}{}{, <<galadril:coparties>>}}%
+  \ifstrequal{<<galadril:position>>}{defendeur}{%
+    \DefinirRequerant{<<galadril:opponents>>}{}{}{}{}%
+    \DefinirDefendeur{\PartieSignataire}{}{}{}%
+  }{%
+    \DefinirRequerant{\PartieSignataire}{}{}{}{}%
+    \DefinirDefendeur{<<galadril:opponents>>}{}{}{}}
+\else
 \NatureActe{<<galadril:nature>>}
+\newcommand{\NomsDuSignataire}{<<galadril:vault_party_name>>\ifblank{<<galadril:coparty_names>>}{}{ et <<galadril:coparty_names>>}}
+\ifblank{<<galadril:opponent_names>>}{}{%
+  \ifstrequal{<<galadril:position>>}{defendeur}
+    {\PartiesEntete{<<galadril:opponent_names>>}{\NomsDuSignataire}}
+    {\PartiesEntete{\NomsDuSignataire}{<<galadril:opponent_names>>}}}
 \ifblank{<<galadril:brief>>}{}{\TypeMemoire{<<galadril:brief>>}}
 \ifblank{<<galadril:brief_number>>}{}{\NumeroMemoire{<<galadril:brief_number>>}}
-\PositionAuteur{<<galadril:position>>}
+\ifstrequal{<<galadril:nature>>}{requete}{%
 \ifblank{<<galadril:vault_party_address>>}
-  {\AjouterPartie{pour}{<<galadril:vault_party_name>>}{<<galadril:quality>>}{}{}}
+  {\ifGaladrilSignatureFields\ClassError{recoursadmin}{Missing party address}{Complete the vault profile before signing.}\fi\AjouterPartie{pour}{<<galadril:vault_party_name>>}{[adresse de <<galadril:vault_party_name>> manquante]}{<<galadril:quality>>}{}}
   {\AjouterPartie{pour}{<<galadril:vault_party_name>>}{\ifblank{<<galadril:address_intro>>}{}{<<galadril:address_intro>>\space}<<galadril:vault_party_address>>}{<<galadril:quality>>}{}}
+}{\AjouterPartie{pour}{<<galadril:vault_party_name>>}{<<galadril:quality>>}{}{}}
 \ifblank{<<galadril:coparties>>}{}{\AjouterParties{pour}{<<galadril:coparties>>}}
 \AjouterParties{contre}{<<galadril:opponents>>}
 \ifblank{<<galadril:contested>>}{}{\DecisionAttaquee{<<galadril:contested>>}}
+\fi
+\PositionAuteur{<<galadril:position>>}
 \ObjetActe{<<galadril:subject>>}
 \DateDepot{<<galadril:document_date>>}
 \VilleSignature{<<galadril:signature_city>>}

@@ -7,6 +7,8 @@ from importlib.resources import files
 from galadril_plugin_sdk import PluginManifest
 from galadril_plugin_sdk.instances import InstanceId, VaultReference
 from galadril_plugins.contentieux_administratif.litigation.correspondence import (
+    MAX_REVIEWED_SOURCES,
+    SOURCE_PAGE_SIZE,
     CaseRecords,
     RegistryLetter,
     Source,
@@ -15,8 +17,8 @@ from galadril_plugins.contentieux_administratif.litigation.correspondence import
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
 
-class LetterBindings(BaseModel):
-    """Pin one installed template and the two case-scoped signatory handles."""
+class DocumentBindings(BaseModel):
+    """Pin one installed template."""
 
     model_config = ConfigDict(
         extra="forbid", strict=True, frozen=True, hide_input_in_errors=True
@@ -24,8 +26,20 @@ class LetterBindings(BaseModel):
     activation_revision: InstanceId
     template_id: str = Field(pattern=r"^[a-f0-9]{32}$")
     template_version: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
+class AdviceBindings(DocumentBindings):
+    """Owner-provisioned tenant display name, independent of all litigation parties."""
+
+    tenant_name: VaultReference = Field(repr=False)
+
+
+class LetterBindings(DocumentBindings):
+    """Party identity handles for court documents only."""
+
     party_name: VaultReference = Field(repr=False)
     party_address: VaultReference = Field(repr=False)
+    number_paragraphs: VaultReference | None = Field(default=None, repr=False)
 
 
 async def reviewed_request(
@@ -55,16 +69,42 @@ async def reviewed_request(
     )
 
 
+def _source_payload(pins: dict[str, int]) -> JsonValue:
+    """Preserve the short wire format and send larger sets as one atomic request."""
+    rows = sorted(pins.items())
+    if len(rows) <= SOURCE_PAGE_SIZE:
+        return [
+            {"instance_id": identifier, "instance_revision": revision}
+            for identifier, revision in rows
+        ]
+    pages: list[JsonValue] = []
+    for start in range(0, len(rows), SOURCE_PAGE_SIZE):
+        page: list[JsonValue] = [
+            [identifier, revision]
+            for identifier, revision in rows[start : start + SOURCE_PAGE_SIZE]
+        ]
+        pages.append(page)
+    return {"count": len(rows), "pages": pages}
+
+
 async def document_request(
     case_id: str,
     sources: tuple[Source, ...],
     workspace_id: str,
     variables: dict[str, str],
-    bindings: LetterBindings,
+    bindings: LetterBindings | AdviceBindings,
 ) -> dict[str, JsonValue]:
     """Serialize a reviewed case document without secret values or TeX overrides."""
+    if isinstance(bindings, AdviceBindings) != (
+        set(variables) == {"advice_subject", "advice_body", "recommendation"}
+    ):
+        raise ValueError("Invalid confidential document bindings")
     pins = {row.instance_id: row.revision for row in sources}
-    if len(pins) != len(sources) or len(pins) > 64 or case_id not in pins:
+    if (
+        len(pins) != len(sources)
+        or len(pins) > MAX_REVIEWED_SOURCES
+        or case_id not in pins
+    ):
         raise ValueError("Invalid reviewed source set")
     resource = files("galadril_plugins.contentieux_administratif").joinpath(
         "plugin.json"
@@ -82,10 +122,7 @@ async def document_request(
             },
             "instance_id": case_id,
             "instance_revision": pins[case_id],
-            "sources": [
-                {"instance_id": identifier, "instance_revision": revision}
-                for identifier, revision in sorted(pins.items())
-            ],
+            "sources": _source_payload(pins),
             "template_id": bindings.template_id,
             "template_version": bindings.template_version,
             "bindings": [
@@ -95,9 +132,20 @@ async def document_request(
                     "revision": handle.revision,
                 }
                 for slot, handle in (
-                    ("party_name", bindings.party_name),
-                    ("party_address", bindings.party_address),
+                    (("tenant_name", bindings.tenant_name),)
+                    if isinstance(bindings, AdviceBindings)
+                    else (
+                        ("party_name", bindings.party_name),
+                        ("party_address", bindings.party_address),
+                        (
+                            "number_paragraphs",
+                            bindings.number_paragraphs
+                            if "nature" in variables
+                            else None,
+                        ),
+                    )
                 )
+                if handle is not None
             ],
             "variables": {key: value for key, value in variables.items()},
         }

@@ -3,14 +3,14 @@
 The administrative plugin publishes the Studio contribution under
 `contentieux_administratif.algorithm.propose_evidence`. Review the packaged
 [marketplace entry](../marketplace.json) separately from the executable
-digest and [manifest](../plugin.json). Publish `law.core` 0.8.0 before
+digest and [manifest](../plugin.json). Publish `law.core` 0.10.0 before
 its dependants. The main workspace needs only this package. The optional
 `law.correspondence` package pins Utils 1.1.0 and requires separate
 publication of the imported modules.
 
 ## Administrative specialization
 
-[administratif.gol](administratif.gol) 0.8.0 imports Law. An
+[administratif.gol](administratif.gol) 0.10.0 imports Law. An
 `AdministrativeApplication` links the principal proceeding to the remedy
 sought and an optional challenged act. A `PriorReview` records submission,
 receipt, authority, optional rule and response independently of the judicial

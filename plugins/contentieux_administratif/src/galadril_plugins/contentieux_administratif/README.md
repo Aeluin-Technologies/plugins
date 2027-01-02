@@ -11,8 +11,8 @@ administratif français. Les contextes judiciaire et pénal relèvent du plugin
    et activer `law.algorithm.open_case` 0.5.0 pour le tenant. Le module
    facultatif `law.correspondence` requiert aussi Utils 1.1.0.
 2. Installer le présent paquet 0.5.0. Son manifeste référence la définition
-   publique `law.core` 0.8.0, fournie par Law. Publier `law.administratif`
-   0.8.0 après ses dépendances et vérifier les empreintes des artefacts
+   publique `law.core` 0.10.0, fournie par Law. Publier `law.administratif`
+   0.10.0 après ses dépendances et vérifier les empreintes des artefacts
    approuvés. La dépendance Marketplace porte sur la version exacte du
    service d’ouverture de dossier.
 3. Activer les [algorithmes de revue](pipelines/README.md) et ouvrir
@@ -114,8 +114,8 @@ le bordereau utilisent respectivement `\CitePiece` (ou `\CitationPiece`), `\RefP
 
 Déclarer les décisions vérifiées avec
 `\DeclarerArret{clé}{juridiction}{date}{numéro}[url=…,ecli=…]`.
-Les commandes `\Arret` et `\ArretParenthese` acceptent un repère facultatif,
-par exemple `\Arret[pt.~12]{clé}`. La forme étoilée désactive le lien pour
+Citer par `\Arret{clé}` ou entre parenthèses avec un repère facultatif,
+par exemple `(\Arret[pt.~12]{clé})`. La forme étoilée désactive le lien pour
 cette citation. `\FicheArret` affiche aussi l'ECLI lorsqu'il est renseigné.
 
 Les sources éditables se trouvent sous `latex/`. Après modification,
@@ -216,6 +216,17 @@ les passages dans les bases officielles, notamment
 [les données ouvertes de la justice administrative](https://opendata.justice-administrative.fr/)
 et [Légifrance](https://www.legifrance.gouv.fr/codes/texte_lc/LEGITEXT000006070933/).
 
+Pour les décisions des TA liées au [répertoire public mensuel](https://opendata.justice-administrative.fr/DTA/),
+une recherche énumère des pistes. Seule la consultation ciblée ouvre le
+fichier XML correspondant. Le fournisseur MCP `justice_administrative`
+accepte les identifiants structurés des décisions et ordonnances DTA et ORTA.
+Il vérifie le tribunal, le numéro et la date dans l’archive. Confirmer le
+passage par une seconde lecture et rapprocher les empreintes des deux
+réponses. Une publication révisée nécessite un nouvel examen. La date de
+lecture du jugement et la date de modification technique du XML ne prouvent
+pas la disponibilité historique. Les liens isolés vers un site de juridiction
+restent à vérifier séparément.
+
 Chaque analyste reçoit le [socle](skills/administratif/core/) et une seule
 [fiche d’instance](skills/administratif/instances/). Pour chaque niveau du
 graphe, les équipes de questions indépendantes confrontent normes,
@@ -307,3 +318,83 @@ Les révisions antérieures restent liées à leur schéma d’origine. La publi
 ne convertit aucune donnée automatiquement. Le module facultatif
 `law.correspondence` exige Utils 1.1.0. Les autres modules fonctionnent sans
 cette dépendance.
+
+### Contrôle des écritures projetées
+
+Pour une nouvelle écriture, le rédacteur remet une \`Submission\`. L’objet
+de cette production est enregistré dans \`law.core::Filing.title\`, sa nature
+dans \`kind\`. L’acte attaqué reste distinct dans \`ContestedAct\`. Le champ
+\`subject\` d’un autre module ne fait pas partie de cette génération de
+\`law.core\`. La classe ne synthétise ni ouverture ni exposé à partir du titre.
+
+Le client remet séparément à \`record_draft\` son \`Dossier\` autorisé et les
+pages des mémoires effectivement communiqués. Il vérifie demandes, positions
+antérieures, révisions et initiatives utiles. Les positions confidentielles
+sont liées sans rôle filing. Seuls les choix publics entrent dans le corps
+littéral versionné \`law.prose/1\`. Une nouvelle publication exige de relire
+le graphe. Ce contrat ne signe, ne transmet et ne dépose rien.
+
+Chaque paragraphe factuel relie ses événements aux documents cités.
+Les renvois [p1] et [a1] sont locaux au paragraphe. Une pièce antérieure
+conserve son auteur et son numéro. Après lecture des originaux, le client
+fournit les empreintes, nombres de pages et dates de communication via
+\`Selection.exhibit_checks\`. Le modèle ne certifie pas ces valeurs. Aucun
+renvoi ne confère de droit supplémentaire. Vérifier également l’exactitude
+des affirmations et des extraits lors de la relecture.
+
+Les notes anciennes restent lisibles. Dans
+les nouvelles notes officielles, source_version contient la date de version
+ISO suivie de « | » et du libellé attesté. La projection ne reconnaît que les
+libellés des notes reliées aux positions et relues pour cette écriture. Un
+libellé ambigu bloque le rendu. Le contrôle de la portée de l’autorité reste
+à la charge du relecteur. Les numéros entre crochets de la forme
+`[piece:3:2]` identifient la pièce produite 3, page 2. Sans page établie,
+utiliser `[piece:3]`. Une revue des originaux reste nécessaire. Le banc
+contrôle en outre l’existence de la page dans les unités d’extraction.
+
+Les variables de composition sont du texte échappé. La classe décode une
+liste fermée de références, construit les liens officiels et conserve les
+renvois aux pièces en texte simple. Le champ historique references reste
+réservé au contrôle interne. Le relecteur vérifie review_issues avant le
+visa, notamment les adresses manquantes et la correspondance des pièces.
+
+### Identité et présentation des écritures
+
+Dans les paramètres de l’extension, ouvrir « Identité et présentation des écritures » et sélectionner l’affaire personnelle. Enregistrer le nom complet ou la dénomination de la partie représentée et son domicile ou son siège dans les deux champs du coffre. Une personne morale et son représentant sont distincts. La nature, le rôle et la représentation restent contrôlés par Party, Participation et Appearance. Le profil de compte ne remplace jamais la partie d’une affaire. Ne jamais reporter ces valeurs dans le chat.
+
+La numérotation est désactivée par défaut. Pour l’activer, enregistrer le réglage de l’affaire et joindre le reçu opaque à `LetterBindings.number_paragraphs` avec les deux reçus d’identité lors de la demande d’écriture. Le client qui omet ce reçu conserve le rendu sans numéros. Le coffre injecte uniquement à la compilation. Les courriers ne sont pas numérotés. Après toute modification, utiliser la nouvelle révision du reçu et prévisualiser le document. Une préférence de mise en page ne modifie ni les données GOL ni les plis déjà communiqués.
+
+## Instances liées
+
+Dans un cabinet, ouvrir la fiche de l’instance de travail A puis **Instances
+liées**. Rechercher B par son numéro et vérifier la juridiction. Les suggestions
+restent à examiner. La qualité d’une partie et son mandat se vérifient par
+`Appearance` dans chaque instance. Une jonction exige une décision expressément
+qualifiée et rattachée aux deux instances.
+
+Le service hôte `litigation.linked.LinkedProceedings` utilise une session SDK
+authentifiée par personne et par espace. Le modèle ne reçoit ni port d’écriture,
+ni droit sur le cabinet voisin. `discover` compare les références attestées ou,
+en leur absence, les signaux des instances accessibles dans ce seul espace.
+`record` puis `review` séparent la proposition de la confirmation. Pour corriger,
+passer l’ancien lien à `replaced` et enregistrer la proposition avec `replaces`.
+Une simple mention reste `reference_only`.
+
+Une consultation ne vaut ni sélection ni production. `select` épingle les pages
+et la révision de l’original. `produce` enregistre une décision explicite avec
+un numéro propre à A et un justificatif. Pour un bordereau, fournir uniquement
+les identifiants de productions voulus à `Selection.linked_productions`.
+Les originaux et leurs autorisations sont relus lors de la projection et de
+la revue. `communicate` consigne un reçu distinct et les destinataires dans A.
+Ces méthodes ne contactent ni le greffe ni les parties. Les reçus sont des
+déclarations à contrôler sur les originaux.
+
+Pour le régime ordinaire, `service_review` distingue la requête, le complément
+annoncé et le premier mémoire de chaque défendeur des autres productions
+contenant des éléments nouveaux. Examiner séparément toute obligation spéciale
+ou demande du juge ([CJA, R. 611-1](https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000038114774)).
+La jonction est facultative ([CE, 370251](https://www.legifrance.gouv.fr/ceta/id/CETATEXT000031360879)).
+Elle ne dispense pas de soumettre un élément déterminant à la contradiction
+de la partie concernée ([CE, 346641](https://www.legifrance.gouv.fr/ceta/id/CETATEXT000026555860/)).
+Un avocat désigné dans une procédure ne l’est pas de ce seul fait dans l’autre
+([CE, 423129](https://www.legifrance.gouv.fr/ceta/id/CETATEXT000042375605)).

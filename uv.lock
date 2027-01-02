@@ -364,6 +364,7 @@ dependencies = [
     { name = "pydantic" },
     { name = "pydantic-ai-slim" },
     { name = "structlog" },
+    { name = "tzdata" },
 ]
 
 [package.metadata]
@@ -377,6 +378,7 @@ requires-dist = [
     { name = "pydantic", specifier = ">=2.13.4" },
     { name = "pydantic-ai-slim", specifier = "==2.62.0" },
     { name = "structlog", specifier = ">=25.5.0" },
+    { name = "tzdata", specifier = ">=2026.5" },
 ]
 
 [[package]]

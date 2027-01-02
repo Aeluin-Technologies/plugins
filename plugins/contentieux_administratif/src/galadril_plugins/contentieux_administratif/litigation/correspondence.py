@@ -12,6 +12,9 @@ from galadril_plugin_sdk.instances import (
     InstanceSearch,
 )
 
+SOURCE_PAGE_SIZE = 64
+MAX_REVIEWED_SOURCES = 4 * SOURCE_PAGE_SIZE
+
 
 class CaseRecords(Protocol):
     """The authenticated SDK store supplies fresh, bounded owner projections."""

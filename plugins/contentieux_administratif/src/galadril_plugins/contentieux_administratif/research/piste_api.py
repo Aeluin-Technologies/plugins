@@ -18,11 +18,12 @@ import httpx
 from galadril_plugin_clients.mcp import (
     JSON_OBJECT,
     PROVIDER_RESPONSE_LIMIT,
-    ResponseTooLarge,
     read_json,
 )
 from opentelemetry import trace
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, SecretStr
+
+from .diagnostics import Failure, rejected, transport
 
 Provider = Literal["legifrance", "judilibre"]
 Fund = Literal["CETAT", "JURI", "CODE_DATE", "LODA_DATE", "JORF"]
@@ -30,6 +31,23 @@ Fund = Literal["CETAT", "JURI", "CODE_DATE", "LODA_DATE", "JORF"]
 
 class PisteUnavailable(RuntimeError):
     """Expose an availability category without echoing credentials or queries."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        reason: Failure = Failure.CREDENTIALS,
+        stage: Literal[
+            "credentials", "oauth", "request", "cooldown"
+        ] = "credentials",
+    ) -> None:
+        super().__init__(message)
+        self.reason = reason
+        self.stage = stage
+        trace.get_current_span().add_event(
+            "mcp.piste.failure",
+            {"mcp.failure.stage": stage, "mcp.failure.reason": reason.value},
+        )
 
 
 def read_private_credential(location: str) -> str:
@@ -118,7 +136,9 @@ class PisteCredentials(BaseModel):
             ),
         }
         if not credentials["judilibre_key"] and not credentials["client_id"]:
-            raise PisteUnavailable("PISTE credentials are not configured")
+            raise PisteUnavailable(
+                "PISTE credentials are not configured", reason=Failure.MISSING
+            )
         return cls.model_validate(credentials)
 
     @staticmethod
@@ -200,11 +220,18 @@ class PisteClient:
             else "legifrance"
         )
         if self.throttled(provider):
-            raise PisteUnavailable("Provider rate limited")
+            raise PisteUnavailable(
+                "Provider rate limited", reason=Failure.LIMIT, stage="cooldown"
+            )
+        stage: Literal["oauth", "request"] = (
+            "oauth" if url == self.oauth else "request"
+        )
         with trace.get_tracer("galadril.mcp").start_as_current_span(
             "mcp.piste.request",
             attributes={
                 "http.request.method": method,
+                "mcp.provider": provider,
+                "mcp.provider.stage": stage,
                 "server.address": httpx.URL(url).host,
             },
             record_exception=False,
@@ -240,27 +267,37 @@ class PisteClient:
                             time.monotonic() + min(86400, max(1, seconds)),
                         )
                     if response.status_code != 200:
+                        reason = rejected(response.status_code)
+                        reason.record(span, stage)
                         raise PisteUnavailable(
-                            f"PISTE returned HTTP {response.status_code}"
+                            f"PISTE returned HTTP {response.status_code}",
+                            reason=reason,
+                            stage=stage,
                         )
                     return await read_json(
                         response, JSON_OBJECT, limit=PROVIDER_RESPONSE_LIMIT
                     )
-            except ResponseTooLarge:
-                raise PisteUnavailable("PISTE response exceeds limit") from None
-            except (httpx.HTTPError, ValueError):
+            except (httpx.HTTPError, TimeoutError, ValueError) as error:
+                reason = transport(error)
+                reason.record(span, stage)
                 raise PisteUnavailable(
-                    "PISTE transport or response unavailable"
+                    "PISTE transport or response unavailable",
+                    reason=reason,
+                    stage=stage,
                 ) from None
 
     async def _headers(self, provider: Provider) -> dict[str, str]:
         """Serialize token renewal and keep credentials in transport headers only."""
         if self.throttled(provider):
-            raise PisteUnavailable("Provider rate limited")
+            raise PisteUnavailable(
+                "Provider rate limited", reason=Failure.LIMIT, stage="cooldown"
+            )
         if provider == "judilibre":
             key = self.credentials.judilibre_key
             if key is None or not (value := key.get_secret_value().strip()):
-                raise PisteUnavailable("Judilibre requires its own API key")
+                raise PisteUnavailable(
+                    "Judilibre requires its own API key", reason=Failure.MISSING
+                )
             return {"KeyId": value}
         async with self.lock:
             if self.token is None or time.monotonic() >= self.expires:
@@ -269,20 +306,27 @@ class PisteClient:
                     or self.credentials.client_secret is None
                 ):
                     raise PisteUnavailable(
-                        "Légifrance requires OAuth client_id and client_secret"
+                        "Légifrance requires OAuth client_id and client_secret",
+                        reason=Failure.MISSING,
                     )
-                result = _Token.model_validate(
-                    await self._json(
-                        "POST",
-                        self.oauth,
-                        data={
-                            "grant_type": "client_credentials",
-                            "scope": "openid",
-                            "client_id": self.credentials.client_id.get_secret_value(),
-                            "client_secret": self.credentials.client_secret.get_secret_value(),
-                        },
-                    )
+                response = await self._json(
+                    "POST",
+                    self.oauth,
+                    data={
+                        "grant_type": "client_credentials",
+                        "scope": "openid",
+                        "client_id": self.credentials.client_id.get_secret_value(),
+                        "client_secret": self.credentials.client_secret.get_secret_value(),
+                    },
                 )
+                try:
+                    result = _Token.model_validate(response)
+                except ValueError:
+                    raise PisteUnavailable(
+                        "Invalid OAuth response",
+                        reason=Failure.INVALID,
+                        stage="oauth",
+                    ) from None
                 self.token = result.access_token
                 self.expires = time.monotonic() + max(0, result.expires_in - 60)
             return {"authorization": "Bearer " + self.token.get_secret_value()}

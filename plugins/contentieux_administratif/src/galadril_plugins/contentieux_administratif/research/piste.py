@@ -21,6 +21,10 @@ from galadril_plugins.contentieux_administratif.research.librejustice import (
     search_params,
     shortlist,
 )
+from galadril_plugins.contentieux_administratif.research.orientation import (
+    Orientation,
+    orient,
+)
 from galadril_plugins.contentieux_administratif.research.piste_api import (
     Fund,
     PisteClient,
@@ -30,13 +34,21 @@ from galadril_plugins.contentieux_administratif.research.piste_api import (
 )
 from galadril_plugins.contentieux_administratif.research.piste_references import (
     Citation,
+    ReadingProvider,
     verify_reference,
+)
+from galadril_plugins.contentieux_administratif.research.registry import (
+    RegistryQuery,
+    registered_office,
 )
 from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from pydantic import JsonValue, ValidationError
+
+from .diagnostics import Failure, transport
+from .tribunal import ArchiveFailure, read_decision
 
 
 def _federated_result(
@@ -103,20 +115,38 @@ def register(
                 ) from None
         return client
 
-    def unavailable(provider: Provider) -> dict[str, JsonValue]:
+    def unavailable(
+        provider: ReadingProvider, failure: PisteUnavailable
+    ) -> dict[str, JsonValue]:
         """Missing credentials are an availability result, never a fabricated legal source."""
         logging.getLogger("galadril_plugins.mcp").warning(
             "Legal provider unavailable",
-            extra={"event.name": "mcp.legal.unavailable"},
+            extra={
+                "event.name": "mcp.legal.unavailable",
+                "mcp.provider": provider,
+                "mcp.failure.reason": failure.reason.value,
+                "mcp.failure.stage": failure.stage,
+            },
         )
-        if client is not None and client.throttled(provider):
+        details: dict[str, JsonValue] = {
+            "provider": provider,
+            "stage": failure.stage,
+            "reason": failure.reason.value,
+        }
+        if (
+            provider != "justice_administrative"
+            and client is not None
+            and client.throttled(provider)
+        ):
             return {
+                **details,
                 "status": "rate_limited",
                 "retry_after": client.retry_after(provider),
                 "verified": False,
                 "fallback": "Do not retry this provider now. Record a gap. Discovery alone cannot verify a citation.",
             }
         return {
+            **details,
             "status": "unavailable",
             "verified": False,
             "fallback": "Continue with authorized public web research or other tools. This call verified no source or citation.",
@@ -130,20 +160,42 @@ def register(
         if "legal:read" not in identity.scopes:
             raise ToolScopeRequired("legal:read")
 
+    @server.tool(annotations=annotations, meta=metadata)
+    async def orient_filing(request: Orientation) -> dict[str, JsonValue]:
+        """Propose a French venue and optionally retrieve the municipal address from DILA. Public INSEE codes only. Verify identity, rule and current jurisdiction before use."""
+        require_legal_read()
+        async with concurrency:
+            return await orient(http, request)
+
+    @server.tool(annotations=annotations, meta=metadata)
+    async def lookup_registered_office(
+        request: RegistryQuery,
+    ) -> dict[str, JsonValue]:
+        """Check the official French directory for the active head office by public SIREN, excluding private individuals and confidential data."""
+        require_legal_read()
+        async with concurrency:
+            return await registered_office(http, request)
+
     async def official_search(
         provider: Provider,
         query: str,
         fund: Fund,
         at_date: date | None,
         page: int,
-    ) -> dict[str, JsonValue] | None:
+    ) -> dict[str, JsonValue] | PisteUnavailable:
         try:
             async with asyncio.timeout(25):
                 return await piste().search(
                     provider, query, fund=fund, at_date=at_date, page=page
                 )
-        except (PisteUnavailable, TimeoutError):
-            return None
+        except PisteUnavailable as error:
+            return error
+        except TimeoutError:
+            return PisteUnavailable(
+                "Official search deadline",
+                reason=Failure.TIMEOUT,
+                stage="request",
+            )
 
     @server.tool(annotations=annotations, meta=metadata)
     async def search_decisions(request: DecisionSearch) -> dict[str, JsonValue]:
@@ -159,7 +211,7 @@ def register(
 
     @server.tool(annotations=annotations, meta=metadata)
     async def get_decision(url: str) -> dict[str, JsonValue]:
-        """Read the full LibreJustice decision and appeal chronology from the returned public URL. Verify the French citation against Légifrance separately."""
+        """Read the full LibreJustice decision and appeal chronology from the returned public URL. Check citations separately with fetch and verify_citation on the official provider."""
         require_legal_read()
         try:
             path = decision_path(url)
@@ -214,19 +266,30 @@ def register(
             raise ToolError("Dated normative searches require an explicit date")
         async with concurrency:
             if provider == "judilibre":
-                return await official_search(
+                response = await official_search(
                     provider, query, fund, at_date, page
-                ) or unavailable(provider)
+                )
+                return (
+                    unavailable(provider, response)
+                    if isinstance(response, PisteUnavailable)
+                    else response
+                )
             official, libre = await asyncio.gather(
                 official_search(provider, query, fund, at_date, page),
                 search_librejustice(http, query, fund, at_date, page),
             )
-        if official is None and libre is None:
-            return unavailable(provider)
-
-        result = _federated_result(official, libre)
+        if isinstance(official, PisteUnavailable):
+            if libre is None:
+                return unavailable(provider, official)
+            result = _federated_result(None, libre)
+            result.update(
+                legifrance_reason=official.reason.value,
+                legifrance_stage=official.stage,
+            )
+        else:
+            result = _federated_result(official, libre)
         if (
-            official is None
+            isinstance(official, PisteUnavailable)
             and client is not None
             and client.throttled(provider)
         ):
@@ -237,23 +300,42 @@ def register(
             )
         return result
 
+    async def official(
+        provider: ReadingProvider, identifier: str
+    ) -> dict[str, JsonValue]:
+        if provider != "justice_administrative":
+            return await piste().decision(provider, identifier)
+        try:
+            return await read_decision(http, identifier)
+        except (httpx.HTTPError, TimeoutError, ValueError) as error:
+            reason = (
+                error.reason
+                if isinstance(error, ArchiveFailure)
+                else transport(error)
+            )
+            raise PisteUnavailable(
+                "Administrative archive unavailable",
+                reason=reason,
+                stage="request",
+            ) from None
+
     @server.tool(annotations=annotations, meta=metadata)
     async def fetch(
-        identifier: str, provider: Provider = "legifrance"
+        identifier: str, provider: ReadingProvider = "legifrance"
     ) -> dict[str, JsonValue]:
         """Retrieve an exact official decision or article by ID. Returns its original metadata, text, retrieval date and source hash. Distinguish grounds, abstracts, rapporteur conclusions and doctrine."""
         require_legal_read()
         try:
             async with concurrency:
-                return await piste().decision(provider, identifier)
-        except PisteUnavailable:
-            return unavailable(provider)
+                return await official(provider, identifier)
+        except PisteUnavailable as error:
+            return unavailable(provider, error)
 
     @server.tool(annotations=annotations, meta=metadata)
     async def verify_citation(citation: Citation) -> dict[str, JsonValue]:
-        """Re-fetch the Légifrance source and check identity and passage. Other providers supply discovery only."""
+        """Re-fetch the official XML or Légifrance source and check identity and passage. Other providers supply discovery only."""
         require_legal_read()
-        if citation.provider != "legifrance":
+        if citation.provider == "judilibre":
             return {
                 "status": "unverified",
                 "verified": False,
@@ -263,9 +345,7 @@ def register(
             async with concurrency:
                 return verify_reference(
                     citation,
-                    await piste().decision(
-                        citation.provider, citation.identifier
-                    ),
+                    await official(citation.provider, citation.identifier),
                 )
-        except PisteUnavailable:
-            return unavailable(citation.provider)
+        except PisteUnavailable as error:
+            return unavailable(citation.provider, error)

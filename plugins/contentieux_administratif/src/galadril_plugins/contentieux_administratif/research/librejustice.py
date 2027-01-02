@@ -20,6 +20,7 @@ from galadril_plugins.contentieux_administratif.research.legal import (
     DecisionSearch,
     NormRead,
     NormSearch,
+    provider_identifier,
 )
 from galadril_plugins.contentieux_administratif.research.piste_api import (
     Fund,
@@ -29,13 +30,14 @@ from galadril_plugins.contentieux_administratif.research.piste_api import (
 from opentelemetry import metrics, trace
 from pydantic import JsonValue
 
+from .diagnostics import Failure, rejected, transport
+
 _ORIGIN = "https://librejustice.fr"
 _LIBREJUSTICE_HOSTS = frozenset({"librejustice.fr"})
 _LEGIFRANCE_HOSTS = frozenset({"www.legifrance.gouv.fr", "legifrance.gouv.fr"})
 _OFFICIAL_ID = re.compile(r"(?:CETATEXT|JURITEXT|LEGIARTI|JORFTEXT)\d{12}")
 _NORMS = frozenset({"CODE_DATE", "LODA_DATE", "JORF"})
 _COURTS = {"CETAT": ("CE", "CAA", "TA"), "JURI": ("CC", "CA", "TJ", "TCOM")}
-_SEGMENT = re.compile(r"[\w.~:-]{1,256}")
 _LEGIFRANCE_NORM_ID = re.compile(
     r"(?:LEGI|JORF|KALI|CIRC)(?:ARTI|TEXT|SCTA)\d{12}"
 )
@@ -51,9 +53,7 @@ _DURATION = metrics.get_meter("galadril.mcp").create_histogram(
 
 
 def _segment(value: str) -> str:
-    if value in {".", ".."} or not _SEGMENT.fullmatch(value):
-        raise ValueError("Invalid LibreJustice source address")
-    return quote(value, safe="")
+    return quote(provider_identifier(value), safe="")
 
 
 def _public_path(url: str, kind: str) -> str:
@@ -119,6 +119,9 @@ async def read_public(
     """
     started = monotonic()
     outcome = "unavailable"
+    failure = Failure.MISSING
+    http_status: int | None = None
+    stage = "credentials"
     with trace.get_tracer("galadril.mcp").start_as_current_span(
         "mcp.librejustice.request",
         attributes={"mcp.provider.operation": operation},
@@ -130,6 +133,8 @@ async def read_public(
                 key = await _api_key()
                 if key:
                     for _ in range(2):
+                        stage = "request"
+                        http_status = None
                         async with http.stream(
                             "GET",
                             _ORIGIN + path,
@@ -139,10 +144,12 @@ async def read_public(
                             follow_redirects=False,
                         ) as response:
                             status = response.status_code
+                            http_status = status
                             span.set_attribute(
                                 "http.response.status_code", status
                             )
                             if status == 200:
+                                stage = "decode"
                                 result = await read_json(
                                     response,
                                     JSON_OBJECT,
@@ -150,7 +157,9 @@ async def read_public(
                                 )
                                 outcome = "ok"
                                 return result
+                            failure = rejected(status)
                             if rejection := _REJECTIONS.get(status):
+                                failure.record(span, stage)
                                 outcome = rejection
                                 return {"status": rejection}
                             if (
@@ -169,8 +178,10 @@ async def read_public(
                                 )
                                 continue
                             break
-        except (httpx.HTTPError, PisteUnavailable, TimeoutError, ValueError):
-            span.add_event("mcp.librejustice.request_failed")
+        except PisteUnavailable:
+            failure = Failure.CREDENTIALS
+        except (httpx.HTTPError, TimeoutError, ValueError) as error:
+            failure = transport(error)
         except asyncio.CancelledError:
             outcome = "cancelled"
             raise
@@ -180,7 +191,13 @@ async def read_public(
                 monotonic() - started,
                 {"operation": operation, "outcome": outcome},
             )
-        return {"status": "unavailable"}
+        failure.record(span, stage)
+        return {
+            "status": "unavailable",
+            "reason": failure.value,
+            "stage": stage,
+            "http_status": http_status,
+        }
 
 
 async def read_norm(
@@ -272,7 +289,13 @@ def _candidate(value: JsonValue) -> dict[str, JsonValue] | None:
     if (
         isinstance(official, str)
         and len(official) <= 2048
-        and _has_https_origin(official, _LEGIFRANCE_HOSTS)
+        and (
+            _has_https_origin(official, _LEGIFRANCE_HOSTS)
+            or re.fullmatch(
+                r"https://opendata[.]justice-administrative[.]fr/recherche/shareFile/[A-Z0-9_-]+/[A-Z0-9_-]+",
+                official,
+            )
+        )
     ):
         hit["official_url"] = official
     if identifier := _identifier(hit):
@@ -321,44 +344,13 @@ async def search_librejustice(
         params.extend(
             ("jurisdiction_type", court) for court in _COURTS.get(fund, ())
         )
-    with trace.get_tracer("galadril.mcp").start_as_current_span(
-        "mcp.librejustice.search",
-        record_exception=False,
-        set_status_on_exception=False,
-    ) as span:
-        try:
-            key = await _api_key()
-            if not key:
-                return None
-            async with (
-                asyncio.timeout(15),
-                http.stream(
-                    "GET",
-                    _ORIGIN + path,
-                    params=tuple(params),
-                    headers={"Authorization": "Bearer " + key},
-                    timeout=12,
-                    follow_redirects=False,
-                ) as response,
-            ):
-                span.set_attribute(
-                    "http.response.status_code", response.status_code
-                )
-                if response.status_code != 200:
-                    return None
-                payload = await read_json(
-                    response, JSON_OBJECT, limit=PROVIDER_RESPONSE_LIMIT
-                )
-            hits = payload.get("hits")
-            if isinstance(hits, list):
-                return [
-                    hit
-                    for item in hits[:10]
-                    if (hit := _candidate(item)) is not None
-                ]
-        except (httpx.HTTPError, PisteUnavailable, TimeoutError, ValueError):
-            span.set_attribute("mcp.provider.unavailable", True)
-    return None
+    payload = await read_public(
+        http, path, params, operation="federated_search"
+    )
+    hits = payload.get("hits")
+    if not isinstance(hits, list):
+        return None
+    return [hit for item in hits[:10] if (hit := _candidate(item)) is not None]
 
 
 def shortlist(
@@ -367,7 +359,7 @@ def shortlist(
     *,
     overlap: list[str] | None = None,
 ) -> list[JsonValue]:
-    """Keep up to five distinct leads in provider order.
+    """Keep the full distinct page in provider order.
 
     Update the caller's seen identities with the selected leads. Report an
     official ID as an overlap only when a previous provider selected it.
@@ -393,6 +385,4 @@ def shortlist(
             seen.add(identity)
 
         selected.append(value)
-        if len(selected) == 5:
-            break
     return selected

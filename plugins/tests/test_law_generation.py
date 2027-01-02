@@ -39,7 +39,7 @@ class LegalGenerationTest(unittest.TestCase):
                         source.joinpath(path).read_text(),
                     )
         expected = {
-            "law." + name: "0.8.0"
+            "law." + name: "0.10.0"
             for name in (
                 "core",
                 "filings",
@@ -51,7 +51,7 @@ class LegalGenerationTest(unittest.TestCase):
                 "penal",
             )
         }
-        self.assertEqual(modules, {**expected, "law.correspondence": "1.2.0"})
+        self.assertEqual(modules, {**expected, "law.correspondence": "1.4.0"})
 
 
 if __name__ == "__main__":

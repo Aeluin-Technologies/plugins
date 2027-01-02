@@ -72,19 +72,55 @@ def main() -> None:
         json.dumps(letter, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
-    pleading = {
-        "name": "Écritures contentieuses — dossier",
-        "description": "Requête, mémoire ou note en délibéré provenant des données vérifiées du dossier. Identité du signataire fournie par le coffre.",
+    consultation = {
+        "name": "Consultation confidentielle — diffusion interne",
+        "description": "Lettre interne réservée au tenant, sans signature ni dépôt.",
         "entrypoint": "main.tex",
         "assets": [
             {"path": path.name, "data": path.read_text(encoding="utf-8")}
             for path in (
                 source / "recoursadmin.cls",
-                *sorted(source.joinpath("pleadings").glob("*.tex")),
+                source / "consultation" / "main.tex",
             )
         ],
         "variables": {
-            key: {"kind": "text", "required": key != "brief_number"}
+            key: {"kind": "text", "required": True}
+            for key in (
+                "vault_tenant_name",
+                "advice_subject",
+                "advice_body",
+                "recommendation",
+            )
+        },
+    }
+    root.joinpath("consultation.json").write_text(
+        json.dumps(consultation, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+    assets_for_filing = [
+        {"path": path.name, "data": path.read_text(encoding="utf-8")}
+        for path in (
+            source / "recoursadmin.cls",
+            *sorted(source.joinpath("pleadings").glob("*.tex")),
+        )
+    ]
+    pleading = {
+        "name": "Écritures contentieuses — dossier",
+        "description": "Requête, mémoire, demande d’instruction ou note en délibéré provenant des données vérifiées du dossier. Identité du signataire fournie par le coffre.",
+        "entrypoint": "main.tex",
+        "assets": assets_for_filing,
+        "variables": {
+            key: {
+                "kind": "text",
+                "required": key
+                not in {
+                    "brief_number",
+                    "coparty_names",
+                    "opponent_names",
+                    "vault_number_paragraphs",
+                },
+            }
             for key in (
                 "vault_party_name",
                 "vault_party_address",
@@ -98,6 +134,9 @@ def main() -> None:
                 "quality",
                 "address_intro",
                 "coparties",
+                "coparty_names",
+                "opponent_names",
+                "vault_number_paragraphs",
                 "opponents",
                 "contested",
                 "subject",
@@ -113,6 +152,27 @@ def main() -> None:
     }
     root.joinpath("pleadings.json").write_text(
         json.dumps(pleading, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+    # Assemble a separate static template. Never rewrite a signed or served file.
+    field = r"\GaladrilEnableSignatureFields"
+    passive = r"\hypersetup{pdfstartpage={},pdfstartview={}}"
+    copies: list[dict[str, str]] = []
+    for asset in assets_for_filing:
+        if asset["path"] == "main.tex":
+            if asset["data"].count(field) != 1:
+                raise ValueError("Unexpected signature setup")
+            asset = {**asset, "data": asset["data"].replace(field, passive)}
+        copies.append(asset)
+    archive = {
+        **pleading,
+        "name": "Écritures contentieuses — copie de consultation",
+        "description": "Exemplaire sans formulaire de signature ni ouverture automatique. Conserver séparément tout original communiqué ou signé.",
+        "assets": copies,
+    }
+    root.joinpath("pleadings_copy.json").write_text(
+        json.dumps(archive, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
 

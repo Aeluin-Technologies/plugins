@@ -64,7 +64,9 @@ positive and negative controls. The remote test target is
 
 [Raw outputs, checks and qualitative observations](runs/README.md) cover
 two independent runs of the fourteen development scenarios. Recheck the
-second capture with the same production prompt and scoring code.
+second capture at commit `6ced6f492afaa5075fcdde0ea5dbbf76af5bcaeb`.
+The current export uses primary instructions only. The closed exercise has
+no reference reader. Historical digests must fail against changed prompts.
 
 ```sh
 uv run --no-sync python -m evaluation.legal score evaluation/runs/revised.json

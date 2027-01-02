@@ -1,0 +1,5 @@
+# Référé provision
+
+**[R. 541-1](https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000006450031) — provision.** Le créancier peut demander une provision lorsque l'existence de l'obligation n'est pas sérieusement contestable, même sans demande au fond ; la mesure peut être subordonnée à une garantie. Identifie la dette, son débiteur, son fondement, le montant non sérieusement contestable et les préalables nécessaires selon le régime. Distingue le recours au fond et la demande préalable. Pour le paiement d’une somme par l’administration dans le champ de R. 421-1, vérifie la demande préalable et la décision sur celle-ci ([CE, 23 sept. 2019, n° 427923, pts 3-5](https://www.conseil-etat.fr/fr/arianeweb/CE/decision/2019-09-23/427923)). Dans cette affaire, la demande de provision a été rejetée faute de saisine de l’administration.
+
+Vérifie compétence, représentation et règles spéciales. Pour une ordonnance du président du TA ou de son délégué, vérifie l’appel devant la CAA dans la quinzaine de la notification (R. 541-3, sous réserve de R. 811-1). Ne transpose pas les voies des référés d’urgence.

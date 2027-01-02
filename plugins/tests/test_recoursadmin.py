@@ -364,13 +364,13 @@ Le site sera accessible.
                 )
                 self.assertIn("galadril:" + field, objects)
                 if name == "defense":
-                    self.assertLess(
-                        content.index("Commune Exemple"),
-                        content.index("CONTRE"),
+                    self.assertRegex(
+                        content, r"Association Exemple\s+c/ Commune Exemple"
                     )
-                    self.assertGreater(
-                        content.index("Association Exemple"),
-                        content.index("CONTRE"),
+                    self.assertRegex(
+                        content,
+                        r"POUR\s*:\s*Commune Exemple[^\n]*\s+"
+                        r"CONTRE\s*:\s*Association Exemple, requérante\.",
                     )
                 if name == "plein-contentieux":
                     self.assertIn("La facture « Réservation »", content)

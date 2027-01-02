@@ -1,0 +1,38 @@
+\documentclass{recoursadmin}
+\ModeAutre
+\NatureActe{courrier}
+\TitreDocumentLibre{Consultation confidentielle}
+\TitrePDF{Consultation confidentielle}
+\SujetPDF{Diffusion interne}
+\Signataire{Galadril}
+\DestinataireCourrier{À l'attention de\\\textbf{<<galadril:vault_tenant_name>>}}
+\ObjetActe{<<galadril:advice_subject>>}
+\DateDepot{}
+\hypersetup{pdfstartpage={},pdfstartview={}}
+\begin{document}
+\ifoot*{Confidentiel — usage interne exclusivement}
+\EnteteDocument
+\clubpenalty=10000\widowpenalty=10000\displaywidowpenalty=10000
+\raggedbottom
+\SalutationCourrier
+\ExplSyntaxOn
+\cs_new_protected:Npn \cabinet_advice:n #1 {
+  \seq_set_split:Nnn \l_tmpa_seq { \par } {#1}
+  \seq_map_inline:Nn \l_tmpa_seq {
+    \str_case_e:nnF { \tl_trim_spaces:n {##1} }
+      {       {Recevabilité}{\Needspace{5\baselineskip}\noindent\textbf{Recevabilité}\par\nobreak}
+       {Fond}{\Needspace{5\baselineskip}\noindent\textbf{Fond}\par\nobreak}
+       {Risques}{\Needspace{5\baselineskip}\noindent\textbf{Risques}\par\nobreak}
+       {Preuves~manquantes}{\Needspace{5\baselineskip}\noindent\textbf{Preuves~manquantes}\par\nobreak}
+       {Stratégie}{\Needspace{5\baselineskip}\noindent\textbf{Stratégie}\par\nobreak}
+       {Actions~prioritaires}{\Needspace{18\baselineskip}\noindent\textbf{Actions~prioritaires}\par\nobreak}
+      }{ ##1\par }
+  }
+}
+\cs_new_eq:NN \CabinetAdvice \cabinet_advice:n
+\ExplSyntaxOff
+\CabinetAdvice{<<galadril:advice_body>>}
+\Needspace{4\baselineskip}
+\medskip\noindent\textbf{Recommandation}\par
+<<galadril:recommendation>>\par
+\end{document}

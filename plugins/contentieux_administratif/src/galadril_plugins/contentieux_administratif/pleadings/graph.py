@@ -1,6 +1,7 @@
 """Read bounded, authorized evidence from the public GOL SDK."""
 
 from collections.abc import Awaitable
+from dataclasses import dataclass
 from typing import Protocol
 
 from galadril_plugin_sdk.instances import (
@@ -9,7 +10,13 @@ from galadril_plugin_sdk.instances import (
     InstanceSearch,
 )
 from galadril_plugins.contentieux_administratif.litigation.correspondence import (
+    MAX_REVIEWED_SOURCES,
     Source,
+)
+from galadril_plugins.contentieux_administratif.litigation.reads import (
+    authorized_rows,
+    ordered_map,
+    revisions_match,
 )
 
 
@@ -52,8 +59,21 @@ def text(row: Instance, key: str, *, optional: bool = False) -> str:
     return value
 
 
+@dataclass(frozen=True, slots=True)
+class Targets:
+    """One relation and its expected target type under the supplied scope."""
+
+    relation: str
+    entity: str
+    roles: dict[str, str]
+
+
 class Evidence:
-    """One review of up to 64 sources, scoped to one owner and deployment.
+    """Bound a preview independently of individual SDK reads.
+
+    Each additional record must share the first record's full SDK scope
+    before its fields or endpoints can be used. Keep every revision for
+    review. The vault also checks the total encoded request size.
 
     Context responses can omit edges. Search each relation by its endpoint
     and reject a saturated page instead of silently truncating the filing.
@@ -70,13 +90,26 @@ class Evidence:
         if (
             row.state != "active"
             or pin.ontology_id != "law.core"
-            or pin.module_version != "0.8.0"
+            or pin.module_version not in {"0.8.0", "0.9.0", "0.10.0"}
             or pin.symbol != symbol
             or pin.kind != ("relation" if relation else "entity")
-            or self._selected.setdefault(row.instance_id, row) != row
-            or len(self._selected) > 64
+            or self._selected.get(row.instance_id, row) != row
         ):
             raise ValueError("Invalid or changed pleading source")
+        if row.instance_id not in self._selected:
+            if len(self._selected) >= MAX_REVIEWED_SOURCES:
+                raise ValueError("Too many pleading preview sources")
+            anchor = next(iter(self._selected.values()), None)
+            if (
+                anchor
+                and anchor.definition.module_version != pin.module_version
+            ):
+                raise ValueError("Mixed legal schema generations")
+            InstanceContext(
+                version=1,
+                instances=(row,) if anchor is None else (anchor, row),
+            )
+            self._selected[row.instance_id] = row
         return row
 
     async def entity(self, identifier: str, symbol: str) -> Instance:
@@ -96,6 +129,17 @@ class Evidence:
         )
         if len(results) >= 64:
             raise ValueError("Too many pleading relations")
+        # A reply and its request are both TimelineEntry endpoints. A reverse
+        # edge is not a second release of the original request.
+        if symbol == "CaseTimeline" and roles.get("target") == endpoint:
+            results = tuple(
+                row
+                for row in results
+                if not (
+                    row.body.roles.get("request") == (endpoint,)
+                    and endpoint not in row.body.roles.get("target", ())
+                )
+            )
         for row in results:
             if any(
                 identifier not in row.body.roles.get(key, ())
@@ -107,28 +151,78 @@ class Evidence:
             for row in sorted(results, key=lambda match: match.instance_id)
         )
 
+    async def entities(
+        self, requests: tuple[tuple[str, str], ...]
+    ) -> tuple[Instance, ...]:
+        """Resolve independent endpoints once per preview, validating every occurrence."""
+        expected: dict[str, str] = {}
+        for identifier, symbol in requests:
+            if expected.setdefault(identifier, symbol) != symbol:
+                raise ValueError("Ambiguous target type")
+        missing = tuple(key for key in expected if key not in self._selected)
+        if len(self._selected) + len(missing) > MAX_REVIEWED_SOURCES:
+            raise ValueError("Too many pleading preview sources")
+        async for row in authorized_rows(self.store, missing):
+            self._select(row, expected[row.instance_id], relation=False)
+        return tuple(
+            self._select(self._selected[key], symbol, relation=False)
+            for key, symbol in requests
+        )
+
+    async def related(
+        self, *requests: Targets
+    ) -> tuple[tuple[Instance, ...], ...]:
+        """Validate all edges before opening any targets, without nested fan-out."""
+
+        async def endpoints(request: Targets) -> tuple[str, ...]:
+            links = await self.links(request.relation, **request.roles)
+            ids = [
+                target
+                for link in links
+                for target in link.body.roles.get("target", ())
+            ]
+            if len(ids) != len(set(ids)) or len(ids) > 64:
+                raise ValueError("Ambiguous or oversized target set")
+            return tuple(sorted(ids))
+
+        groups = await ordered_map(requests, endpoints)
+        await self.entities(
+            tuple(
+                (key, request.entity)
+                for request, ids in zip(requests, groups, strict=True)
+                for key in ids
+            )
+        )
+        return tuple(
+            tuple(self._selected[key] for key in ids) for ids in groups
+        )
+
     async def targets(
         self, symbol: str, entity: str, **roles: str
     ) -> tuple[Instance, ...]:
         """Resolve all unique targets in a stable order independent of row order."""
-        links = await self.links(symbol, **roles)
-        ids = [
-            target
-            for link in links
-            for target in link.body.roles.get("target", ())
-        ]
-        if len(ids) != len(set(ids)) or len(ids) > 64:
-            raise ValueError("Ambiguous or oversized target set")
-        return tuple([await self.entity(key, entity) for key in sorted(ids)])
+        return one(await self.related(Targets(symbol, entity, roles)))
+
+    def pin_production(self, rows: tuple[Instance, ...]) -> None:
+        """Bind original rows, including membership, before any public projection."""
+        for row in rows:
+            self._select(
+                row,
+                row.definition.symbol,
+                relation=row.definition.kind == "relation",
+            )
+        if len(self._selected) > MAX_REVIEWED_SOURCES:
+            raise ValueError("Too many reviewed sources")
+
+    async def refresh(self) -> None:
+        """Reauthorize the exact pinned rows before persisting a derived assessment."""
+        if not await revisions_match(
+            self.store, tuple(self._selected.values())
+        ):
+            raise ValueError("Source changed during review")
 
     def sources(self) -> tuple[Source, ...]:
-        """Use SDK scope validation to reject cross-owner or mixed-publication joins."""
-        context = InstanceContext(
-            version=1,
-            instances=tuple(
-                self._selected[key] for key in sorted(self._selected)
-            ),
-        )
+        """Retain the complete, validated preview in deterministic order."""
         return tuple(
             Source(
                 row.instance_id,
@@ -136,5 +230,7 @@ class Evidence:
                 row.definition,
                 row.body.documents,
             )
-            for row in context.instances
+            for row in sorted(
+                self._selected.values(), key=lambda item: item.instance_id
+            )
         )

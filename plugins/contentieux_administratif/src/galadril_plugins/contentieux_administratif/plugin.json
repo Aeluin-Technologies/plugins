@@ -206,6 +206,31 @@
       }
     },
     {
+      "id": "contentieux_administratif.skill.suivi-instance",
+      "plugin_id": "contentieux_administratif",
+      "plugin_version": "0.5.0",
+      "kind": "skill",
+      "targets": [
+        "scribe"
+      ],
+      "name": "Suivi de l’instance",
+      "description": "Contrôle les actes reçus, les délais et la régularité du jugement pour la partie représentée.",
+      "parameters_schema": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "execution_profile": {
+        "requires_context": "contentieux_administratif.administratif",
+        "isolation": "standard"
+      },
+      "compatibility": {
+        "requires": [
+          "contentieux_administratif.algorithm.dossier",
+          "contentieux_administratif.mcp.research"
+        ]
+      }
+    },
+    {
       "id": "contentieux_administratif.skill.normes",
       "plugin_id": "contentieux_administratif",
       "plugin_version": "0.5.0",
@@ -532,7 +557,7 @@
         "scribe"
       ],
       "name": "Official French legal research",
-      "description": "Read Légifrance, Judilibre and LibreJustice through the authenticated Galadril MCP hub.",
+      "description": "Read Légifrance, Judilibre, LibreJustice and official French public directories through the authenticated Galadril MCP hub.",
       "parameters_schema": {
         "type": "object",
         "additionalProperties": false,
@@ -578,6 +603,156 @@
       "parameters_schema": {
         "type": "object",
         "additionalProperties": false
+      }
+    },
+    {
+      "id": "contentieux_administratif.skill.plein-contentieux",
+      "plugin_id": "contentieux_administratif",
+      "plugin_version": "0.5.0",
+      "kind": "skill",
+      "targets": [
+        "scribe"
+      ],
+      "name": "Plein contentieux",
+      "description": "Contrôle les conditions et les pouvoirs propres à cette procédure.",
+      "parameters_schema": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "execution_profile": {
+        "requires_context": "contentieux_administratif.administratif",
+        "isolation": "standard"
+      },
+      "compatibility": {
+        "requires": [
+          "contentieux_administratif.algorithm.dossier",
+          "contentieux_administratif.mcp.research"
+        ]
+      }
+    },
+    {
+      "id": "contentieux_administratif.skill.appel",
+      "plugin_id": "contentieux_administratif",
+      "plugin_version": "0.5.0",
+      "kind": "skill",
+      "targets": [
+        "scribe"
+      ],
+      "name": "Appel",
+      "description": "Contrôle les conditions et les pouvoirs propres à cette procédure.",
+      "parameters_schema": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "execution_profile": {
+        "requires_context": "contentieux_administratif.administratif",
+        "isolation": "standard"
+      },
+      "compatibility": {
+        "requires": [
+          "contentieux_administratif.algorithm.dossier",
+          "contentieux_administratif.mcp.research"
+        ]
+      }
+    },
+    {
+      "id": "contentieux_administratif.skill.cassation",
+      "plugin_id": "contentieux_administratif",
+      "plugin_version": "0.5.0",
+      "kind": "skill",
+      "targets": [
+        "scribe"
+      ],
+      "name": "Cassation",
+      "description": "Contrôle les conditions et les pouvoirs propres à cette procédure.",
+      "parameters_schema": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "execution_profile": {
+        "requires_context": "contentieux_administratif.administratif",
+        "isolation": "standard"
+      },
+      "compatibility": {
+        "requires": [
+          "contentieux_administratif.algorithm.dossier",
+          "contentieux_administratif.mcp.research"
+        ]
+      }
+    },
+    {
+      "id": "contentieux_administratif.skill.refere-constat",
+      "plugin_id": "contentieux_administratif",
+      "plugin_version": "0.5.0",
+      "kind": "skill",
+      "targets": [
+        "scribe"
+      ],
+      "name": "Référé constat",
+      "description": "Contrôle les conditions et les pouvoirs propres à cette procédure.",
+      "parameters_schema": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "execution_profile": {
+        "requires_context": "contentieux_administratif.administratif",
+        "isolation": "standard"
+      },
+      "compatibility": {
+        "requires": [
+          "contentieux_administratif.algorithm.dossier",
+          "contentieux_administratif.mcp.research"
+        ]
+      }
+    },
+    {
+      "id": "contentieux_administratif.skill.refere-expertise",
+      "plugin_id": "contentieux_administratif",
+      "plugin_version": "0.5.0",
+      "kind": "skill",
+      "targets": [
+        "scribe"
+      ],
+      "name": "Référé expertise",
+      "description": "Contrôle les conditions et les pouvoirs propres à cette procédure.",
+      "parameters_schema": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "execution_profile": {
+        "requires_context": "contentieux_administratif.administratif",
+        "isolation": "standard"
+      },
+      "compatibility": {
+        "requires": [
+          "contentieux_administratif.algorithm.dossier",
+          "contentieux_administratif.mcp.research"
+        ]
+      }
+    },
+    {
+      "id": "contentieux_administratif.skill.refere-provision",
+      "plugin_id": "contentieux_administratif",
+      "plugin_version": "0.5.0",
+      "kind": "skill",
+      "targets": [
+        "scribe"
+      ],
+      "name": "Référé provision",
+      "description": "Contrôle les conditions et les pouvoirs propres à cette procédure.",
+      "parameters_schema": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "execution_profile": {
+        "requires_context": "contentieux_administratif.administratif",
+        "isolation": "standard"
+      },
+      "compatibility": {
+        "requires": [
+          "contentieux_administratif.algorithm.dossier",
+          "contentieux_administratif.mcp.research"
+        ]
       }
     }
   ],
@@ -639,7 +814,8 @@
       "skill_references": [
         "skills/administratif/core/office-du-juge.md",
         "skills/administratif/core/preuve.md",
-        "skills/administratif/core/effets-des-moyens.md"
+        "skills/administratif/core/effets-des-moyens.md",
+        "skills/administratif/core/illustrations.md"
       ]
     },
     "contentieux_administratif.mcp.research": {
@@ -845,7 +1021,10 @@
       "skill": "skills/administratif/writing/recoursadmin.md"
     },
     "contentieux_administratif.skill.fond": {
-      "skill": "skills/administratif/instances/fond.md"
+      "skill": "skills/administratif/instances/fond.md",
+      "skill_references": [
+        "skills/administratif/instances/voies.md"
+      ]
     },
     "contentieux_administratif.skill.refere-suspension": {
       "skill": "skills/administratif/instances/refere-suspension.md"
@@ -858,18 +1037,53 @@
     },
     "contentieux_administratif.skill.referes-probatoires": {
       "skill": "skills/administratif/instances/referes-probatoires.md"
+    },
+    "contentieux_administratif.skill.plein-contentieux": {
+      "skill": "skills/administratif/instances/plein-contentieux.md",
+      "skill_references": [
+        "skills/administratif/instances/voies.md"
+      ]
+    },
+    "contentieux_administratif.skill.appel": {
+      "skill": "skills/administratif/instances/appel.md",
+      "skill_references": [
+        "skills/administratif/instances/voies.md"
+      ]
+    },
+    "contentieux_administratif.skill.cassation": {
+      "skill": "skills/administratif/instances/cassation.md",
+      "skill_references": [
+        "skills/administratif/instances/voies.md"
+      ]
+    },
+    "contentieux_administratif.skill.refere-constat": {
+      "skill": "skills/administratif/instances/refere-constat.md"
+    },
+    "contentieux_administratif.skill.refere-expertise": {
+      "skill": "skills/administratif/instances/refere-expertise.md"
+    },
+    "contentieux_administratif.skill.refere-provision": {
+      "skill": "skills/administratif/instances/refere-provision.md"
+    },
+    "contentieux_administratif.skill.suivi-instance": {
+      "skill": "skills/administratif/specialists/suivi-instance.md",
+      "skill_references": [
+        "skills/administratif/references/instruction.md"
+      ]
     }
   },
   "document_templates": [
     "recoursadmin.json",
     "dossier.json",
-    "pleadings.json"
+    "pleadings.json",
+    "pleadings_copy.json",
+    "consultation.json"
   ],
   "ontologies": [
     {
       "id": "law.administratif",
       "name": "Administrative litigation",
-      "version": "0.8.0",
+      "version": "0.10.0",
       "files": [
         "ontologies/administratif.gol"
       ],
@@ -1014,6 +1228,41 @@
           "route": "/extensions/contentieux_administratif/redaction",
           "description": "Conservez le texte pseudonymisé et le numéro de version de cette écriture.",
           "icon": "document"
+        },
+        {
+          "id": "document_profile",
+          "kind": "settings",
+          "title": "Identité et présentation des écritures",
+          "route": "/settings/document_profile",
+          "icon": "settings",
+          "description": "Choisissez l’affaire et la partie que vous représentez. Les valeurs sont conservées dans votre coffre pour cette affaire. La qualité et la représentation relèvent des comparutions.",
+          "target": "case",
+          "fields": [
+            {
+              "id": "party_name",
+              "label": "Nom complet ou dénomination de la partie représentée",
+              "type": "text",
+              "required": true
+            },
+            {
+              "id": "party_address",
+              "label": "Domicile, siège social ou siège administratif",
+              "type": "text",
+              "required": true
+            },
+            {
+              "id": "tenant_name",
+              "label": "Nom du cabinet ou de l’organisation destinataire des consultations internes",
+              "type": "text",
+              "required": false
+            },
+            {
+              "id": "number_paragraphs",
+              "label": "Numéroter les paragraphes des faits et de la discussion",
+              "type": "boolean",
+              "default": false
+            }
+          ]
         }
       ],
       "business_context": {
@@ -1022,6 +1271,10 @@
         "roots": [
           "Case",
           "Proceeding",
+          "ProceedingLink",
+          "ExhibitReference",
+          "WorkDocument",
+          "JoinderReview",
           "Court",
           "Party",
           "JudicialDecision",
@@ -1067,6 +1320,19 @@
         "max_nodes": 64,
         "vault": [
           {
+            "slot": "tenant_name",
+            "kind": "private",
+            "purposes": [
+              "create",
+              "update",
+              "rotate",
+              "document_inject",
+              "revoke",
+              "delete"
+            ],
+            "retention_days": 365
+          },
+          {
             "slot": "party_name",
             "kind": "private",
             "purposes": [
@@ -1081,6 +1347,19 @@
           },
           {
             "slot": "party_address",
+            "kind": "private",
+            "purposes": [
+              "create",
+              "update",
+              "rotate",
+              "document_inject",
+              "revoke",
+              "delete"
+            ],
+            "retention_days": 365
+          },
+          {
+            "slot": "number_paragraphs",
             "kind": "private",
             "purposes": [
               "create",
@@ -1147,7 +1426,7 @@
   "ontology_dependencies": {
     "law.core": {
       "plugin_id": "law",
-      "version": "0.8.0"
+      "version": "0.10.0"
     }
   }
 }

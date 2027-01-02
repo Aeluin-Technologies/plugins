@@ -8,6 +8,8 @@ from galadril_plugins.contentieux_administratif.litigation.dossier import (
     Proceeding,
 )
 
+from .purpose import FilingKind, specific_purpose
+
 _LATEX = str.maketrans(
     {
         "\\": r"\textbackslash{}",
@@ -73,7 +75,7 @@ def _defendants(
         parties[identifier] for identifier in proceeding.defendant_ids
     )
     name = _literal(primary.name)
-    address = _literal(primary.location)
+    address = _literal(primary.location) if isinstance(filing, Petition) else ""
     parts = [rf"\DefinirDefendeur{{{name}}}{{}}{{{address}}}{{}}"]
     defense = isinstance(filing, Brief) and filing.defendant
     parts.append(
@@ -84,7 +86,9 @@ def _defendants(
     position = "pour" if defense else "contre"
     for other in others:
         name = _literal(other.name)
-        address = _literal(other.location)
+        address = (
+            _literal(other.location) if isinstance(filing, Petition) else ""
+        )
         parts.append(
             rf"\AjouterPartie{{{position}}}{{{name}}}{{partie défenderesse}}{{{address}}}{{}}"
         )
@@ -111,8 +115,8 @@ def _inventory(dossier: Dossier, filing: Filing) -> list[str]:
 
 
 def _brief_header(filing: Brief) -> list[str]:
-    if filing.kind == "note_delibere":
-        return [r"\NatureActe{note-delibere}"]
+    if title := FilingKind(filing.kind).letter_title:
+        return [r"\NatureActe{courrier}", rf"\TitreDocumentLibre{{{title}}}"]
     parts = [r"\NatureActe{memoire}"]
     if filing.kind == "autre":
         parts.append(r"\TitreDocumentLibre{Mémoire}")
@@ -189,12 +193,32 @@ def render_filing(
         ]
     else:
         parts.extend(_brief_header(filing))
+        if filing.subject and not specific_purpose(
+            filing.subject,
+            FilingKind(filing.kind),
+            case=dossier.petition.subject,
+        ):
+            raise ValueError("Missing distinct filing purpose")
+        if filing.subject:
+            parts.append(rf"\ObjetActe{{{_literal(filing.subject)}}}")
         body = [_literal(filing.body, paragraphs=True)]
     if filing.exhibit_ids:
         parts.extend(_inventory(dossier, filing))
-    parts.extend(
-        [r"\begin{document}", r"\EnteteDocument", *body, r"\SignatureActe"]
+    letter = isinstance(filing, Brief) and bool(
+        FilingKind(filing.kind).letter_title
     )
+    if letter and isinstance(filing, Brief):
+        recipient = (
+            "À la présidence de la formation de jugement"
+            if filing.kind == "note_delibere"
+            else "Au greffe"
+        )
+        parts.append(rf"\DestinataireCourrier{{{recipient}\\{court}}}")
+    parts.extend([r"\begin{document}", r"\EnteteDocument"])
+    if letter:
+        parts.append(r"\SalutationCourrier{}")
+    parts.extend(body)
+    parts.append(r"\FormuleCourrier" if letter else r"\SignatureActe")
     if filing.exhibit_ids:
         parts.append(r"\BordereauPieces")
     parts.append(r"\end{document}")

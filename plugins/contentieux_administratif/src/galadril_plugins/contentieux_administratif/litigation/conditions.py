@@ -11,6 +11,12 @@ from pydantic import (
     model_validator,
 )
 
+AUTHORITY_PRIORITY = (
+    "Dès le premier lot, vérifie en parallèle les fondements décisifs du litige, "
+    "les pouvoirs de l’auteur, la procédure et les effets demandés. "
+    "Avant d’élargir aux hypothèses secondaires, reprends tout point sérieux encore sans source datée. "
+)
+
 REPORT_GUIDANCE = (
     "Contraintes du rapport. Les hypothèses de l’énoncé servent au raisonnement conditionnel. "
     "Sans pièce autorisée, garde evidence_status à unknown ou unsubstantiated et ne crée aucun renvoi. "

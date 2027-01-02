@@ -136,3 +136,45 @@ consumer and rechecks admission before delivery. A local ingested marker is
 insufficient evidence of Vision consumption. The separate HTTPS mail relay
 reader accepts a message snapshot and does not manage IMAP folders or UIDs.
 Do not start a second capture path for the same mailbox.
+
+## Finding related conversations
+
+A nonempty `messages.query` keeps direct results first on each page. The
+`match_kind` of each result describes why it was returned.
+
+| Kind | Evidence |
+| --- | --- |
+| `direct` | Existing literal or bounded spelling match |
+| `thread` | Message in the same conversation as a direct match |
+| `vocabulary` | At least two distinctive terms shared with one matching conversation |
+| `participant` | A selective shared address, subject to the frequency and group limits below |
+| `mixed` | A distinctive term and a selective shared address from the same conversation |
+
+The subject and original body supply vocabulary. Expansion considers the first
+16,384 body characters and up to 256 qualifying terms per field. It ignores
+quoted lines and recognized reply and signature delimiters. Sender, To and Cc
+supply complete observed addresses. A matching domain or display name cannot
+establish a shared participant. The store excludes the account's own address.
+No inference of identity, permission or approval follows from a related hit.
+
+At most eight directly matching threads contribute signals in one pass.
+Count frequency by distinct thread. A word must occur in at most half the
+threads and an address in at most a tenth, with a floor of two for each cutoff.
+Ubiquitous addresses are excluded. A single address alone requires at least
+six threads and a source conversation with at most eight distinct participants.
+Only original seeds can expand. Multiple weak hits from unrelated threads
+cannot combine into a new match.
+
+Keep following `next_before` even after empty pages. The store scans 25
+records per page and inspects up to 128 neighboring records or 4 MiB of
+encrypted content in each direction for context. `related_limited` marks
+a truncated neighborhood. `approximate_limited` remains independent.
+Scanning neighbors never advances the cursor. Ingestion, restricted history
+and empty listings retain their original scope. No decrypted index is saved.
+
+For a complete caller-authorized in-memory set, build
+`SearchableMail.from_message(message, text=normalized, owner=address)`
+and call `rank_related_mail(..., threads=True)`. The normalized text may
+include authorized attachment spans for direct ranking. Only structured
+messages contribute conversation evidence. The two-field constructor keeps
+its legacy behavior. Rebuild the input after any change of authorization.

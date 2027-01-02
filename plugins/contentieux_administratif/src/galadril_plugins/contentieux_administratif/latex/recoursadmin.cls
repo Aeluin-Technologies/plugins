@@ -19,6 +19,11 @@
   \RequirePackage[activate={true,nocompatibility},final]{microtype}
 \fi
 \RequirePackage{csquotes}
+% XeTeX with the legacy T1 text fonts otherwise maps these to unrelated glyphs.
+\ifXeTeX
+  \catcode"00B2=13 \protected\def²{\textsuperscript{2}}
+  \catcode"00B3=13 \protected\def³{\textsuperscript{3}}
+\fi
 \RequirePackage{enumitem}
 \RequirePackage{array}
 \RequirePackage{amsmath}
@@ -379,16 +384,39 @@
 \ExplSyntaxOn
 \NewDocumentCommand{\PositionAuteur}{m}
   {\ra@check{\A(requerant|defendeur)\Z}{#1}\gdef\ra@position{#1}}
+% The offline T1 subset has no TS1 companion. Use the same Utopia face in 8r.
+\IfFileExists{futr8r.tfm}
+ {\font\ra@pucefont=futr8r~at~8pt\relax
+  \newcommand{\ra@puce}{{\ra@pucefont\char149}}}
+ {\newcommand{\ra@puce}{\textbullet}}
+\seq_new:N \g_ra_pour_seq
+\seq_new:N \g_ra_contre_seq
 \NewDocumentCommand{\AjouterParties}{m +m}
   {
     \ra@check{\A(pour|contre)\Z}{#1}\ra@required{#2}
-    \csgappto{ra@#1}{#2\par}
+    \seq_set_split:Nnn \l_tmpa_seq {\par} {#2}
+    \seq_map_inline:Nn \l_tmpa_seq
+      {\ra@required{##1}\seq_gput_right:cn {g_ra_#1_seq} {##1\par}}
   }
 \NewDocumentCommand{\AjouterPartie}{mmmmm}
   {
     \ra@check{\A(pour|contre)\Z}{#1}\ra@required{#2}\ra@required{#3}
-    \csgappto{ra@#1}{\ra@partie{#2}{#3}{#4}{#5}}
+    \seq_gput_right:cn {g_ra_#1_seq}{\ra@partie{#2}{#3}{#4}{#5}}
   }
+\cs_new_protected:Npn \ra_party_list:nnn #1#2#3
+ {
+  \seq_set_eq:Nc \l_tmpa_seq {g_ra_#1_seq}
+  \ifdefempty{#2}{}{\seq_put_left:Nn \l_tmpa_seq {#3}}
+  \int_compare:nNnTF {\seq_count:N\l_tmpa_seq}>{1}
+   {
+    \par\nointerlineskip\vspace{-\ht\strutbox}
+    \begin{itemize}[label={\raisebox{.08ex}[0pt][0pt]{\color{MetaTexte}\ra@puce}},leftmargin=1.1em,nosep,itemsep=.15em]
+      \seq_map_inline:Nn \l_tmpa_seq {\item{}\strut##1}
+    \end{itemize}
+   }
+   {\seq_use:Nn \l_tmpa_seq {}}
+ }
+\cs_new_eq:NN \ra@liste \ra_party_list:nnn
 \ExplSyntaxOff
 \newcommand{\ra@partie}[4]{%
   \textbf{#1}\ifstrequal{#2}{partie défenderesse}{}{, #2}\ifblank{#3}{}{, #3}\ifblank{#4}{}{, #4}.\par}
@@ -484,9 +512,9 @@
   }\par\endgroup}
 \newcommand{\ra@pourcontre}{%
   \ra@champ{POUR :}{%
-  \ifdefstring{\ra@position}{defendeur}{\ra@adversaire}{\ra@demandeur}\ra@pour}
+  \ifdefstring{\ra@position}{defendeur}{\ra@liste{pour}{\ra@defendeur}{\ra@adversaire}}{\ra@liste{pour}{\ra@nom}{\ra@demandeur}}}
   \ra@champ{CONTRE :}{%
-  \ifdefstring{\ra@position}{defendeur}{\ra@demandeur}{\ra@adversaire}\ra@contre}}
+  \ifdefstring{\ra@position}{defendeur}{\ra@liste{contre}{\ra@nom}{\ra@demandeur}}{\ra@liste{contre}{\ra@defendeur}{\ra@adversaire}}}}
 \newcommand{\ra@catdossier}{%
   \ifcsempty{ra@article@\ra@mode}{%
     \ifboolexpr{test {\ifdefstring{\ra@mode}{fond}} or
@@ -505,10 +533,35 @@
     }{\par\ra@qualifentete}%
   }}
 \newcommand{\ra@mention}[2]{\ifdefempty{#2}{}{\ra@champ{#1}{#2}}}
+% The offline Fourier bundle may omit the small-cap metric. In that case
+% reduce only lowercase runs, preserving initials, acronyms and punctuation.
+\ExplSyntaxOn
+\cs_new_protected:Npn \ra_small_caps:n #1
+  { {\fontsize{8.8}{11}\selectfont\MakeUppercase{#1}} }
+\cs_new_protected:Npn \ra@courtcaption
+  {
+    \tl_set_eq:NN \l_tmpa_tl \ra@juridiction
+    \regex_replace_all:nnN { ([a-zà-öø-ÿœ]+) }
+      { \c{ra_small_caps:n}\cB\{\1\cE\} } \l_tmpa_tl
+    \tl_use:N \l_tmpa_tl
+  }
+\ExplSyntaxOff
+\IfFileExists{futrc8t.tfm}{\renewcommand{\ra@courtcaption}{\scshape\ra@juridiction}}{}
+% The caption always follows the procedural roles, even in a defence.
+% Only explicit short names are printed here. Keep service details below.
+\newcommand{\ra@demandeurcourt}{}
+\newcommand{\ra@defendeurcourt}{}
+\newcommand{\PartiesEntete}[2]{%
+  \gdef\ra@demandeurcourt{#1}\gdef\ra@defendeurcourt{#2}}
 \newcommand{\EnteteContentieux}{%
   \par\noindent\begingroup\raggedright\normalsize\setlength{\parskip}{0pt}%
-  {\normalfont\normalsize\color{IdentificationTexte}\ra@juridiction\par}%
-  \vspace{.15em}{\bfseries\color{TitreTexte}\ra@ligneinstance\par}%
+  \ifdefempty{\ra@demandeurcourt}{\let\ra@demandeurcourt\ra@nom}{}%
+  \ifdefempty{\ra@defendeurcourt}{\let\ra@defendeurcourt\ra@defendeur}{}%
+  {\normalfont\color{IdentificationTexte}\ra@courtcaption\par}%
+  \ifboolexpr{test {\ifdefempty{\ra@demandeurcourt}} or test {\ifdefempty{\ra@defendeurcourt}}}{}{%
+    \vspace{.42em}{\bfseries\color{TitreTexte}\ra@demandeurcourt\par}%
+    {\normalfont\color{IdentificationTexte}c/ \ra@defendeurcourt\par}}%
+  \vspace{.42em}{\normalfont\color{MetaTexte}\ra@ligneinstance\par}%
   \endgroup
   \ifdefstring{\ra@nature}{bordereau}{%
     \ifdefempty{\ra@soustitre}{}{\ra@soustitre\par}}{\ra@cartouchetitre}%
@@ -578,13 +631,13 @@
 \makeatother
 
 \newcommand{\TitrePartie}[1]{\needspace{5\baselineskip}\section{#1}}
-\newcommand{\SousTitre}[1]{\needspace{3\baselineskip}\subsection{#1}}
-\newcommand{\SousSousTitre}[1]{\needspace{3\baselineskip}\subsubsection{#1}}
+\newcommand{\SousTitre}[1]{\par\Needspace{5\baselineskip}\subsection{#1}}
+\newcommand{\SousSousTitre}[1]{\par\Needspace{5\baselineskip}\subsubsection{#1}}
 \newcommand{\TitreAlinea}[1]{\needspace{3\baselineskip}\paragraph{#1}}
 \providecommand{\Titre}[1]{\TitrePartie{#1}}
 % Commandes semantiques : aucune section obligatoire ou generee d'office.
 \newcommand{\Faits}{\TitrePartie{Faits et procédure}}
-\newcommand{\Discussion}{\TitrePartie{Discussion}}
+\newcommand{\Discussion}{\par\Needspace{10\baselineskip}\TitrePartie{Discussion}}
 \newcommand{\Recevabilite}{\SousTitre{Sur la recevabilité}}
 \newcommand{\Competence}{\SousTitre{Sur la compétence de la juridiction}}
 \newcommand{\LegaliteExterne}{\SousTitre{Sur la légalité externe}}
@@ -616,13 +669,13 @@
 \newcommand{\NePasNumeroterParagraphes}{\ParagraphesNumerotesfalse}
 \newlength{\LargeurNumeroParagraphe}
 \setlength{\LargeurNumeroParagraphe}{2.45em}
-% Présentation v2.8 : numéros en gras à la taille du corps.
+% Numéros facultatifs en marge pour préserver les lignes du texte.
 % Commande manuelle conservee; aucun compteur ne depend des titres.
 \newcommand{\ParagrapheNumerote}{%
-  \par\addvspace{.12\baselineskip}%
+  \par%
   \ifParagraphesNumerotes
     \stepcounter{ra@ancreparagraphe}\refstepcounter{paragraphecontentieux}%
-    \noindent\textbf{\arabic{paragraphecontentieux}.}\enspace%
+    \noindent\llap{\normalfont\mdseries\color{MetaTexte}\arabic{paragraphecontentieux}.\enspace}%
     \ignorespaces
   \else\noindent\ignorespaces\fi}
 \newcommand{\ReinitialiserParagraphes}{\setcounter{paragraphecontentieux}{0}}
@@ -697,7 +750,7 @@
 % \ParCesMotifs* : titre seul (visas ou formule deja rediges).
 % \ParCesMotifs[Texte] : titre et formule personnalisee pour ce seul appel.
 \NewDocumentCommand{\ParCesMotifs}{s o}{%
-  \par\ifGaladrilSignatureFields\Needspace{14\baselineskip}\else\Needspace{10\baselineskip}\fi\addvspace{1.25\baselineskip}%
+  \par\Needspace{19\baselineskip}\addvspace{1.25\baselineskip}%
   \phantomsection\addcontentsline{toc}{section}{Par ces motifs}%
   {\centering\large\bfseries\color{TitreTexte}PAR CES MOTIFS\par}%
   \nobreak\vspace{.28\baselineskip}{\color{Filet}\hrule height .45pt}%
@@ -758,12 +811,14 @@
 \newcommand{\SignatureActe}{%
   \ifdefstring{\ra@position}{defendeur}{\ra@signature{respondent}{\ra@signataire}}{\ra@signature{claimant}{\ra@signataire}}}
 \newcommand{\ra@signature}[2]{%
- \par\ifGaladrilSignatureFields\needspace{\dimexpr\ra@signatureheight+5\baselineskip\relax}\fi
- \addvspace{1.45em}\ifdefempty{\ra@date}{}{\ifdefempty{\ra@ville}{Le}{Fait à \ra@ville{} le} \ra@date.\par}
- \ifGaladrilSignatureFields\else\vspace{1.4cm}\fi\hfill\begin{minipage}{.42\textwidth}
+ \par\nobreak
+ \vbox{%
+ \vskip1.45em\relax
+ \ifdefempty{\ra@date}{}{\ifdefempty{\ra@ville}{Le}{Fait à \ra@ville{} le} \ra@date.\par}
+ \ifGaladrilSignatureFields\else\vspace{1.4cm}\fi\noindent\hfill\begin{minipage}{.42\textwidth}
  \centering
  \ifGaladrilSignatureFields\GaladrilSignatureSlot{#1}{136bp}{\ra@signatureheight}\par\fi
- #2\end{minipage}\par}
+ #2\end{minipage}\par}}
 \newcommand{\SignatureCourrier}{%
  \par\addvspace{1.30em}\hfill
  \begin{minipage}{.42\textwidth}\centering
@@ -870,7 +925,9 @@
   \bool_if:nTF
    {\int_compare_p:nNn {#2} = {0} || \int_compare_p:nNn {#4} > {\l_tmpa_int}}
    {\ClassError{recoursadmin}{Invalid~inventory~date}{Check~the~production~date.}}
-   {\DeclarerPiece{#1}{#5}[#4/#3/#2]}
+   {\DeclarerPiece{#1}{#5}[
+     \int_compare:nNnTF {#4}={1}{1er}{\int_eval:n{#4}}~
+     \clist_item:nn {janvier,février,mars,avril,mai,juin,juillet,août,septembre,octobre,novembre,décembre}{#3}~#2]}
  }
 \NewDocumentCommand{\ChargerPiecesGOL}{+m}
  {
@@ -889,8 +946,15 @@
      }
    }
  }
+\cs_new_protected:Npn \ra_prose:n #1
+ {
+  \ifParagraphesNumerotes
+    \regex_match:nnF {\A \|\|[BC]\|} {#1}{\ParagrapheNumerote}
+  \fi
+  \ra_print_inline:n{#1}\par
+ }
 \cs_new_protected:Npn \ra_load_fact:w #1|#2\q_stop
- {\needspace{5\baselineskip}#2\par\int_compare:nNnT {#1}>{0}{\CitePiece{#1}}}
+ {\needspace{4\baselineskip}\ra_prose:n{#2}\int_compare:nNnT {#1}>{0}{\CitationPiece{#1}}}
 \NewDocumentCommand{\ChronologieGOL}{+m}
  {
   \seq_set_split:Nnn \l_ra_rows_seq {\par} {#1}
@@ -901,10 +965,99 @@
      {\ClassError{recoursadmin}{Invalid~timeline~row}{Check~the~GOL~projection.}}
    }
  }
+\cs_new_protected:Npn \ra_load_section:w [partie]#1\q_stop
+ {\ra@required{#1}\Needspace{9\baselineskip}\SousTitre{#1}}
 \cs_new_protected:Npn \ra_load_ground:w [moyen]#1\q_stop
  {\ra@required{#1}\Moyen*{#1}}
 \cs_new_protected:Npn \ra_load_new_ground:w [moyen-nouveau]#1\q_stop
  {\ra@required{#1}\MoyenNouveau*{#1}}
+% Only the trusted class builds URLs. The input has already been escaped
+% as text by the document renderer. Never retokenize a GOL value.
+\seq_new:N \l_ra_inline_seq
+\tl_new:N \l_ra_print_label_tl
+% Replace only unambiguous French number labels, never the possessive "nos".
+% Operate on escaped tokens without scanning them back as TeX.
+\cs_new_protected:Npn \ra_number_labels:N #1
+ {
+  \tl_replace_all:Nnn #1 {n°~}{\no\nobreakspace{}}
+  \tl_replace_all:Nnn #1 {n°s~}{\nos\nobreakspace{}}
+  \tl_if_in:NnT #1 {nos~}
+   {\regex_replace_all:nnN {\b (instances|affaires|requêtes|dossiers) \s+ nos \s+ ([0-9])}
+     {\1\c{nobreakspace}\c{nos}\c{nobreakspace}\2} #1}
+ }
+\cs_new_protected:Npn \ra_print_text:n #1
+ {
+  \tl_set:Nn \l_ra_print_label_tl {#1}
+  \ra_number_labels:N \l_ra_print_label_tl
+  \tl_use:N \l_ra_print_label_tl
+ }
+\cs_new_protected:Npn \ra_print_label:n #1
+ {
+  \tl_set:Nn \l_ra_print_label_tl {#1}
+  \ra_number_labels:N \l_ra_print_label_tl
+  \clist_map_inline:nn {art.,R.,L.,D.,A.,pt,pts,pt.,pts.}
+    {\tl_replace_all:Nnn \l_ra_print_label_tl {##1~}{##1\nobreakspace{}}}
+  \tl_use:N \l_ra_print_label_tl
+ }
+\cs_new_protected:Npn \ra_print_piece:Nnn #1#2#3
+ {
+  \ra@check{\A[1-9][0-9]{0,3}\Z}{#2}
+  \str_if_eq:nnTF {#3}{-}
+   {#1{#2}}
+   {\ra@check{\A[1-9][0-9]{0,4}(,\s*[1-9][0-9]{0,4})*\Z}{#3}#1[p.\nobreakspace{}#3]{#2}}
+ }
+\cs_new_protected:Npn \ra_print_ref:w #1|#2|#3\q_stop
+ {
+  \str_case:nnF {#1}
+   {
+    {I}{\group_begin:\RecoursCitationAttributiontrue
+         \ra_print_piece:Nnn \CitationPiece {#2}{#3}\group_end:}
+    {D}{\ra_print_piece:Nnn \CitationPiece {#2}{#3}}
+    {P}{\ra_print_piece:Nnn \RefPiece {#2}{#3}}
+    {N}{\group_begin:\DeclarerNorme*{#2}{\ra_print_label:n{#3}}\Norme{#2}\group_end:}
+    {A}{\group_begin:\DeclarerArret*{#2}{\ra_print_label:n{#3}}\Arret{#2}\group_end:}
+   }
+   {\ClassError{recoursadmin}{Invalid~reference}{Check~the~projection.}}
+ }
+\cs_new_protected:Npn \ra_print_evidence_quote:w C|#1|#2|#3\q_stop
+ {
+  \ra@numeric{#1}
+  \str_if_eq:nnTF {#2}{-}
+    {\begin{citationjuridique}[{\CitationPiece{#1}}]#3\end{citationjuridique}}
+    {
+     \ra@check{\A[1-9][0-9]{0,4}\Z}{#2}
+     \begin{citationjuridique}[{\CitationPiece[p.\nobreakspace{}#2]{#1}}]#3\end{citationjuridique}
+    }
+ }
+\cs_new_protected:Npn \ra_print_quote:w #1|#2\q_stop
+ {
+  \str_if_eq:nnTF {#1}{Q}
+   {\enquote{#2}}
+   {\begin{citationjuridique}#2\end{citationjuridique}}
+ }
+\cs_new_protected:Npn \ra_print_inline:n #1
+ {
+  \seq_set_split_keep_spaces:Nnn \l_ra_inline_seq {||} {#1}
+  \int_if_even:nT {\seq_count:N \l_ra_inline_seq}
+    {\ClassError{recoursadmin}{Incomplete~reference}{Check~the~projection.}}
+  \seq_map_indexed_inline:Nn \l_ra_inline_seq
+   {
+    \int_if_odd:nTF {##1} {\ra_print_text:n{##2}}
+     {
+      \regex_match:nnTF {\A [QB]\| .+ \Z} {##2}
+       {\ra_print_quote:w ##2\q_stop}
+       {
+        \regex_match:nnTF {\A C\| [0-9]+ \| ([0-9]+|-) \| [^|]+ \Z} {##2}
+         {\ra_print_evidence_quote:w ##2\q_stop}
+         {
+          \regex_match:nnTF {\A [PIDNA]\| [A-Z0-9\-]+ \| [^|]* \Z} {##2}
+           {\ra_print_ref:w ##2\q_stop}
+           {\ClassError{recoursadmin}{Invalid~reference}{Check~the~projection.}}
+         }
+       }
+     }
+   }
+ }
 \NewDocumentCommand{\DiscussionGOL}{+m}
  {
   \seq_set_split:Nnn \l_ra_rows_seq {\par} {#1}
@@ -912,6 +1065,7 @@
    {
     \str_case:nnF {##1}
      {
+      {[jonction]}{\SousTitre{Sur~la~jonction~des~instances}}
       {[recevabilite]}{\Recevabilite}
       {[competence]}{\Competence}
       {[instruction]}{\Instruction}
@@ -927,23 +1081,45 @@
        {
         \regex_match:nnTF {\A\[moyen-nouveau\]} {##1}
          {\ra_load_new_ground:w ##1\q_stop}
-         {##1\par}
+         {\regex_match:nnTF {\A\[partie\]} {##1}
+           {\ra_load_section:w ##1\q_stop}
+           {\ra_prose:n{##1}}}
        }
      }
    }
  }
 
+% The author supplies the introductory preposition or a bare infinitive.
+% Never rephrase multi-sentence requests or expand escaped party text.
+\bool_new:N \l_ra_bare_requests_bool
+\cs_new_protected:Npn \ra_request:n #1
+ {
+  \bool_if:NTF \l_ra_bare_requests_bool
+   {
+    \regex_match:nnTF {\A[AEÉIOUaeéiou]} {#1}{d’}{de~}
+    \text_lowercase:n{\tl_head:n{#1}}\tl_set:Nx \l_tmpa_tl {\tl_tail:n{#1}}\exp_args:NV \ra_print_text:n \l_tmpa_tl
+   }
+   {\ra_print_text:n{#1}}
+ }
 \NewDocumentCommand{\ConclusionsGOL}{+m}
  {
+  \bool_set_false:N \l_ra_bare_requests_bool
   \ifRAFormuleProduite\else
     \regex_match:nnTF {\A\s*([Dd]e\s|[Dd]['’])} {#1}
       {\ra@formule{Il~est~demandé~\ra@destinataire{}~:}}
-      {\ra@formule{\ra@formuleauto}}
+      {
+       \regex_match:nnTF {\A[A-ZÉÀa-zéà][a-zà-ÿ]+(er|ir|re|oir)\s} {#1}
+        {\bool_set_true:N\l_ra_bare_requests_bool
+         \ra@formule{Il~est~demandé~\ra@destinataire{}~:}}
+        {\ra@formule{\ra@formuleauto}}
+      }
   \fi
   \seq_set_split:Nnn \l_ra_rows_seq {\par} {#1}
-  \begin{conclusions}
+  % Keep the last request with the closing block while allowing long lists to split.
+  \begin{conclusions}[beginpenalty=10000,endpenalty=10000,midpenalty=500]
+    \interlinepenalty=5000\relax
     \seq_map_inline:Nn \l_ra_rows_seq
-      {\ra@required{##1}\item {##1}}
+      {\ra@required{##1}\item {\ra_request:n{##1}}}
   \end{conclusions}
  }
 
@@ -1003,14 +1179,31 @@
     \dim_compare:nNnT {\box_wd:N \l_tmpa_box} > {\l_ra_bord_label_dim}
       {\dim_set:Nn \l_ra_bord_label_dim {\box_wd:N \l_tmpa_box}}
     \dim_set:Nn \l_ra_bord_retrait_dim {\l_ra_bord_label_dim+.25cm}
-    \seq_map_function:NN \g_ra_pieces_seq \ra_piece_ligne:n
+    \seq_map_indexed_inline:Nn \g_ra_pieces_seq
+     {
+      \int_compare:nNnT {##1} = {\seq_count:N \g_ra_pieces_seq - 2}
+       {\par\Needspace{7\baselineskip}}
+      \ra_piece_ligne:n {##2}
+     }
     \group_end:
    }
  }
 
 % Citations remain explicit. Catalogue identifiers build canonical links only.
 \prop_new:N \g_ra_normes_prop
-\NewDocumentCommand{\DeclarerNorme}{mmm O{}}
+% The starred declarations consume a verified identifier and an escaped
+% label. They are local so a coordinated citation may abbreviate its label.
+\NewDocumentCommand{\DeclarerNorme}{s}
+ {\IfBooleanTF{#1}{\ra_gol_norm:nn}{\ra_named_norm:}}
+\cs_new_protected:Npn \ra_gol_norm:nn #1#2
+ {
+  \ra@check{\A LEGIARTI[0-9]{12}\Z}{#1}\ra@required{#2}
+  \prop_if_in:NnT \g_ra_normes_prop {#1}
+    {\ClassError{recoursadmin}{Duplicate~norm}{Use~a~unique~key.}}
+  \prop_put:Nnn \g_ra_normes_prop {#1}
+    {{\color{LienJurisprudence}\exp_args:Nx \href{https\c_colon_str //www.legifrance.gouv.fr/codes/article_lc/#1}{#2}}}
+ }
+\NewDocumentCommand{\ra_named_norm:}{mmm O{}}
  {
   \ra@key{#1}\ra@required{#2}\ra@required{#3}
   \prop_if_in:NnT \g_ra_normes_prop {#1}
@@ -1061,9 +1254,16 @@
    fonds / ceta .code:n = {\tl_set:Nn \l_ra_arret_fonds_tl {ceta}},
    fonds / juri .code:n = {\tl_set:Nn \l_ra_arret_fonds_tl {juri}},
  }
+\prg_new_conditional:Npnn \ra_case_known:n #1 {T,TF}
+ {
+  \bool_lazy_or:nnTF
+   {\prop_if_in_p:Nn \g_ra_arrets_prop {#1/juridiction}}
+   {\prop_if_in_p:Nn \g_ra_arrets_prop {#1/label}}
+   {\prg_return_true:}{\prg_return_false:}
+ }
 \cs_new_protected:Npn \ra_arret_enregistrer:nnnnn #1#2#3#4#5
  {
-  \prop_if_in:NnTF \g_ra_arrets_prop {#1/juridiction}
+  \ra_case_known:nTF {#1}
    {\ClassError{recoursadmin}{Arret~`#1'~deja~declare}{Chaque~cle~doit~etre~unique.}}
    {
     \tl_clear:N \l_ra_arret_titre_tl
@@ -1138,11 +1338,36 @@
     \prop_gput:NnV \g_ra_arrets_prop {#1/url} \l_ra_arret_url_tl
    }
  }
-\NewDocumentCommand{\DeclarerArret}{mmmm O{}}
+\NewDocumentCommand{\DeclarerArret}{s}
+ {\IfBooleanTF{#1}{\ra_gol_case:nn}{\ra_named_case:}}
+\cs_new_protected:Npn \ra_gol_case:nn #1#2
+ {
+  \ra@check{\A ((CETATEXT|JURITEXT)[0-9]{12}|TA[0-9]{2,3}-(DTA|ORTA)-[0-9]{7}-[0-9]{8})\Z}{#1}\ra@required{#2}
+  \ra_case_known:nT {#1}
+    {\ClassError{recoursadmin}{Duplicate~case}{Use~a~unique~key.}}
+  \prop_put:Nnn \g_ra_arrets_prop {#1/label}{#2}
+  \regex_match:nnTF {\A TA} {#1}
+   {\ra_gol_tribunal:w #1\q_stop}
+   {\regex_match:nnTF {\A CETATEXT} {#1}
+     {\prop_put:Nnn \g_ra_arrets_prop {#1/url}{https\c_colon_str //www.legifrance.gouv.fr/ceta/id/#1}}
+     {\prop_put:Nnn \g_ra_arrets_prop {#1/url}{https\c_colon_str //www.legifrance.gouv.fr/juri/id/#1}}}
+ }
+\cs_new_protected:Npn \ra_gol_tribunal:w #1-#2-#3-#4\q_stop
+ {
+  \prop_put:Nnx \g_ra_arrets_prop {#1-#2-#3-#4/url}
+   {https\c_colon_str //opendata.justice-administrative.fr/recherche/shareFile/#1/#2\c_underscore_str #3\c_underscore_str #4}
+ }
+\NewDocumentCommand{\ra_named_case:}{mmmm O{}}
  {\ra_arret_enregistrer:nnnnn {#1}{#2}{#3}{#4}{#5}}
 \cs_new:Npn \ra_arret_valeur:nn #1#2
  {\prop_item:Nn \g_ra_arrets_prop {#1/#2}}
 \cs_new_protected:Npn \ra_arret_reference:nn #1#2
+ {
+  \prop_if_in:NnTF \g_ra_arrets_prop {#1/label}
+    {{\color{LienJurisprudence}\ra_arret_lien:nnn {#1}{\ra_arret_valeur:nn {#1}{label}}{#2}}}
+    {\ra_named_reference:nn {#1}{#2}}
+ }
+\cs_new_protected:Npn \ra_named_reference:nn #1#2
  {
   \ra_arret_valeur:nn {#1}{juridiction},~
   \ra_arret_valeur:nn {#1}{date},~
@@ -1166,7 +1391,7 @@
  }
 \cs_new_protected:Npn \ra_arret_afficher:nnnn #1#2#3#4
  {
-  \prop_if_in:NnTF \g_ra_arrets_prop {#1/juridiction}
+  \ra_case_known:nTF {#1}
    {
     \str_if_eq:nnT {#4}{parenthese} {\textup{(}}
     \ra_arret_reference:nn {#1}{#3}

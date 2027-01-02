@@ -521,5 +521,41 @@ class PisteTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(token_calls, 1)
 
 
+class TransportDiagnosticTest(unittest.IsolatedAsyncioTestCase):
+    async def test_oauth_errors_are_not_attributed_to_decision_reads(
+        self,
+    ) -> None:
+        for code, reason in (
+            (401, "authentication"),
+            (200, "invalid_response"),
+            (429, "rate_limited"),
+        ):
+
+            def provider(
+                request: httpx.Request, status: int = code
+            ) -> httpx.Response:
+                self.assertEqual(request.url.host, "oauth.piste.gouv.fr")
+                return httpx.Response(status, json={"unexpected": "sensitive"})
+
+            async with httpx.AsyncClient(
+                transport=httpx.MockTransport(provider)
+            ) as http:
+                client = PisteClient(
+                    http,
+                    PisteCredentials(
+                        client_id=SecretStr("key"),
+                        client_secret=SecretStr("secret"),
+                    ),
+                )
+                with (
+                    self.subTest(code=code),
+                    self.assertRaises(PisteUnavailable) as failure,
+                ):
+                    await client.decision("legifrance", "CETATEXT000000000123")
+                self.assertEqual(failure.exception.stage, "oauth")
+                self.assertEqual(failure.exception.reason, reason)
+                self.assertNotIn("sensitive", str(failure.exception))
+
+
 if __name__ == "__main__":
     unittest.main()

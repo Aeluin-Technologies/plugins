@@ -1,5 +1,18 @@
 # Law transition v1
 
+The version pairs below are frozen for the v1 rehearsal. For new procedural
+receipts, use the [current Law manifests](../plugins/law/src/galadril_plugins/law/ontologies/README.md)
+with law.core 0.10.0, compatible dependent publications and, if selected,
+law.correspondence 1.4.0. Keep historical 0.8.0 and 0.9.0 views on their
+existing pins. For the distinct 0.9.0 to 0.10.0 transition, use the
+[linked proceedings migration planner](../plugins/law/src/galadril_plugins/law/link_migration.py)
+only after review of fresh, authorized heads. Rollback requires new request
+IDs and a compatible shape. Retain the current generation if reversal would
+discard links, work documents, joinder findings or other provenance.
+
+A bridge checkpoint for one generation cannot authorize another.
+Do not infer hearing history or private review fields from older free text.
+
 Use a fresh canonical installation by default. There is no production
 installation to migrate. No historical profile, second environment or
 compatibility service is required. The active authority profile 1.0.3
@@ -45,8 +58,8 @@ Review the host contracts in Galadril at
 | law.correspondence 1.1.0 | law.correspondence 1.2.0 |
 
 The following steps apply only to an authorized rehearsal with historical
-fixtures. For a fresh installation use the canonical releases and
-publication order in step 2 directly.
+fixtures. For a fresh installation, apply the dependency order in step 2
+to the active manifests above.
 
 1. Inventory the synthetic tenant and workspace with the authorized operator.
    Record the capabilities, durable installation IDs, activation revisions,

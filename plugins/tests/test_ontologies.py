@@ -14,6 +14,8 @@ from galadril_plugin_sdk.ontologies import (
 from galadril_plugins.contentieux_administratif.migrations.legacy_codes import (
     translate_codes,
 )
+from galadril_plugins.law.links import ExhibitReference, ProceedingLink
+from galadril_plugins.law.proceedings import JoinderReview, WorkDocument
 from pydantic import ValidationError
 
 from plugins.tests.json_assertions import json_at
@@ -98,7 +100,7 @@ class Packages(unittest.TestCase):
             item for item in packages if item["id"] == "law.administratif"
         )
         self.assertEqual(socle["plugin_id"], "law")
-        self.assertEqual(socle["version"], "0.8.0")
+        self.assertEqual(socle["version"], "0.10.0")
         source = json_at(socle["files"], 0, "text", expected=str)
         self.assertIn(
             "enum PartyKind { natural_person, legal_person, other }", source
@@ -107,6 +109,23 @@ class Packages(unittest.TestCase):
             "field party_kind: Option<PartyKind> @label(LegalData);", source
         )
         self.assertIn("access PartyKind {", source)
+        for symbol in ("ProceedingLink", "ExhibitReference"):
+            self.assertIn(f"access {symbol} {{", source)
+            entity = source.split(f"entity {symbol} {{")[1].split("}")[0]
+            for field in ("source", "target"):
+                self.assertIn(
+                    f"field {field}: Ref<Proceeding> @label(LegalData);", entity
+                )
+            self.assertEqual(
+                entity.count("field "), entity.count("@label(LegalData)")
+            )
+            self.assertNotIn("passage:", entity)
+        self.assertIn(
+            "field link: Ref<ProceedingLink> @label(LegalData);", source
+        )
+        self.assertIn(
+            "field source_exhibit: Ref<Exhibit> @label(LegalData);", source
+        )
         self.assertEqual(admin["plugin_id"], "contentieux_administratif")
         self.assertEqual(
             {
@@ -116,18 +135,56 @@ class Packages(unittest.TestCase):
             },
             {"law.judiciaire", "law.penal"},
         )
-        self.assertEqual(admin["version"], "0.8.0")
+        self.assertEqual(admin["version"], "0.10.0")
         self.assertIn(
             "@label(LegalData)",
             json_at(admin["files"], 0, "text", expected=str),
         )
         self.assertIn(
-            'import law.litigation version "0.8.0" as LawLitigation;',
+            'import law.litigation version "0.10.0" as LawLitigation;',
             json_at(admin["files"], 0, "text", expected=str),
         )
         self.assertNotIn(
             "extends", json_at(admin["files"], 0, "text", expected=str)
         )
+
+    def test_working_records_match_the_restricted_publication(self) -> None:
+        package = files("galadril_plugins.law")
+        source = package.joinpath("ontologies/core.gol").read_text(
+            encoding="utf-8"
+        )
+        manifest = PluginManifest.model_validate_json(
+            package.joinpath("plugin.json").read_bytes()
+        )
+        context = manifest.frontend["law.algorithm.open_case"].business_context
+        assert context is not None
+        for model in (
+            WorkDocument,
+            JoinderReview,
+            ProceedingLink,
+            ExhibitReference,
+        ):
+            symbol = model.__name__
+            self.assertIn(symbol, context.roots)
+            self.assertIn(f"access {symbol} {{", source)
+            entity = source.split(f"entity {symbol} {{")[1].split("}")[0]
+            self.assertEqual(entity.count("field "), len(model.model_fields))
+            for field in model.model_fields:
+                self.assertIn(f"field {field}: ", entity)
+            self.assertEqual(
+                entity.count("field "), entity.count("@label(LegalData)")
+            )
+        exhibit = source.split("entity Exhibit {")[1].split("}")[0]
+        self.assertIn("field proceeding: Option<Ref<Proceeding>>", exhibit)
+        self.assertIn("field party: Option<Ref<Party>>", exhibit)
+        for private in (
+            "exclusion_reason",
+            "rationale",
+            "source_exhibit",
+            "link",
+            "source_proceeding",
+        ):
+            self.assertNotIn(f"field {private}:", exhibit)
 
     def test_base_legal_order_is_available_without_specialist_plugins(
         self,
@@ -182,8 +239,30 @@ class Packages(unittest.TestCase):
             <= set(context.relations)
         )
         symbols = {name.lower() for name in context.roots + context.relations}
+        profiles = [
+            entry for entry in descriptor.entries if entry.kind == "settings"
+        ]
+        self.assertEqual(len(profiles), 1)
+        profile = profiles[0]
+        self.assertEqual(profile.id, "document_profile")
+        self.assertIsNone(profile.action)
+        self.assertEqual(profile.target, "case")
+        self.assertIn(profile.target, symbols)
+        self.assertEqual(
+            {field.id for field in profile.fields},
+            {slot.slot for slot in context.vault},
+        )
+        self.assertEqual(
+            [
+                (field.id, field.default)
+                for field in profile.fields
+                if field.type == "boolean"
+            ],
+            [("number_paragraphs", False)],
+        )
         for entry in descriptor.entries:
-            self.assertIn(entry.id, symbols)
+            if entry.kind != "settings":
+                self.assertIn(entry.id, symbols)
         for slot in context.vault:
             self.assertIn("document_inject", slot.purposes)
             self.assertNotIn("model", slot.purposes)

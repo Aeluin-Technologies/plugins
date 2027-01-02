@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Literal
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from galadril_plugins.utils.conversation_search import MailboxWindow, RelatedHit
 from galadril_plugins.utils.errors import MailError as MailError
 from galadril_plugins.utils.models import (
     RIGHTS,
@@ -175,13 +176,20 @@ class MailStore:
             )
 
     @contextmanager
-    def database(self) -> Generator[sqlite3.Connection]:
+    def database(
+        self, *, read_only: bool = False
+    ) -> Generator[sqlite3.Connection]:
+        """Mailbox searches use a WAL snapshot and recheck access before disclosure."""
         db = sqlite3.connect(self.path, timeout=5, isolation_level=None)
         db.row_factory = sqlite3.Row
         try:
             db.execute("PRAGMA foreign_keys=ON")
             db.execute("PRAGMA synchronous=FULL")
-            db.execute("BEGIN IMMEDIATE")
+            if read_only:
+                db.execute("PRAGMA query_only=ON")
+                db.execute("BEGIN")
+            else:
+                db.execute("BEGIN IMMEDIATE")
             yield db
             db.commit()
         except BaseException:
@@ -866,6 +874,106 @@ class MailStore:
             }
         )
 
+    @staticmethod
+    def _preview(
+        row: sqlite3.Row, message: MailMessage
+    ) -> dict[str, JsonValue]:
+        return {
+            "id": _column(row, "id", str),
+            "sequence": _column(row, "sequence", int),
+            "folder": _column(row, "folder", str),
+            "label": _column(row, "label", str),
+            "ingested": bool(_column(row, "ingested", int)),
+            "message": message.model_copy(
+                update={
+                    "body": message.body[:4096],
+                    "attachments": tuple(
+                        item.model_copy(update={"content": ""})
+                        for item in message.attachments
+                    ),
+                }
+            ).model_dump(mode="json"),
+        }
+
+    @staticmethod
+    def _matches(matcher: MailSearch, message: MailMessage) -> bool:
+        return matcher.matches(
+            message.subject
+            + " "
+            + message.sender
+            + " "
+            + " ".join(message.recipients)
+            + " "
+            + " ".join(item.name for item in message.attachments)
+            + " "
+            + message.in_reply_to
+            + " "
+            + message.body
+            + " "
+            + message.reference
+            + " "
+            + message.thread_reference
+            + " "
+            + message.message_id
+            + " "
+            + message.thread_id
+            + " "
+            + message.references
+        )
+
+    def _nearby(
+        self,
+        db: sqlite3.Connection,
+        actor: Principal,
+        identifier: str,
+        window: MailboxWindow,
+        first: int,
+        last: int,
+    ) -> bool:
+        """Visit bounded neighbors on either side without consuming the caller's cursor."""
+        limited = False
+        for direction, bound in (("older", last), ("newer", first)):
+            remaining = 4 * 1024 * 1024
+            order = (
+                "sequence < ? ORDER BY sequence DESC"
+                if direction == "older"
+                else "sequence > ? ORDER BY sequence ASC"
+            )
+            rows = _query_rows(
+                db,
+                "SELECT id, CASE WHEN length(CAST(content AS BLOB)) <= ? THEN content END AS content "
+                "FROM messages WHERE tenant=? AND account=? AND "
+                + order
+                + " LIMIT 129",
+                (remaining, actor.tenant, identifier, bound),
+            )
+            for index, row in enumerate(rows):
+                content = _nullable_column(row, "content", str)
+                if index == 128 or remaining <= 0:
+                    limited = True
+                    break
+                if content is None or len(content) > remaining:
+                    limited = True
+                    continue
+                remaining -= len(content)
+                window.add(
+                    _column(row, "id", str), self._mail(actor, identifier, row)
+                )
+        return limited
+
+    @staticmethod
+    def _related_page(
+        candidates: list[dict[str, JsonValue]],
+        matches: Mapping[str, RelatedHit],
+    ) -> list[dict[str, JsonValue]]:
+        hits: list[tuple[float, dict[str, JsonValue]]] = []
+        for item in candidates:
+            found = matches.get(str(item["id"]))
+            if found:
+                item["match_kind"] = found.kind
+                hits.append((found.weight, item))
+        return [item for _, item in sorted(hits, key=lambda hit: -hit[0])]
+
     def _messages(
         self,
         actor: Principal,
@@ -875,10 +983,25 @@ class MailStore:
         query: str = "",
         pending: bool = False,
         include_history: bool = True,
-    ) -> tuple[list[dict[str, JsonValue]], int, bool]:
+    ) -> tuple[list[dict[str, JsonValue]], int, bool, bool]:
         matcher = MailSearch(query) if query.strip() else None
-        with self.database() as db:
-            self._account(db, actor, identifier, "use" if pending else "read")
+        with self.database(read_only=matcher is not None and not pending) as db:
+            account = self._account(
+                db, actor, identifier, "use" if pending else "read"
+            )
+            window = None
+            if (
+                matcher
+                and not pending
+                and include_history
+                and not query.upper().startswith("GDR-")
+            ):
+                window = MailboxWindow(
+                    query,
+                    ConnectionInput.model_validate_json(
+                        _column(account, "config", str)
+                    ).address,
+                )
             rows = _query_rows(
                 db,
                 "SELECT * FROM messages WHERE tenant=? AND account=? AND (?=0 OR sequence<?) AND (?=0 OR ingested=0) AND (?=1 OR historical=0) ORDER BY sequence DESC LIMIT 25",
@@ -891,59 +1014,41 @@ class MailStore:
                     int(include_history),
                 ),
             )
+
             output: list[dict[str, JsonValue]] = []
-            count, last = 0, 0
+            candidates: list[dict[str, JsonValue]] = []
+            count, first, last = 0, 0, 0
             for row in rows:
                 count += 1
                 last = _column(row, "sequence", int)
+                first = first or last
                 message = self._mail(actor, identifier, row)
-                if matcher is not None and not matcher.matches(
-                    message.subject
-                    + " "
-                    + message.sender
-                    + " "
-                    + " ".join(message.recipients)
-                    + " "
-                    + " ".join(item.name for item in message.attachments)
-                    + " "
-                    + message.in_reply_to
-                    + " "
-                    + message.body
-                    + " "
-                    + message.reference
-                    + " "
-                    + message.thread_reference
-                    + " "
-                    + message.message_id
-                    + " "
-                    + message.thread_id
-                    + " "
-                    + message.references
-                ):
+                if window:
+                    window.add(_column(row, "id", str), message)
+                if matcher and not self._matches(matcher, message):
+                    if window:
+                        candidates.append(self._preview(row, message))
                     continue
-                output.append(
-                    {
-                        "id": _column(row, "id", str),
-                        "sequence": _column(row, "sequence", int),
-                        "folder": _column(row, "folder", str),
-                        "label": _column(row, "label", str),
-                        "ingested": bool(_column(row, "ingested", int)),
-                        "message": message.model_copy(
-                            update={
-                                "body": message.body[:4096],
-                                "attachments": tuple(
-                                    item.model_copy(update={"content": ""})
-                                    for item in message.attachments
-                                ),
-                            }
-                        ).model_dump(mode="json"),
-                    }
+                item = self._preview(row, message)
+                if matcher:
+                    item["match_kind"] = "direct"
+                output.append(item)
+            limited = False
+            if window and candidates and window.enabled:
+                limited = self._nearby(
+                    db, actor, identifier, window, first, last
                 )
-            return (
-                output,
-                last if count == 25 else 0,
-                matcher.limited if matcher else False,
-            )
+        if window and candidates and window.enabled:
+            output.extend(self._related_page(candidates, window.related()))
+        if matcher and not pending:
+            with self.database(read_only=True) as db:
+                self._account(db, actor, identifier, "read")
+        return (
+            output,
+            last if count == 25 else 0,
+            bool(matcher and matcher.limited),
+            limited,
+        )
 
     def messages(
         self,
@@ -972,13 +1077,14 @@ class MailStore:
         before: int = 0,
         query: str = "",
     ) -> dict[str, JsonValue]:
-        items, cursor, limited = self._messages(
+        items, cursor, limited, related_limited = self._messages(
             actor, identifier, before=before, query=query
         )
         return {
             "items": [item for item in items],
             "next_before": cursor,
             "approximate_limited": limited,
+            "related_limited": related_limited,
         }
 
     def message(
